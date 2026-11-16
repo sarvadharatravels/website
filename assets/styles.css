@@ -2085,3 +2085,22 @@ body.ap-sheet-open { overflow: hidden; }
 .page-legal .contact-list a { color: var(--maroon); font-weight: 700; word-break: break-word; }
 .page-legal .legal-contact p { margin: 0.45rem 0; }
 .footer-bottom .fine { max-width: 100%; line-height: 1.7; }
+
+/* Weekly round 16 Nov 2026 */
+/* Travel info checker: keep fields inside the card on phones */
+.ti-helper-form > * { min-width: 0; }
+.ti-helper-form input, .ti-helper-form select { width: 100%; max-width: 100%; min-width: 0; }
+@media (max-width: 640px) {
+  .ti-helper-form { grid-template-columns: 1fr; }
+  .ti-check-card { padding: 1.4rem 1.1rem; }
+}
+/* Courier hero: soft light panel behind the headline so text reads clearly on the warehouse photo */
+.page-courier .cx-tile--hero::before {
+  background:
+    radial-gradient(ellipse 70% 42% at 50% 50%, rgba(250,247,242,0.9) 0%, rgba(250,247,242,0.72) 55%, rgba(250,247,242,0) 100%),
+    linear-gradient(180deg, rgba(250,247,242,0.62) 0%, rgba(250,247,242,0.3) 40%, rgba(250,247,242,0.55) 78%, rgba(122,31,43,0.22) 100%);
+}
+.page-courier .cx-tile--hero .cx-kicker { color: var(--maroon-deep, #5a1520); font-weight: 700; }
+.page-courier .cx-tile--hero .cx-sub { color: #1a1214; font-weight: 500; }
+/* Travel info hero: readable gold eyebrow on the dark photo */
+.page-travel .hero-travel-info .section-kicker { color: var(--gold, #c9a24a); font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; font-size: 0.8rem; }
