@@ -21,7 +21,7 @@ function say(html,who){const m=document.createElement('div');m.className='sx-m '
  if(who==='me'||reduced){m.innerHTML=html;log.scrollTop=1e6;return Promise.resolve()}
  panel.classList.add('think');const words=html.split(/(\s+)/);let i=0;
  return new Promise(res=>setTimeout(function step(){i+=2;m.innerHTML=words.slice(0,i).join('');log.scrollTop=1e6;if(i<words.length)setTimeout(step,38);else{panel.classList.remove('think');res()}},420))}
-function ask(q){if(!q.trim())return;say(q.replace(/</g,'&lt;'),'me');const f=FAQ.find(f=>f.k.test(q));
+function ask(q){if(!q.trim())return;say(q.replace(/</g,'&lt;'),'me');if(window.svInsights&&window.svInsights.chatHook(q)){say(`Of course. Leave your number and the reason below, and our desk will call or WhatsApp you.`,'bot');return}const f=FAQ.find(f=>f.k.test(q));
  say(f?f.a:`I'll pass that to our desk. For a quick answer, <a href="${WA}">message us on WhatsApp</a> or call <a href="${TEL}">+91 99402 99543</a>.`,'bot')}
 let greeted=false;
 function open(v){panel.classList.toggle('open',v);orb.setAttribute('aria-expanded',v);orb.style.visibility=v&&innerWidth<=820?'hidden':'';

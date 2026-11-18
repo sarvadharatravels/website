@@ -1235,6 +1235,7 @@ function wireSarathi() {
     ensureHidden(f, "_replyto", lead.email || CONTACT.email);
     ensureHidden(f, "_autoresponse", autoresponse);
     const body = new FormData(f);
+    if (window.svInsights) window.svInsights.enquiry(Object.fromEntries(body.entries()), "Sarathi chat");
     fetch(CONTACT.formSubmitEndpoint, { method: "POST", body, headers: { Accept: "application/json" } })
       .then((r) => {
         if (r.ok) {
@@ -1258,6 +1259,10 @@ function wireSarathi() {
     addBubble(q, "user");
     if (leadMode) {
       handleLead(q);
+      return;
+    }
+    if (window.svInsights && window.svInsights.chatHook(q)) {
+      addBubble("Of course. Leave your number and the reason below, and our desk will call or WhatsApp you.", "bot");
       return;
     }
     const ans = matchFaq(q);

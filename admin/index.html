@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
+<title>Admin desk · Sarvadhara Travels</title>
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--cream:#faf7f2;--paper:#fffdf8;--maroon:#7A1F2B;--maroon-deep:#5c1520;--gold:#c9a24d;--gold-bright:#e0c06a;--gold-deep:#a6853a;--ink:#1a1214;--ink-soft:#3d3336;--muted:#6a6064;--line:#e8dfd0;--font:"Manrope","Segoe UI",system-ui,sans-serif;--display:"Playfair Display",Georgia,serif}
+[hidden]{display:none!important}*{box-sizing:border-box}html,body{margin:0;background:var(--cream);color:var(--ink);font-family:var(--font);-webkit-font-smoothing:antialiased}
+a{color:var(--maroon)}button,select,input{font-family:inherit}
+.wrap{max-width:1200px;margin:0 auto;padding:0 20px}
+header.top{position:sticky;top:0;z-index:5;background:rgba(250,247,242,.94);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+header.top .wrap{display:flex;align-items:center;gap:12px;padding-top:12px;padding-bottom:12px}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none}.brand img{height:42px;filter:drop-shadow(0 1px 6px rgba(201,162,77,.35))}
+.brand b{font:600 1.15rem var(--display);color:var(--maroon);line-height:1.1}.brand small{display:block;font:800 .6rem var(--font);letter-spacing:.2em;text-transform:uppercase;color:var(--gold-deep)}
+.sp{flex:1}
+.btn{border:1px solid var(--line);background:#fff;color:var(--ink-soft);border-radius:9px;padding:9px 14px;font-weight:700;font-size:.82rem;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn:hover{border-color:var(--gold)}.btn.pri{background:var(--maroon);border-color:var(--maroon);color:#fff}.btn.wa{background:#1f7a4d;border-color:#1f7a4d;color:#fff}.btn.sm{padding:6px 10px;font-size:.75rem}.btn.ghost{background:none}
+.btn.del{color:#a1172b}
+/* login */
+#login{min-height:100vh;display:grid;place-items:center;padding:24px}
+.card-login{width:min(400px,100%);background:var(--paper);border:1px solid var(--gold);border-radius:20px;padding:30px 26px;box-shadow:0 20px 60px rgba(122,31,43,.12);text-align:center}
+.card-login img{height:84px}.card-login h1{font:600 1.7rem var(--display);color:var(--maroon);margin:10px 0 2px}.card-login p{color:var(--muted);margin:0 0 18px;font-size:.88rem}
+.card-login input{width:100%;border:1px solid var(--line);border-radius:10px;padding:13px;font-size:1rem;background:#fff}.card-login input:focus{outline:2px solid var(--gold-bright);border-color:var(--gold)}
+.card-login .btn{width:100%;justify-content:center;margin-top:12px;padding:13px;font-size:.92rem}
+.err{color:#a1172b;font-size:.84rem;min-height:1.2em;margin-top:10px}
+/* dashboard */
+main{padding:22px 0 60px}
+h2{font:600 1.45rem var(--display);color:var(--maroon);margin:28px 0 12px}
+.eyebrow{font-size:.66rem;letter-spacing:.24em;text-transform:uppercase;color:var(--gold-deep);font-weight:800}
+.rangebar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.seg{display:inline-flex;background:#fff;border:1px solid var(--line);border-radius:999px;padding:3px}.seg button{border:0;background:none;padding:8px 16px;border-radius:999px;font-weight:700;font-size:.82rem;color:var(--ink-soft);cursor:pointer}.seg button.on{background:var(--maroon);color:#fff}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:14px}
+.kpi{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:16px 16px 14px;position:relative;overflow:hidden}
+.kpi:before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:linear-gradient(var(--gold-bright),var(--gold-deep))}
+.kpi span{font-size:.72rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}.kpi b{display:block;font:600 2.1rem/1.1 var(--display);color:var(--ink);margin-top:6px}.kpi small{color:var(--muted);font-size:.74rem}
+.kpi.hi b{color:var(--maroon)}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px}
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:16px}
+.panel h3{margin:0 0 10px;font:600 1.05rem var(--display);color:var(--maroon)}
+.bars{list-style:none;margin:0;padding:0}.bars li{display:grid;grid-template-columns:1fr auto;gap:4px 10px;font-size:.84rem;margin-bottom:9px}.bars li i{grid-column:1/-1;height:6px;border-radius:4px;background:#f1e9da;overflow:hidden}.bars li i em{display:block;height:100%;background:linear-gradient(90deg,var(--gold),var(--maroon))}.bars .none{color:var(--muted);font-size:.82rem}
+.spark{display:flex;align-items:flex-end;gap:3px;height:70px;margin-top:8px}.spark i{flex:1;background:linear-gradient(var(--gold-bright),var(--gold-deep));border-radius:3px 3px 0 0;min-height:2px}
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.tools input,.tools select{border:1px solid var(--line);border-radius:9px;padding:9px 10px;background:#fff;font-size:.84rem;color:var(--ink)}
+.tools input{min-width:200px;flex:1}
+.tbl{width:100%;border-collapse:separate;border-spacing:0;background:var(--paper);border:1px solid var(--line);border-radius:16px;overflow:hidden;font-size:.84rem}
+.tbl th{background:#f6efe2;text-align:left;font-size:.68rem;letter-spacing:.1em;text-transform:uppercase;color:var(--maroon-deep);padding:10px 12px;font-weight:800}
+.tbl td{padding:11px 12px;border-top:1px solid var(--line);vertical-align:top}
+.tbl td .sub{color:var(--muted);font-size:.76rem;display:block;margin-top:2px;word-break:break-word}
+.tag{display:inline-block;border:1px solid var(--gold);color:var(--maroon-deep);background:#fff7e3;border-radius:999px;padding:3px 9px;font-size:.72rem;font-weight:700}
+.st{border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-weight:700;font-size:.78rem;background:#fff}
+.st.new{color:var(--maroon);border-color:var(--maroon)}.st.contacted{color:#8a6a1f;border-color:var(--gold)}.st.closed{color:#4d6b55;border-color:#9bb8a2}
+.acts{display:flex;gap:6px;flex-wrap:wrap}
+.empty{padding:22px;text-align:center;color:var(--muted);background:var(--paper);border:1px dashed var(--line);border-radius:16px;font-size:.88rem}
+.note{color:var(--muted);font-size:.78rem;margin-top:8px}
+.badge{background:var(--maroon);color:#fff;border-radius:999px;font-size:.7rem;padding:2px 8px;margin-left:6px;vertical-align:middle;font-family:var(--font);font-weight:800}
+@media(max-width:900px){.kpis{grid-template-columns:repeat(2,1fr)}.grid3{grid-template-columns:1fr}}
+@media(max-width:720px){
+ .brand b{font-size:1rem}.brand img{height:34px}.hide-m{display:none}
+ .tbl,.tbl tbody,.tbl tr,.tbl td{display:block;width:100%}.tbl thead{display:none}.tbl{border:0;background:none}
+ .tbl tr{background:var(--paper);border:1px solid var(--line);border-radius:14px;margin-bottom:10px;padding:6px 4px}
+ .tbl td{border:0;padding:6px 10px}.tbl td[data-l]:before{content:attr(data-l);display:block;font-size:.62rem;letter-spacing:.12em;text-transform:uppercase;color:var(--gold-deep);font-weight:800}
+ .kpi b{font-size:1.7rem}
+}
+</style>
+</head>
+<body>
+<section id="login" hidden>
+  <form class="card-login" id="loginForm" autocomplete="on">
+    <img src="/3d/img/logo-emblem-t.png" alt="Sarvadhara Travels">
+    <h1>Admin desk</h1>
+    <p>Sarvadhara Travels · private area</p>
+    <input type="text" name="username" value="admin" autocomplete="username" hidden>
+    <input type="password" id="pw" name="password" placeholder="Password" autocomplete="current-password" required aria-label="Password">
+    <button class="btn pri" type="submit" id="loginBtn">Sign in</button>
+    <div class="err" id="loginErr" aria-live="polite"></div>
+  </form>
+</section>
+
+<section id="app" hidden>
+  <header class="top"><div class="wrap">
+    <a class="brand" href="/" target="_blank" rel="noopener"><img src="/3d/img/logo-emblem-t.png" alt=""><span><b>Sarvadhara Travels</b><small>Admin desk</small></span></a>
+    <span class="sp"></span>
+    <button class="btn" id="refresh" title="Refresh">↻ <span class="hide-m">Refresh</span></button>
+    <button class="btn ghost" id="logout">Sign out</button>
+  </div></header>
+  <main class="wrap">
+    <div class="rangebar">
+      <div><div class="eyebrow">Website activity</div><div class="note" id="asOf"></div></div>
+      <span class="sp"></span>
+      <div class="seg" id="range"><button data-r="today" class="on">Today</button><button data-r="d7">7 days</button><button data-r="d30">30 days</button></div>
+    </div>
+    <div class="kpis" id="kpis"></div>
+    <div class="grid3">
+      <div class="panel"><h3>Enquiries by service</h3><ul class="bars" id="bySvc"></ul></div>
+      <div class="panel"><h3>Why visitors didn’t book</h3><ul class="bars" id="reasons"></ul></div>
+      <div class="panel"><h3>Visits, last 30 days</h3><div class="spark" id="spark"></div><ul class="bars" id="topPages" style="margin-top:14px"></ul></div>
+    </div>
+
+    <h2>Sarathi leads <span class="badge" id="newBadge" hidden></span></h2>
+    <div class="tools">
+      <input type="search" id="lq" placeholder="Search name, phone, reason, note…">
+      <select id="lstatus"><option value="">All statuses</option><option value="new">New</option><option value="contacted">Contacted</option><option value="closed">Closed</option></select>
+      <select id="ldays"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option><option value="3650">All time</option></select>
+      <button class="btn" id="lcsv">⬇ CSV</button>
+    </div>
+    <div id="leadsBox"></div>
+
+    <h2>Enquiries</h2>
+    <div class="tools">
+      <input type="search" id="eq" placeholder="Search name, phone, service, reference…">
+      <select id="estatus"><option value="">All statuses</option><option value="new">New</option><option value="contacted">Contacted</option><option value="closed">Closed</option></select>
+      <select id="edays"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option><option value="3650">All time</option></select>
+      <button class="btn" id="ecsv">⬇ CSV</button>
+    </div>
+    <div id="enqBox"></div>
+
+    <h2>Bookings</h2>
+    <div id="bookBox"></div>
+    <p class="note">Times are India time (IST). Visit and search counts are anonymous. Leads and enquiries are kept until you delete them.</p>
+  </main>
+</section>
+
+<script>
+(() => {
+  const API = 'https://sarvadhara-admin.sarvadhara.workers.dev';
+  const TK = 'svt_admin_session';
+  const $ = (id) => document.getElementById(id);
+  const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fmt = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true });
+  const ist = (ts) => fmt.format(new Date(ts)) + ' IST';
+  let session = null, summary = null, range = 'today', leads = [], enqs = [], books = [];
+  try { session = JSON.parse(sessionStorage.getItem(TK) || 'null'); } catch (_) {}
+  if (session && session.exp < Date.now()) session = null;
+
+  async function api(path, opts) {
+    const o = Object.assign({ headers: {} }, opts || {});
+    o.headers.Authorization = 'Bearer ' + (session && session.token);
+    if (o.body && typeof o.body !== 'string') { o.body = JSON.stringify(o.body); o.headers['Content-Type'] = 'application/json'; }
+    const r = await fetch(API + path, o);
+    if (r.status === 401) { signOut(true); throw new Error('unauthorized'); }
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.json();
+  }
+  function show(which) { $('login').hidden = which !== 'login'; $('app').hidden = which !== 'app'; }
+  function signOut(expired) {
+    session = null; try { sessionStorage.removeItem(TK); } catch (_) {}
+    show('login'); $('loginErr').textContent = expired ? 'Session ended. Please sign in again.' : '';
+  }
+
+  $('loginForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = $('loginBtn'); btn.disabled = true; $('loginErr').textContent = '';
+    try {
+      const r = await fetch(API + '/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: $('pw').value }) });
+      const d = await r.json().catch(() => ({}));
+      if (r.status === 429) { $('loginErr').textContent = 'Too many attempts. Please wait 15 minutes.'; return; }
+      if (!r.ok || !d.token) { $('loginErr').textContent = 'Wrong password' + (d.attempts_left != null ? ' · ' + d.attempts_left + ' tries left' : '') + '.'; return; }
+      session = { token: d.token, exp: d.exp };
+      try { sessionStorage.setItem(TK, JSON.stringify(session)); } catch (_) {}
+      $('pw').value = '';
+      show('app'); loadAll();
+    } catch (_) { $('loginErr').textContent = 'Could not reach the server. Check your connection.'; }
+    finally { btn.disabled = false; }
+  });
+  $('logout').addEventListener('click', async () => { try { await api('/admin/logout', { method: 'POST' }); } catch (_) {} signOut(false); });
+  $('refresh').addEventListener('click', loadAll);
+  $('range').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    range = b.dataset.r; $('range').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); renderSummary();
+  });
+
+  function bars(el, items, key) {
+    const max = Math.max(1, ...items.map((i) => i.n));
+    el.innerHTML = items.length ? items.map((i) => `<li><span>${esc(i[key] || '(not set)')}</span><b>${i.n}</b><i><em style="width:${Math.round((i.n / max) * 100)}%"></em></i></li>`).join('') : '<li class="none">Nothing yet in this period.</li>';
+  }
+  function renderSummary() {
+    if (!summary) return;
+    const r = summary.ranges[range];
+    const k = [
+      ['Visits', r.visits, 'Unique visits (per browser session)'], ['Page views', r.page_views, 'All pages opened'],
+      ['Searches', r.searches, 'Live quotes and checkers'], ['Booking starts', r.booking_starts, 'Opened a booking form'],
+      ['Enquiries', r.enquiries, 'Forms sent from the site', 1], ['Bookings', r.bookings, r.bookings ? 'Completed bookings' : 'Live booking not active yet', 1],
+      ['Sarathi leads', r.leads, `${r.lead_prompts} help prompts shown`, 1], ['WhatsApp / call taps', r.whatsapp_clicks + r.call_clicks, `${r.whatsapp_clicks} WhatsApp · ${r.call_clicks} call`],
+    ];
+    $('kpis').innerHTML = k.map(([l, v, s, hi]) => `<div class="kpi${hi ? ' hi' : ''}"><span>${l}</span><b>${v}</b><small>${esc(s)}</small></div>`).join('');
+    bars($('bySvc'), r.enquiries_by_service, 'service');
+    bars($('reasons'), r.lead_reasons, 'reason');
+    bars($('topPages'), r.top_pages.slice(0, 5), 'label');
+    const days = []; const map = Object.fromEntries((summary.daily || []).map((d) => [d.day, d.visits]));
+    for (let i = 29; i >= 0; i--) { const d = new Date(Date.now() + 5.5 * 3600e3 - i * 864e5).toISOString().slice(0, 10); days.push([d, map[d] || 0]); }
+    const mx = Math.max(1, ...days.map((d) => d[1]));
+    $('spark').innerHTML = days.map(([d, v]) => `<i title="${d}: ${v}" style="height:${Math.max(3, Math.round((v / mx) * 100))}%"></i>`).join('');
+    $('asOf').textContent = 'Updated ' + ist(summary.generated);
+    const nb = $('newBadge'); nb.hidden = !summary.new_leads; nb.textContent = summary.new_leads + ' new';
+  }
+
+  const waDigits = (p) => { let d = String(p || '').replace(/\D/g, ''); if (d.length === 10) d = '91' + d; if (d.length === 11 && d[0] === '0') d = '91' + d.slice(1); return d; };
+  const waLink = (row, kind) => {
+    const d = waDigits(row.phone); if (d.length < 10) return '';
+    const msg = `Hello ${row.name || ''}, this is Sarvadhara Travels. Thank you for ${kind === 'lead' ? 'visiting our website' : 'your enquiry' + (row.ref ? ' (' + row.ref + ')' : '')}. How can we help you with your plans?`;
+    return `https://wa.me/${d}?text=${encodeURIComponent(msg)}`;
+  };
+  const statusSel = (row, kind) => `<select class="st ${esc(row.status)}" data-kind="${kind}" data-id="${row.id}" aria-label="Status">${['new', 'contacted', 'closed'].map((s) => `<option value="${s}"${row.status === s ? ' selected' : ''}>${s[0].toUpperCase() + s.slice(1)}</option>`).join('')}</select>`;
+  const match = (row, q, cols) => !q || cols.some((c) => String(row[c] || '').toLowerCase().includes(q));
+
+  function filteredLeads() {
+    const q = $('lq').value.trim().toLowerCase(), s = $('lstatus').value;
+    return leads.filter((r) => (!s || r.status === s) && match(r, q, ['name', 'phone', 'email', 'reason', 'details', 'notes', 'page', 'context']));
+  }
+  function renderLeads() {
+    const rows = filteredLeads();
+    if (!rows.length) { $('leadsBox').innerHTML = `<div class="empty">${leads.length ? 'No leads match this filter.' : 'No Sarathi leads yet. When a visitor leaves without booking and shares details, they appear here.'}</div>`; return; }
+    $('leadsBox').innerHTML = `<table class="tbl"><thead><tr><th>Date (IST)</th><th>Visitor</th><th>Reason</th><th>Context</th><th>Status</th><th>Actions</th></tr></thead><tbody>${rows.map((r) => {
+      const wa = waLink(r, 'lead');
+      return `<tr><td data-l="Date">${esc(ist(r.ts))}</td>
+      <td data-l="Visitor"><b>${esc(r.name)}</b><span class="sub"><a href="tel:${esc(r.phone)}">${esc(r.phone)}</a>${r.email ? ' · <a href="mailto:' + esc(r.email) + '">' + esc(r.email) + '</a>' : ''}</span></td>
+      <td data-l="Reason"><span class="tag">${esc(r.reason)}</span>${r.details ? `<span class="sub">“${esc(r.details)}”</span>` : ''}</td>
+      <td data-l="Context">${esc(r.page || '/')}<span class="sub">${esc(r.context || '')}${r.via === 'chat' ? ' · from chat' : ' · help prompt'}</span></td>
+      <td data-l="Status">${statusSel(r, 'lead')}</td>
+      <td data-l="Actions"><div class="acts">${wa ? `<a class="btn wa sm" href="${wa}" target="_blank" rel="noopener">WhatsApp</a>` : ''}<button class="btn sm del" data-del="lead" data-id="${r.id}">Delete</button></div></td></tr>`;
+    }).join('')}</tbody></table>`;
+  }
+  function filteredEnqs() {
+    const q = $('eq').value.trim().toLowerCase(), s = $('estatus').value;
+    return enqs.filter((r) => (!s || r.status === s) && match(r, q, ['name', 'phone', 'email', 'service', 'ref', 'message', 'source', 'fields']));
+  }
+  function enqDetail(r) {
+    let f = {}; try { f = JSON.parse(r.fields || '{}'); } catch (_) {}
+    const skip = new Set(['name', 'phone', 'email', 'reference', 'source', 'enquiry_type', 'service', 'message', 'honey', 'question']);
+    const parts = Object.entries(f).filter(([k, v]) => v && !skip.has(k)).slice(0, 8).map(([k, v]) => `${k.replace(/_/g, ' ')}: ${v}`);
+    return [r.message, parts.join(' · ')].filter(Boolean).join(' — ');
+  }
+  function renderEnqs() {
+    const rows = filteredEnqs();
+    if (!rows.length) { $('enqBox').innerHTML = `<div class="empty">${enqs.length ? 'No enquiries match this filter.' : 'No enquiries recorded yet. Every form sent from the website is copied here.'}</div>`; return; }
+    $('enqBox').innerHTML = `<table class="tbl"><thead><tr><th>Date (IST)</th><th>Customer</th><th>Service</th><th>Details</th><th>Status</th><th>Actions</th></tr></thead><tbody>${rows.map((r) => {
+      const wa = waLink(r, 'enq');
+      return `<tr><td data-l="Date">${esc(ist(r.ts))}${r.ref ? `<span class="sub">${esc(r.ref)}</span>` : ''}</td>
+      <td data-l="Customer"><b>${esc(r.name || 'Guest')}</b><span class="sub">${r.phone ? `<a href="tel:${esc(r.phone)}">${esc(r.phone)}</a>` : ''}${r.email ? (r.phone ? ' · ' : '') + `<a href="mailto:${esc(r.email)}">${esc(r.email)}</a>` : ''}</span></td>
+      <td data-l="Service"><span class="tag">${esc(r.service)}</span><span class="sub">${esc(r.source)}${r.page ? ' · ' + esc(r.page) : ''}</span></td>
+      <td data-l="Details" style="max-width:340px">${esc(enqDetail(r)) || '<span class="sub">—</span>'}</td>
+      <td data-l="Status">${statusSel(r, 'enquiry')}</td>
+      <td data-l="Actions"><div class="acts">${wa ? `<a class="btn wa sm" href="${wa}" target="_blank" rel="noopener">WhatsApp</a>` : ''}<button class="btn sm del" data-del="enquiry" data-id="${r.id}">Delete</button></div></td></tr>`;
+    }).join('')}</tbody></table>`;
+  }
+  function renderBooks() {
+    if (!books.length) { $('bookBox').innerHTML = '<div class="empty">No bookings recorded yet. Online booking and payment are not live on the website; once they are, each confirmed booking will appear here automatically.</div>'; return; }
+    $('bookBox').innerHTML = `<table class="tbl"><thead><tr><th>Date (IST)</th><th>Reference</th><th>Service</th><th>Customer</th><th>Amount</th><th>Status</th></tr></thead><tbody>${books.map((r) => `<tr><td data-l="Date">${esc(ist(r.ts))}</td><td data-l="Reference">${esc(r.ref)}</td><td data-l="Service">${esc(r.service)}</td><td data-l="Customer">${esc(r.name)}<span class="sub">${esc(r.phone)}</span></td><td data-l="Amount">${r.amount != null ? esc(r.currency) + ' ' + Number(r.amount).toLocaleString('en-IN') : '—'}</td><td data-l="Status">${esc(r.status)}${r.verified ? '' : ' <span class="sub">unverified</span>'}</td></tr>`).join('')}</tbody></table>`;
+  }
+
+  async function loadLeads() { leads = (await api('/admin/leads?days=' + $('ldays').value)).leads; renderLeads(); }
+  async function loadEnqs() { enqs = (await api('/admin/enquiries?days=' + $('edays').value)).enquiries; renderEnqs(); }
+  async function loadAll() {
+    try {
+      const [s, b] = await Promise.all([api('/admin/summary'), api('/admin/bookings?days=3650'), loadLeads(), loadEnqs()]);
+      summary = s; books = b.bookings; renderSummary(); renderBooks();
+    } catch (e) { if (e.message !== 'unauthorized') $('asOf').textContent = 'Could not load data. Tap Refresh.'; }
+  }
+  ['lq', 'lstatus'].forEach((id) => $(id).addEventListener('input', renderLeads));
+  ['eq', 'estatus'].forEach((id) => $(id).addEventListener('input', renderEnqs));
+  $('ldays').addEventListener('change', loadLeads); $('edays').addEventListener('change', loadEnqs);
+
+  document.addEventListener('change', async (e) => {
+    const sel = e.target.closest('select.st'); if (!sel) return;
+    const kind = sel.dataset.kind, id = sel.dataset.id;
+    sel.className = 'st ' + sel.value; sel.disabled = true;
+    try {
+      await api(`/admin/${kind}/${id}`, { method: 'POST', body: { status: sel.value } });
+      const list = kind === 'lead' ? leads : enqs; const row = list.find((r) => String(r.id) === id); if (row) row.status = sel.value;
+      if (kind === 'lead' && summary) { summary.new_leads = leads.filter((r) => r.status === 'new').length; renderSummary(); }
+    } catch (_) { alert('Could not save the status. Please try again.'); }
+    finally { sel.disabled = false; }
+  });
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-del]'); if (!b) return;
+    if (!confirm('Delete this ' + (b.dataset.del === 'lead' ? 'lead' : 'enquiry') + ' permanently?')) return;
+    try { await api(`/admin/${b.dataset.del}/${b.dataset.id}`, { method: 'DELETE' }); loadAll(); } catch (_) { alert('Could not delete. Please try again.'); }
+  });
+
+  function csv(rows, cols, name) {
+    const cell = (v) => { let s = String(v == null ? '' : v); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
+    const lines = [cols.map((c) => cell(c[0])).join(',')].concat(rows.map((r) => cols.map((c) => cell(c[1](r))).join(',')));
+    const blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+    a.download = `${name}-${new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10)}.csv`; document.body.appendChild(a); a.click(); a.remove();
+  }
+  $('lcsv').addEventListener('click', () => csv(filteredLeads(), [['Date (IST)', (r) => ist(r.ts)], ['Name', (r) => r.name], ['Phone', (r) => r.phone], ['Email', (r) => r.email], ['Reason', (r) => r.reason], ['Details', (r) => r.details], ['Page', (r) => r.page], ['Context', (r) => r.context], ['Via', (r) => r.via], ['Status', (r) => r.status]], 'sarathi-leads'));
+  $('ecsv').addEventListener('click', () => csv(filteredEnqs(), [['Date (IST)', (r) => ist(r.ts)], ['Reference', (r) => r.ref], ['Service', (r) => r.service], ['Name', (r) => r.name], ['Phone', (r) => r.phone], ['Email', (r) => r.email], ['Details', (r) => enqDetail(r)], ['Source', (r) => r.source], ['Page', (r) => r.page], ['Status', (r) => r.status]], 'enquiries'));
+
+  if (session) { show('app'); loadAll(); } else show('login');
+})();
+</script>
+</body>
+</html>
