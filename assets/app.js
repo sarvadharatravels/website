@@ -874,7 +874,8 @@ function wireStarfield() {
   const draw = () => {
     ctx.clearRect(0, 0, w, h);
     if (!on || mx < 0) {
-      raf = requestAnimationFrame(draw);
+      // idle: stop the loop (saves CPU/battery); mousemove restarts it
+      raf = 0;
       return;
     }
     // soft orbit glow
@@ -926,14 +927,15 @@ function wireStarfield() {
     my = e.clientY;
     on = true;
     root.classList.add("is-on");
+    if (!raf && !document.hidden) raf = requestAnimationFrame(draw);
   }, { passive: true });
   window.addEventListener("mouseleave", () => {
     on = false;
     root.classList.remove("is-on");
   });
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) cancelAnimationFrame(raf);
-    else raf = requestAnimationFrame(draw);
+    if (document.hidden) { cancelAnimationFrame(raf); raf = 0; }
+    else if (!raf && on) raf = requestAnimationFrame(draw);
   });
 }
 

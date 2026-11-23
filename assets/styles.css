@@ -2104,3 +2104,8 @@ body.ap-sheet-open { overflow: hidden; }
 .page-courier .cx-tile--hero .cx-sub { color: #1a1214; font-weight: 500; }
 /* Travel info hero: readable gold eyebrow on the dark photo */
 .page-travel .hero-travel-info .section-kicker { color: var(--gold, #c9a24a); font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; font-size: 0.8rem; }
+
+/* Weekly 23 Nov: keep courier tile buttons clear of the Sarathi chat button on phones */
+@media (max-width: 520px) {
+  .page-courier .cx-tile--photo { padding-bottom: calc(5.25rem + env(safe-area-inset-bottom, 0px)); }
+}
