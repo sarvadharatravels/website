@@ -95,8 +95,8 @@ Promise.all([loader.loadAsync('3d/models/airliner.glb'),document.fonts.ready,emb
  const fus=[];m.getObjectByName('fuselage').traverse(o=>{if(o.isMesh&&/paint_white/.test(o.material.name))fus.push(o)});
  const fin=[];m.getObjectByName('fin').traverse(o=>{if(o.isMesh)fin.push(o)});
  m.updateMatrixWorld(true);
- const nameTex=liveryTex((x,w,h)=>{x.clearRect(0,0,w,h);x.fillStyle='#7A1F2B';x.font='600 150px "Playfair Display",Georgia,serif';x.textBaseline='middle';x.fillText('Sarvadhara',20,h*.5);
-   const w1=x.measureText('Sarvadhara ').width;x.font='italic 600 150px "Playfair Display",Georgia,serif';x.fillStyle='#a6853a';x.fillText('Travels',20+w1,h*.5)},1500,220);
+ const nameTex=liveryTex((x,w,h)=>{x.clearRect(0,0,w,h);x.fillStyle='#7A1F2B';x.font='600 150px "Segoe UI",Roboto,Arial,sans-serif';x.textBaseline='middle';x.fillText('Sarvadhara',20,h*.5);
+   const w1=x.measureText('Sarvadhara ').width;x.font='italic 600 150px "Segoe UI",Roboto,Arial,sans-serif';x.fillStyle='#a6853a';x.fillText('Travels',20+w1,h*.5)},1500,220);
  const nameTexL=nameTex.clone();nameTexL.flipY=false;nameTexL.wrapS=THREE.RepeatWrapping;nameTexL.repeat.x=-1;nameTexL.offset.x=1;nameTexL.needsUpdate=true;
  const stripeTex=liveryTex((x,w,h)=>{x.clearRect(0,0,w,h);x.fillStyle='#7A1F2B';x.fillRect(0,h*.3,w,h*.34);x.fillStyle='#c9a24d';x.fillRect(0,h*.7,w,h*.12)},1024,64);
  const embTex=liveryTex((x,w,h)=>{x.clearRect(0,0,w,h);x.fillStyle='#7A1F2B';x.beginPath();x.arc(w/2,h/2,w*.48,0,7);x.fill();x.strokeStyle='#c9a24d';x.lineWidth=14;x.stroke();
@@ -184,9 +184,9 @@ const boxG=new THREE.ExtrudeGeometry(shapeP,{depth:.784,steps:1,bevelEnabled:tru
 const flaps=[];[[0,.4,1],[0,-.4,1],[.4,0,0],[-.4,0,0]].forEach(([x,z,ax],i)=>{const piv=new THREE.Group();piv.position.set(x,.3,z);const f=mesh(new THREE.BoxGeometry(ax?.8:.4,.02,ax?.4:.8),kraft);
   f.position.set(ax?0:(x>0?-.2:.2),0,ax?(z>0?-.2:.2):0);piv.add(f);piv.userData={ax,s:(x||z)>0?1:-1};parcel.add(piv);flaps.push(piv)});
 const tape=mesh(new THREE.BoxGeometry(.16,.012,.82),mGold);tape.position.y=.32;parcel.add(tape);tape.scale.z=.001;
-const labelTex=liveryTex((x,w,h)=>{x.fillStyle='#fffaf0';x.fillRect(0,0,w,h);x.fillStyle='#7A1F2B';x.fillRect(0,0,w,46);x.fillStyle='#fff';x.font='800 26px Manrope,sans-serif';x.font='800 22px Manrope,sans-serif';x.fillText('SARVADHARASAI ENTERPRISES',14,31);
- x.fillStyle='#1a1214';x.font='700 22px Manrope,sans-serif';x.fillText('FROM  CHENNAI (MAA)',14,84);x.font='600 40px "Playfair Display",serif';x.fillStyle='#7A1F2B';x.fillText('To '+V.city,14,136);
- for(let i=0;i<36;i++){x.fillStyle='#1a1214';x.fillRect(14+i*8,154,(i*7%3)+2,40)}},340,210);window.__relabel=()=>{const c=labelTex.image,x=c.getContext('2d');x.fillStyle='#fffaf0';x.fillRect(0,100,340,48);x.font='600 40px "Playfair Display",serif';x.fillStyle='#7A1F2B';x.fillText('To '+window.__visitor.city,14,136);labelTex.needsUpdate=true};
+const labelTex=liveryTex((x,w,h)=>{x.fillStyle='#fffaf0';x.fillRect(0,0,w,h);x.fillStyle='#7A1F2B';x.fillRect(0,0,w,46);x.fillStyle='#fff';x.font='800 26px "Segoe UI",Roboto,Arial,sans-serif';x.font='800 22px "Segoe UI",Roboto,Arial,sans-serif';x.fillText('SARVADHARASAI ENTERPRISES',14,31);
+ x.fillStyle='#1a1214';x.font='700 22px "Segoe UI",Roboto,Arial,sans-serif';x.fillText('FROM  CHENNAI (MAA)',14,84);x.font='600 40px "Segoe UI",Roboto,Arial,sans-serif';x.fillStyle='#7A1F2B';x.fillText('To '+V.city,14,136);
+ for(let i=0;i<36;i++){x.fillStyle='#1a1214';x.fillRect(14+i*8,154,(i*7%3)+2,40)}},340,210);window.__relabel=()=>{const c=labelTex.image,x=c.getContext('2d');x.fillStyle='#fffaf0';x.fillRect(0,100,340,48);x.font='600 40px "Segoe UI",Roboto,Arial,sans-serif';x.fillStyle='#7A1F2B';x.fillText('To '+window.__visitor.city,14,136);labelTex.needsUpdate=true};
 const label=mesh(new THREE.PlaneGeometry(.5,.31),new THREE.MeshStandardMaterial({map:labelTex,roughness:.7}));label.position.set(0,0,.401);parcel.add(label);
 // container ribs (for morph)
 const ribs=new THREE.Group();parcel.add(ribs);for(let i=0;i<9;i++){const rb=mesh(new THREE.BoxGeometry(.03,.62,.82),mMaroon);rb.position.x=-.38+i*.095;ribs.add(rb)}ribs.visible=false;
@@ -243,29 +243,29 @@ const brandMesh=(w,h,cw,ch,draw,opts={})=>{const t=liveryTex(draw,cw,ch);return 
 const drawEmb=(x,cx,cy,r)=>{x.save();x.beginPath();x.arc(cx,cy,r,0,7);x.fillStyle='#fffaf0';x.fill();x.lineWidth=r*.12;x.strokeStyle='#c9a24d';x.stroke();x.clip();if(emblemImg.naturalWidth)x.drawImage(emblemImg,cx-r*.85,cy-r*.85,r*1.7,r*1.7);x.restore()};
 const brandAll=()=>{
  // car doors
- [1,-1].forEach(sd=>{const d=brandMesh(1.5,.32,768,164,(x,w,h)=>{x.clearRect(0,0,w,h);drawEmb(x,80,h/2,62);x.fillStyle='#e0c06a';x.font='600 62px "Playfair Display",serif';x.textBaseline='middle';x.fillText('Sarvadhara',160,h/2-20);
-   x.font='italic 600 46px "Playfair Display",serif';x.fillStyle='#fffaf0';x.fillText('Travels · Car Rentals',160,h/2+34)});d.position.set(.66*sd,.5,-.05);d.rotation.y=sd*Math.PI/2;car.add(d)});
- const rs=brandMesh(.9,.2,512,114,(x,w,h)=>{x.fillStyle='#7A1F2B';x.fillRect(0,0,w,h);x.fillStyle='#e0c06a';x.font='700 52px Manrope,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('SARVADHARA',w/2,h/2+2)});
+ [1,-1].forEach(sd=>{const d=brandMesh(1.5,.32,768,164,(x,w,h)=>{x.clearRect(0,0,w,h);drawEmb(x,80,h/2,62);x.fillStyle='#e0c06a';x.font='600 62px "Segoe UI",Roboto,Arial,sans-serif';x.textBaseline='middle';x.fillText('Sarvadhara',160,h/2-20);
+   x.font='italic 600 46px "Segoe UI",Roboto,Arial,sans-serif';x.fillStyle='#fffaf0';x.fillText('Travels · Car Rentals',160,h/2+34)});d.position.set(.66*sd,.5,-.05);d.rotation.y=sd*Math.PI/2;car.add(d)});
+ const rs=brandMesh(.9,.2,512,114,(x,w,h)=>{x.fillStyle='#7A1F2B';x.fillRect(0,0,w,h);x.fillStyle='#e0c06a';x.font='700 52px "Segoe UI",Roboto,Arial,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('SARVADHARA',w/2,h/2+2)});
  rs.position.set(0,1.18,-.1);car.add(rs);const rs2=rs.clone();rs2.rotation.y=Math.PI;rs2.position.z=-.16;car.add(rs2);
  const sb=tagB(mesh(new THREE.BoxGeometry(.06,.1,.06),mGold));sb.position.set(0,1.06,-.1);car.add(sb);rs2.position.set(0,1.18,-.11);
  // parcel tape text
- tape.material=new THREE.MeshStandardMaterial({map:liveryTex((x,w,h)=>{x.fillStyle='#c9a24d';x.fillRect(0,0,w,h);x.fillStyle='#5c1520';x.font='800 30px Manrope,sans-serif';x.textBaseline='middle';
+ tape.material=new THREE.MeshStandardMaterial({map:liveryTex((x,w,h)=>{x.fillStyle='#c9a24d';x.fillRect(0,0,w,h);x.fillStyle='#5c1520';x.font='800 30px "Segoe UI",Roboto,Arial,sans-serif';x.textBaseline='middle';
    for(let i=0;i<3;i++)x.fillText('SARVADHARASAI ENTERPRISES  ·',10+i*520-0,h/2)},1024,64),metalness:.5,roughness:.35});
  tape.material.map.rotation=Math.PI/2;tape.material.map.center.set(.5,.5);
  // container side panels (shown after the parcel becomes a container)
  [1,-1].forEach(sd=>{const c=brandMesh(.74,.5,740,500,(x,w,h)=>{x.fillStyle='#7A1F2B';x.fillRect(0,0,w,h);x.strokeStyle='rgba(0,0,0,.18)';x.lineWidth=6;for(let i=0;i<18;i++){x.beginPath();x.moveTo(20+i*40,0);x.lineTo(20+i*40,h);x.stroke()}
-   drawEmb(x,120,h/2,82);x.fillStyle='#e0c06a';x.font='600 64px "Playfair Display",serif';x.textBaseline='middle';x.fillText('SarvadharaSai',230,h/2-40);x.font='700 34px Manrope,sans-serif';x.fillStyle='#fffaf0';x.fillText('ENTERPRISES · EXPORT-IMPORT',230,h/2+30)});
+   drawEmb(x,120,h/2,82);x.fillStyle='#e0c06a';x.font='600 64px "Segoe UI",Roboto,Arial,sans-serif';x.textBaseline='middle';x.fillText('SarvadharaSai',230,h/2-40);x.font='700 34px "Segoe UI",Roboto,Arial,sans-serif';x.fillStyle='#fffaf0';x.fillText('ENTERPRISES · EXPORT-IMPORT',230,h/2+30)});
    c.position.z=.416*sd;if(sd<0)c.rotation.y=Math.PI;ribs.add(c)});
  // ship hull name
- [1,-1].forEach(sd=>{const n=brandMesh(4.2,.42,1400,140,(x,w,h)=>{x.clearRect(0,0,w,h);x.fillStyle='#e0c06a';x.font='600 80px "Playfair Display",serif';x.textBaseline='middle';x.fillText('SARVADHARASAI ENTERPRISES',20,h/2)});
+ [1,-1].forEach(sd=>{const n=brandMesh(4.2,.42,1400,140,(x,w,h)=>{x.clearRect(0,0,w,h);x.fillStyle='#e0c06a';x.font='600 80px "Segoe UI",Roboto,Arial,sans-serif';x.textBaseline='middle';x.fillText('SARVADHARASAI ENTERPRISES',20,h/2)});
    n.position.set(.2,.16,.67*sd);if(sd<0)n.rotation.y=Math.PI;ship.add(n)});
  // a branded container on deck
  // globe hub label
  const gl=new THREE.Sprite(new THREE.SpriteMaterial({map:liveryTex((x,w,h)=>{x.fillStyle='rgba(255,250,240,.92)';x.beginPath();x.roundRect(4,4,w-8,h-8,40);x.fill();x.strokeStyle='#c9a24d';x.lineWidth=4;x.stroke();drawEmb(x,48,h/2,30);
-   x.fillStyle='#7A1F2B';x.font='600 38px "Playfair Display",serif';x.textBaseline='middle';x.fillText('Sarvadhara Travels',92,h/2-12);x.fillStyle='#a6853a';x.font='700 20px Manrope,sans-serif';x.fillText('CHENNAI HUB',92,h/2+24)},460,96),depthTest:false}));
+   x.fillStyle='#7A1F2B';x.font='600 38px "Segoe UI",Roboto,Arial,sans-serif';x.textBaseline='middle';x.fillText('Sarvadhara Travels',92,h/2-12);x.fillStyle='#a6853a';x.font='700 20px "Segoe UI",Roboto,Arial,sans-serif';x.fillText('CHENNAI HUB',92,h/2+24)},460,96),depthTest:false}));
  gl.scale.set(1.15,.24,1);gl.position.copy(ll(...CHN,R*1.12));gl.center.set(0,.5);spin.add(gl);
  // house door plaque
- const pl=brandMesh(.6,.16,480,128,(x,w,h)=>{x.fillStyle='#fffaf0';x.fillRect(0,0,w,h);x.fillStyle='#7A1F2B';x.font='800 34px Manrope,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('DELIVERED BY',w/2,36);x.font='600 40px "Playfair Display",serif';x.fillText('SarvadharaSai',w/2,88)});
+ const pl=brandMesh(.6,.16,480,128,(x,w,h)=>{x.fillStyle='#fffaf0';x.fillRect(0,0,w,h);x.fillStyle='#7A1F2B';x.font='800 34px "Segoe UI",Roboto,Arial,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('DELIVERED BY',w/2,36);x.font='600 40px "Segoe UI",Roboto,Arial,sans-serif';x.fillText('SarvadharaSai',w/2,88)});
  pl.position.set(0,1.0,1.95);house.add(pl);
 };
 Promise.all([document.fonts.ready,emblemImg.decode().catch(()=>{})]).then(brandAll);

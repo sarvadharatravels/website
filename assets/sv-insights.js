@@ -85,17 +85,17 @@
   }, true);
 
   /* ---------- Sarathi "can we help?" card ---------- */
-  const css = `.svi-card{background:#fffdf8;color:#1a1214;border:1px solid #c9a24d;border-radius:16px;padding:14px 14px 12px;margin:8px 0;font:500 .86rem/1.45 Manrope,"Segoe UI",system-ui,sans-serif;text-align:left;box-shadow:0 8px 24px rgba(122,31,43,.12)}
-.svi-card h4{font:600 1.08rem "Playfair Display",Georgia,serif;color:#7A1F2B;margin:0 0 4px}.svi-card p{margin:0 0 10px;color:#3d3336}
+  const css = `.svi-card{background:#fffdf8;color:#1a1214;border:1px solid #c9a24d;border-radius:16px;padding:14px 14px 12px;margin:8px 0;font:500 .86rem/1.45 "Segoe UI",Roboto,Arial,sans-serif;text-align:left;box-shadow:0 8px 24px rgba(122,31,43,.12)}
+.svi-card h4{font:600 1.08rem "Segoe UI",Roboto,Arial,sans-serif;color:#7A1F2B;margin:0 0 4px}.svi-card p{margin:0 0 10px;color:#3d3336}
 .svi-card label{display:block;font-weight:700;font-size:.72rem;letter-spacing:.04em;color:#5c1520;margin:8px 0 3px}
-.svi-card input[type=text],.svi-card input[type=tel],.svi-card input[type=email],.svi-card textarea{width:100%;box-sizing:border-box;border:1px solid #e8dfd0;border-radius:9px;padding:9px 10px;font:500 .86rem Manrope,"Segoe UI",sans-serif;background:#fff;color:#1a1214}
+.svi-card input[type=text],.svi-card input[type=tel],.svi-card input[type=email],.svi-card textarea{width:100%;box-sizing:border-box;border:1px solid #e8dfd0;border-radius:9px;padding:9px 10px;font:500 .86rem "Segoe UI",Roboto,Arial,sans-serif;background:#fff;color:#1a1214}
 .svi-card textarea{min-height:52px;resize:vertical}.svi-card input:focus,.svi-card textarea:focus{outline:2px solid #e0c06a;border-color:#c9a24d}
-.svi-reasons{display:flex;flex-wrap:wrap;gap:6px}.svi-reasons button{border:1px solid #e0c06a;background:#fff;color:#5c1520;border-radius:999px;padding:6px 10px;font:700 .74rem Manrope,sans-serif;cursor:pointer}
+.svi-reasons{display:flex;flex-wrap:wrap;gap:6px}.svi-reasons button{border:1px solid #e0c06a;background:#fff;color:#5c1520;border-radius:999px;padding:6px 10px;font:700 .74rem "Segoe UI",Roboto,Arial,sans-serif;cursor:pointer}
 .svi-reasons button.on{background:#7A1F2B;border-color:#7A1F2B;color:#fff}
 .svi-consent{display:flex!important;gap:8px;align-items:flex-start;font-weight:500!important;font-size:.74rem!important;letter-spacing:0!important;color:#3d3336!important;line-height:1.4}
 .svi-consent input{margin-top:2px;accent-color:#7A1F2B}.svi-card a{color:#7A1F2B;font-weight:700}
-.svi-row{display:flex;gap:8px;margin-top:10px}.svi-send{flex:1;border:0;border-radius:9px;background:#7A1F2B;color:#fff;font:700 .86rem Manrope,sans-serif;padding:11px;cursor:pointer}
-.svi-skip{border:1px solid #e8dfd0;background:#fff;color:#6a6064;border-radius:9px;padding:11px 12px;font:700 .8rem Manrope,sans-serif;cursor:pointer}
+.svi-row{display:flex;gap:8px;margin-top:10px}.svi-send{flex:1;border:0;border-radius:9px;background:#7A1F2B;color:#fff;font:700 .86rem "Segoe UI",Roboto,Arial,sans-serif;padding:11px;cursor:pointer}
+.svi-skip{border:1px solid #e8dfd0;background:#fff;color:#6a6064;border-radius:9px;padding:11px 12px;font:700 .8rem "Segoe UI",Roboto,Arial,sans-serif;cursor:pointer}
 .svi-err{color:#a1172b;font-size:.76rem;min-height:1em;margin-top:6px}.svi-hp{position:absolute;left:-5000px;width:1px;height:1px;opacity:0}
 .svi-chip-help{font-weight:700}`;
   const styleEl = document.createElement('style'); styleEl.textContent = css; document.head.appendChild(styleEl);

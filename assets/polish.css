@@ -1,0 +1,130 @@
+/* Sarvadhara Travels — premium polish layer (Nov 2026)
+   One font (Segoe UI + system fallbacks), refined rhythm, cards, buttons, footer.
+   Loaded after styles.css on inner pages. No floating elements added. */
+:root{
+  --font:"Segoe UI","Segoe UI Variable Text",-apple-system,BlinkMacSystemFont,Roboto,"Helvetica Neue",Arial,"Noto Sans Tamil","Nirmala UI",system-ui,sans-serif;
+  --display:var(--font);
+  --ease-out:cubic-bezier(.2,.75,.2,1);
+  --gold-grad:linear-gradient(100deg,#a6853a 0%,#c9a24d 30%,#e8cc86 50%,#c9a24d 70%,#a6853a 100%);
+  --card-shadow:0 1px 2px rgba(92,21,32,.04),0 10px 30px -12px rgba(92,21,32,.16);
+  --card-shadow-hover:0 2px 6px rgba(92,21,32,.06),0 26px 50px -18px rgba(92,21,32,.30);
+}
+html{-webkit-text-size-adjust:100%;text-rendering:optimizeLegibility}
+body{font-family:var(--font);letter-spacing:0;font-size:16px}
+::selection{background:rgba(201,162,77,.32);color:#3a0d15}
+html{scrollbar-color:#c9a24d #f3ebe0}
+
+/* Typography hierarchy */
+h1,h2,h3,h4{font-family:var(--font);text-wrap:balance}
+h1,h2{font-weight:700;letter-spacing:-.022em;line-height:1.08}
+h3{font-weight:650;letter-spacing:-.01em}
+p,li{text-wrap:pretty}
+h1 em,h2 em{font-style:italic;font-weight:600}
+.logo-text strong{font-family:var(--font);font-weight:700;letter-spacing:.14em}
+
+/* Eyebrows / kickers */
+.eyebrow,.section-kicker,.cx-kicker{font-family:var(--font);font-weight:700;letter-spacing:.26em}
+.section-head{max-width:640px;margin-bottom:2.75rem}
+.section-head h2{font-size:clamp(1.9rem,3.4vw,2.7rem);margin-bottom:.6rem}
+.section-head h2::after{content:"";display:block;width:64px;height:2px;margin:.85rem auto 0;border-radius:2px;background:var(--gold-grad)}
+.section-sub{font-size:1.02rem;color:var(--muted)}
+
+/* Section rhythm */
+.section-plain{padding-block:clamp(3.5rem,7vw,6rem)}
+.section-plain.alt{background:linear-gradient(180deg,#f6efe4 0%,#faf6ef 100%)}
+
+/* Header: crisper glass */
+.site-header.is-solid{background:rgba(250,247,242,.86);backdrop-filter:blur(20px) saturate(1.4);-webkit-backdrop-filter:blur(20px) saturate(1.4);box-shadow:0 1px 0 rgba(201,162,77,.28),0 10px 30px -18px rgba(92,21,32,.25)}
+.nav-center a{position:relative}
+.nav-center a::after{content:"";position:absolute;left:0;right:0;bottom:-6px;height:2px;border-radius:2px;background:var(--gold-grad);transform:scaleX(0);transform-origin:center;transition:transform .35s var(--ease-out)}
+.nav-center a:hover::after,.nav-center a[aria-current="page"]::after,.nav-center a.is-active::after{transform:scaleX(1)}
+.logo-mark{box-shadow:0 0 0 1.5px rgba(201,162,77,.7),0 4px 14px -4px rgba(166,133,58,.45)}
+
+/* Buttons: lift + gold sheen */
+.btn{position:relative;overflow:hidden;isolation:isolate;font-family:var(--font);font-weight:700;letter-spacing:.01em;transition:transform .3s var(--ease-out),box-shadow .3s var(--ease-out),background-color .25s,color .25s,filter .25s}
+.btn::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.45) 50%,transparent 65%);transform:translateX(-120%);transition:transform .8s var(--ease-out)}
+.btn:hover::after{transform:translateX(120%)}
+.btn:hover{transform:translateY(-2px)}
+.btn:active{transform:translateY(0) scale(.98)}
+.btn-maroon,.btn-search{background:linear-gradient(180deg,#86263a,#6c1a26);box-shadow:0 10px 24px -10px rgba(122,31,43,.65)}
+.btn-maroon:hover,.btn-search:hover{box-shadow:0 16px 30px -12px rgba(122,31,43,.7)}
+.btn-gold,.btn-gold.btn-pill{background:linear-gradient(180deg,#e3c574,#c9a24d)!important;color:#3a0d15!important;box-shadow:0 10px 24px -10px rgba(166,133,58,.75)}
+.btn-gold:hover,.btn-gold.btn-pill:hover{background:linear-gradient(180deg,#ecd189,#d1ab58)!important}
+:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+
+/* Cards: unified, soft depth, tasteful hover */
+.product-card,.doc-card,.market-chip,.process-step,.ti-card,.trade-form-card,.faq-item,.ti-check-card,.contact-list,.legal-contact,.cx-book .form-fieldset{border-radius:18px;border-color:rgba(201,162,77,.32);box-shadow:var(--card-shadow)}
+.product-card,.doc-card,.process-step,.ti-card,.market-chip{position:relative;transition:transform .45s var(--ease-out),box-shadow .45s var(--ease-out),border-color .3s}
+.product-card::before,.process-step::after,.ti-card::before{content:"";position:absolute;left:18px;right:18px;top:0;height:2px;border-radius:0 0 2px 2px;background:var(--gold-grad);opacity:.0;transition:opacity .4s}
+@media (hover:hover){
+  .product-card:hover,.doc-card:hover,.process-step:hover,.ti-card:hover,.market-chip:hover{transform:translateY(-4px);box-shadow:var(--card-shadow-hover);border-color:rgba(201,162,77,.6)}
+  .product-card:hover::before,.process-step:hover::after,.ti-card:hover::before{opacity:1}
+}
+.product-card{padding:1.35rem 1.35rem 1.25rem}
+.product-card h3,.ti-card h3{font-size:1.08rem;font-weight:700}
+.process-step::before{font-family:var(--font);font-weight:300;font-size:1.6rem;background:var(--gold-grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.ti-check-card,.trade-form-card{border-top:3px solid var(--gold)}
+
+/* Forms */
+input,select,textarea,button{font-family:var(--font)}
+.form-row input,.form-row select,.form-row textarea{border-radius:12px;transition:border-color .2s,box-shadow .2s,background-color .2s}
+
+/* Hero bands on inner pages */
+.page-export .hero-export,.page-travel .ti-hero,.legal-hero{position:relative}
+.page-export .hero-export h1{font-size:clamp(2.3rem,5vw,3.6rem);letter-spacing:-.025em}
+.page-export .hero-export::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--gold-grad);opacity:.85}
+.legal-hero h1{font-size:clamp(2rem,4vw,2.9rem)}
+.page-legal .legal-main{background:radial-gradient(70% 40% at 50% 0%,#fffdf8 0%,rgba(250,247,242,0) 70%),var(--bg-cream)}
+
+/* Courier tiles: give the plain cream scenes depth (static, scrolls with page) */
+.page-courier .cx-tile h1,.page-courier .cx-tile h2{font-weight:700;letter-spacing:-.03em;font-size:clamp(2.5rem,6.8vw,4.8rem)}
+.page-courier .cx-tile--light,.page-courier .cx-tile--cream{background:
+  radial-gradient(55% 45% at 50% 42%,rgba(232,204,134,.28) 0%,rgba(232,204,134,0) 70%),
+  radial-gradient(40% 35% at 85% 90%,rgba(122,31,43,.07) 0%,rgba(122,31,43,0) 70%),
+  linear-gradient(180deg,#fffdf9 0%,#faf6ef 60%,#f4ece1 100%)}
+.page-courier .cx-tile--light{min-height:min(100dvh,820px)}
+.page-courier .cx-tile--light::after,.page-courier .cx-tile--cream::after{content:"";position:absolute;z-index:0;left:50%;top:50%;width:min(62vw,560px);aspect-ratio:1;transform:translate(-50%,-50%);background:url("img/logo-emblem.png") center/contain no-repeat;opacity:.06;pointer-events:none;filter:sepia(.3)}
+.page-courier .cx-tile--light > *,.page-courier .cx-tile--cream > *{position:relative;z-index:1}
+.page-courier .cx-specs{background:linear-gradient(180deg,#fff,#fdfaf4)}
+.page-courier .cx-spec strong{font-family:var(--font);font-weight:700}
+
+/* Footer: richer, calmer */
+.site-footer{position:relative;background:radial-gradient(90% 120% at 15% 0%,#7a1f2b 0%,#5c1520 55%,#430f18 100%);padding-top:3.75rem}
+.site-footer::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:var(--gold-grad)}
+.footer-brand{font-family:var(--font);font-weight:700;letter-spacing:.02em;font-size:1.15rem}
+.footer-label{letter-spacing:.22em}
+.site-footer a{transition:color .2s,transform .2s;width:fit-content}
+@media (hover:hover){.site-footer .footer-grid a:hover{transform:translateX(3px)}}
+.footer-bottom{border-top-color:rgba(232,204,134,.22)}
+
+/* Scroll reveal (polish.js adds .sv-anim to <html> only when motion is allowed) */
+.sv-anim .sv-rise{opacity:0;transform:translateY(22px);transition:opacity .8s var(--ease-out),transform .8s var(--ease-out);transition-delay:var(--sv-d,0s)}
+.sv-anim .sv-rise.sv-in{opacity:1;transform:none}
+.reveal{transition:opacity .8s var(--ease-out),transform .8s var(--ease-out)}
+
+/* Mobile: comfortable rhythm, never overlap */
+@media (max-width:640px){
+  body{font-size:15.5px}
+  .section-head{margin-bottom:2rem}
+  .page-courier .cx-tile--light{min-height:auto;padding-top:calc(var(--nav-h) + 4.5rem);padding-bottom:4rem}
+  .page-courier .cx-tile--light .cx-tile-copy{flex:0 0 auto;margin-bottom:1.75rem}
+  .btn:hover{transform:none}
+}
+@media (prefers-reduced-motion:reduce){
+  .sv-anim .sv-rise{opacity:1!important;transform:none!important}
+  .btn::after{display:none}
+  .btn:hover,.product-card:hover,.doc-card:hover,.process-step:hover,.ti-card:hover,.market-chip:hover{transform:none!important}
+}
+/* "India to the world": branded Sarvadhara container ship at sunset (replaces dark grunge texture) */
+.page-courier #international.cx-tile--photo{background-image:url("img/section-ship.jpg");background-position:center 62%;background-color:#2a0f14}
+.page-courier #international.cx-tile--photo::before{background:linear-gradient(180deg,rgba(30,8,12,.55) 0%,rgba(60,14,22,.42) 45%,rgba(30,8,12,.72) 100%)}
+.page-courier #international .cx-kicker{color:#e8cc86}
+.page-courier #international h2{color:#fff;text-shadow:0 2px 26px rgba(0,0,0,.45)}
+.page-courier #international .cx-sub{color:rgba(255,255,255,.92)}
+/* Export hero: the branded Sarvadhara ship under a warm maroon wash */
+.page-export .hero-export{background:#3a0d15 url("img/section-ship.jpg") center 60%/cover no-repeat;min-height:min(78vh,760px)}
+.page-export .hero-export::before{background:linear-gradient(180deg,rgba(40,10,16,.62) 0%,rgba(92,21,32,.45) 45%,rgba(60,14,22,.82) 100%)}
+.page-export .hero-export h1{text-shadow:0 2px 24px rgba(0,0,0,.35)}
+/* Legal & contact headers: framed with a gold rule */
+.page-legal .legal-hero{padding-bottom:1.4rem;margin-bottom:1.6rem;border-bottom:1px solid rgba(201,162,77,.35)}
+.page-legal .legal-hero::after{content:"";display:block;width:72px;height:2px;margin-top:1.1rem;border-radius:2px;background:var(--gold-grad)}

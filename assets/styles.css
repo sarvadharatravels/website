@@ -20,8 +20,8 @@
   --radius-sm: 8px;
   --shadow: 0 12px 40px rgba(122, 31, 43, 0.12);
   --shadow-soft: 0 2px 14px rgba(0, 0, 0, 0.05);
-  --font: "Manrope", "Noto Sans Tamil", system-ui, -apple-system, sans-serif;
-  --display: "Playfair Display", Georgia, "Times New Roman", serif;
+  --font: "Segoe UI","Segoe UI Variable Text",-apple-system,BlinkMacSystemFont,Roboto,"Helvetica Neue",Arial,"Noto Sans Tamil","Nirmala UI",system-ui,sans-serif;
+  --display: "Segoe UI","Segoe UI Variable Text",-apple-system,BlinkMacSystemFont,Roboto,"Helvetica Neue",Arial,"Noto Sans Tamil","Nirmala UI",system-ui,sans-serif;
   --max: 1180px;
   --nav-h: 72px;
   /* legacy aliases */
@@ -1961,7 +1961,7 @@ body.ap-sheet-open { overflow: hidden; }
   min-width: 0;
 }
 .page-courier .cx-quote-option-main strong {
-  font-family: Manrope, system-ui, sans-serif;
+  font-family: "Segoe UI",Roboto,Arial,sans-serif;
   font-size: 0.98rem;
   font-weight: 700;
   color: var(--ink);
@@ -1973,7 +1973,7 @@ body.ap-sheet-open { overflow: hidden; }
   color: var(--muted);
 }
 .page-courier .cx-quote-price {
-  font-family: Manrope, system-ui, sans-serif;
+  font-family: "Segoe UI",Roboto,Arial,sans-serif;
   font-weight: 800;
   font-size: 1.15rem;
   color: var(--maroon);
