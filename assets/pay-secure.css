@@ -1,0 +1,43 @@
+/* Trust block for the payment step only — in document flow, never floating */
+.pay-step{max-width:440px;margin:0 auto;box-sizing:border-box}
+.pay-step__svc{margin:0 0 4px;font-size:.82rem;letter-spacing:.04em;text-transform:uppercase;color:#6a6064;font-weight:700}
+.pay-step__amt{margin:0 0 8px;font-size:2rem;line-height:1.15;font-weight:700;color:#7A1F2B;letter-spacing:-.02em}
+.pay-step__lines{margin:0 0 16px;padding:0;list-style:none;font-size:.92rem;color:#3d3336}
+.pay-step__lines li{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid #efe8dc}
+.pay-step__lines li:last-child{border-bottom:0}
+.pay-step__cust{margin:0 0 18px;font-size:.9rem;color:#3d3336}
+.pay-step__btn{
+  display:block;width:100%;box-sizing:border-box;
+  padding:14px 18px;border:0;border-radius:10px;cursor:pointer;
+  background:#7A1F2B;color:#fff;font:700 1.05rem/1.2 system-ui,"Segoe UI",sans-serif;
+  position:relative;z-index:1;float:none;
+}
+.pay-step__btn:hover{background:#5c1620}
+.pay-step__btn:disabled{opacity:.55;cursor:not-allowed}
+.pay-step__note{margin:12px 0 0;font-size:.8rem;color:#6a6064;line-height:1.45}
+.pay-step__note a{color:#7A1F2B}
+.pay-step__status{margin:10px 0 0;font-size:.9rem;color:#7A1F2B;min-height:1.2em}
+.pay-secure{
+  display:block;margin:16px 0 0;padding:12px 14px;
+  background:#FFFDF8;border:1px solid rgba(201,162,77,.35);border-radius:12px;
+  box-sizing:border-box;position:relative;z-index:1;float:none;clear:both;
+}
+.pay-secure__msg{
+  display:flex;align-items:flex-start;gap:8px;margin:0 0 10px;
+  font-size:.82rem;line-height:1.45;color:#3d3336;
+}
+.pay-secure__msg svg{flex:0 0 auto;margin-top:1px;color:#7A1F2B}
+.pay-secure__marks{
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:center;
+  gap:8px 12px;
+}
+.pay-secure__marks a{display:inline-flex;align-items:center;line-height:0;flex:0 0 auto}
+.pay-secure__marks img{height:24px;width:auto;max-width:110px;max-height:30px;object-fit:contain;display:block;background:transparent}
+.pay-secure__marks img.rz{height:30px;max-width:130px}
+@media (max-width:640px){
+  .pay-step__amt{font-size:1.7rem}
+  .pay-secure{margin:14px 0 0;padding:10px 12px}
+  .pay-secure__marks{gap:8px 10px}
+  .pay-secure__marks img{height:20px;max-width:92px}
+  .pay-secure__marks img.rz{height:26px;max-width:110px}
+}

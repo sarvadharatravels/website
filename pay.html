@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pay securely | Sarvadhara Travels</title>
+  <meta name="description" content="Secure online payment for Sarvadhara Travels, processed by Razorpay." />
+  <meta name="robots" content="noindex, nofollow" />
+  <link rel="canonical" href="https://sarvadharatravels.in/pay.html" />
+  <link rel="icon" href="/favicon.ico" sizes="any" />
+  <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+  <link rel="stylesheet" href="assets/styles.css?v=1128" />
+  <link rel="stylesheet" href="assets/pay-secure.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Manrope:wght@400;500;600;700;800&family=Noto+Sans+Tamil:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    .pay-main{padding:40px 0 64px;min-height:60vh}
+    .pay-card{max-width:480px;margin:0 auto;background:#fff;border:1px solid #e8dfd0;border-radius:16px;padding:28px 24px 24px;box-shadow:0 8px 30px -18px rgba(26,18,20,.25)}
+    .pay-card .eyebrow{margin:0 0 6px;color:#a6853a;font-size:.75rem;letter-spacing:.16em;text-transform:uppercase;font-weight:700}
+    .pay-card h1{margin:0 0 22px;font-size:1.65rem;color:#7A1F2B;font-family:"Playfair Display",Georgia,serif;font-weight:600}
+    .pay-empty{margin:0;color:#3d3336;line-height:1.55;font-size:.95rem}
+    .pay-empty a{color:#7A1F2B}
+    @media (max-width:640px){
+      .pay-main{padding:28px 0 48px}
+      .pay-card{padding:22px 16px 18px;border-radius:14px}
+      .pay-card h1{font-size:1.4rem}
+    }
+  </style>
+</head>
+<body class="page-legal">
+  <header class="site-header is-solid" id="top">
+    <div class="container nav">
+      <div class="brand-lockup">
+      <a class="logo" href="index.html">
+        <span class="logo-mark" aria-hidden="true"><img src="assets/img/logo-emblem-96.png" width="40" height="40" alt="" /></span>
+        <span class="logo-text">
+          <strong>SARVADHARA</strong>
+          <em>TRAVELS</em>
+        </span>
+      </a>
+      <span class="brand-lockup-divider" aria-hidden="true"></span>
+      <a class="logo logo-enterprises" href="courier.html" title="SarvadharaSai Enterprises">
+        <span class="logo-mark" aria-hidden="true"><img src="assets/img/sarvadharasai-enterprises-logo-96.jpg" width="40" height="40" alt="" /></span>
+        <span class="logo-text">
+          <strong>SARVADHARASAI</strong>
+          <em>ENTERPRISES</em>
+        </span>
+      </a>
+    </div>
+      <nav class="nav-center" aria-label="Primary">
+        <a href="index.html#booking" data-enquiry="Flights">Flights</a>
+        <a href="index.html#booking" data-enquiry="Holidays">Holidays</a>
+        <a href="export-import.html">Trade</a>
+        <a href="courier.html">Courier</a>
+        <a href="travel-info.html">Travel info</a>
+        <a href="contact.html">Contact</a>
+      </nav>
+      <div class="nav-right">
+        <button class="nav-menu-btn" id="navToggle" aria-label="Open menu" aria-expanded="false" aria-controls="navDrawer">
+          <span class="nav-menu-label">Menu</span>
+          <span class="nav-menu-icon" aria-hidden="true"><span></span><span></span><span></span></span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="pay-main">
+    <div class="container">
+      <div class="pay-card">
+        <p class="eyebrow">Secure checkout</p>
+        <h1>Pay Sarvadhara Travels</h1>
+        <div id="payPanel"></div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div>
+        <strong class="footer-brand">Sarvadhara Travels (SarvadharaSai Enterprises)</strong>
+        <p class="footer-udyam">Udyam: UDYAM-TN-34-0125107</p>
+        <p>Travel bookings, cargo &amp; pet transport assistance, tours, and passport &amp; visa help from Chennai, Tamil Nadu, India.</p>
+      </div>
+      <div>
+        <p class="footer-label">Quick links</p>
+        <a href="index.html#booking">Enquire</a>
+        <a href="index.html#services">Services</a>
+        <a href="travel-info.html">Travel information</a>
+        <a href="export-import.html">Export &amp; Import</a>
+        <a href="courier.html">Courier &amp; Cargo</a>
+        <a href="contact.html">Contact</a>
+        <a href="terms.html">Terms and Conditions</a>
+        <a href="privacy.html">Privacy Policy</a>
+        <a href="refund.html">Refund &amp; Cancellation</a>
+      </div>
+      <div>
+        <p class="footer-label">Reach us</p>
+        <a href="tel:+919940299543">+91 99402 99543</a>
+        <a href="https://wa.me/919940299543" target="_blank" rel="noopener">WhatsApp</a>
+        <a href="mailto:info@sarvadharatravels.in">info@sarvadharatravels.in</a>
+      </div>
+    </div>
+    <div class="container footer-bottom">
+      <p>© <span id="year"></span> Sarvadhara Travels (SarvadharaSai Enterprises) · Udyam: UDYAM-TN-34-0125107 · Chennai, Tamil Nadu, India.</p>
+      <p class="fine"><a href="terms.html">Terms and Conditions</a> · <a href="privacy.html">Privacy Policy</a> · <a href="refund.html">Refund &amp; Cancellation</a> · <a href="contact.html">Contact</a></p>
+    </div>
+  </footer>
+
+  <script src="assets/app.js?v=1128"></script>
+  <script src="assets/sv-pay.js"></script>
+  <script>
+    (function () {
+      var panel = document.getElementById('payPanel');
+      var draft = null;
+      try { draft = JSON.parse(sessionStorage.getItem('sv_pay_draft') || 'null'); } catch (e) { draft = null; }
+      if (!draft || !draft.lines) {
+        panel.innerHTML = '<p class="pay-empty">No payment is waiting on this page. If you have a booking to pay, please use the payment link we sent you, or WhatsApp us on <a href="https://wa.me/919940299543">+91 99402 99543</a>.</p>';
+        return;
+      }
+      SVPay.mount(panel, {
+        service: draft.service,
+        customer: draft.customer,
+        lines: draft.lines,
+        discount: draft.discount || 0,
+        business: draft.business,
+        preview: !!draft.preview,
+        badgeBase: 'assets/pay-badges',
+        termsHref: 'terms.html'
+      });
+    })();
+  </script>
+</body>
+</html>
