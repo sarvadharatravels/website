@@ -1,0 +1,7 @@
+Official payment marks archived locally for the site footer.
+- razorpay-badge-light.png: official merchant badge from https://badges.razorpay.com/badge-light.png (Razorpay Merchant Badge Program, https://razorpay.com/merchant-badge/).
+- visa.svg: official Visa wordmark (2021–present) via Wikimedia Commons file "Visa Inc. logo (2021–present).svg".
+- mastercard.svg: official Mastercard mark via Wikimedia Commons file "Mastercard-logo.svg".
+- rupay.svg: official RuPay mark via Wikimedia Commons file "RuPay.svg".
+- upi.svg: official UPI mark via Wikimedia Commons file "UPI-Logo-vector.svg".
+The PCI SSC / PCI DSS logo is intentionally not used.
