@@ -50,6 +50,7 @@
     '.tot .g{border-top:2px solid var(--gold);margin-top:4px;padding-top:6px;font:600 17px "Playfair Display",Georgia,serif;color:var(--maroon)}',
     '.words{margin:10px 0;color:var(--soft);font-style:italic}.box{background:var(--cream);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-top:12px}',
     '.foot{margin-top:18px;border-top:1px solid var(--line);padding-top:8px;color:var(--muted);font-size:11px}',
+    '.foot-short{margin:10px 0 8px;color:var(--soft);font-size:10.5px;line-height:1.45}',
     '.terms{page-break-before:always;break-before:page;padding:26px 30px;max-width:820px;margin:0 auto}',
     '.terms h2{font:600 15px "Playfair Display",Georgia,serif;color:var(--maroon);margin:14px 0 4px}.terms h3{font-size:12.5px;color:var(--maroon);margin:10px 0 3px}',
     '.terms p,.terms li{font-size:11px;line-height:1.45;color:var(--soft);margin:3px 0}.terms ul{list-style:none;padding:0;margin:4px 0}',
@@ -85,7 +86,7 @@
       '<div class="tot"><div><span>Subtotal</span><span>' + inr(d.subtotal) + '</span></div>' + (d.discount ? '<div><span>Discount</span><span>− ' + inr(d.discount) + '</span></div>' : '') + tax +
       '<div class="g"><span>Total</span><span>' + inr(d.total) + '</span></div><div><span>Paid</span><span>' + inr(d.paid) + '</span></div><div><span>Balance due</span><span>' + inr(d.balance) + '</span></div></div>' +
       '<p class="words">' + esc(words(d.total)) + '</p>' + (d.notes ? '<div class="box"><b>Notes:</b> ' + esc(d.notes) + '</div>' : '') +
-      '<div class="foot">Terms and conditions are on the following page(s) and form part of this invoice. Thank you for choosing ' + esc(i.name) + '.</div></div>' +
+      (T.short ? '<p class="foot-short">' + esc(T.short) + '</p>' : '') + '<div class="foot">Terms and conditions are on the following page(s) and form part of this invoice. Thank you for choosing ' + esc(i.name) + '.</div></div>' +
       '<div class="terms">' + (T.html.indexOf('tnc-title') < 0 ? '<h2 class="tnc-title">' + esc(T.title) + '</h2>' : '') + src + T.html + '</div></body></html>';
   }
 
