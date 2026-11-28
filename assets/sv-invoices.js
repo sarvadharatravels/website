@@ -13,7 +13,9 @@
   var ERR = { lines_required: 'Add at least one line item.', line_description_required: 'Every line needs a description.', bad_line_amount: 'Check quantity and rate on each line.',
     bad_gst_rate: 'Pick a valid GST rate.', customer_name_required: 'Enter the customer name.', bad_email: 'The customer email looks wrong.', bad_customer_gstin: 'Customer GSTIN looks wrong (15 characters).',
     discount_too_large: 'Discount is larger than the subtotal.', total_must_be_positive: 'Total must be more than zero.', payment_mode_required: 'Choose how the payment was received.',
-    online_payment_confirms_itself: 'This online payment confirms itself once Razorpay reports it.', already_invoiced: 'This payment already has an invoice.', simulate_disabled_in_live_mode: 'Test payments are switched off in live mode.' };
+    online_payment_confirms_itself: 'This online payment confirms itself once Razorpay reports it.', already_invoiced: 'This payment already has an invoice.', simulate_disabled_in_live_mode: 'Test payments are switched off in live mode.',
+    email_not_connected: 'Email sending is not connected yet. Once it is switched on, this will work.', customer_email_missing: 'This customer has no email address. Add one first.', test_entry_not_emailed: 'Test entries are never emailed to customers.',
+    service_date_required: 'Choose the service date.', bad_service_date: 'The service date looks wrong.', service_already_past: 'That service date has already passed.', already_sent: 'That reminder was already sent.', pdf_failed: 'Could not make the PDF.' };
 
   function words(amount) {
     var ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
@@ -111,18 +113,23 @@
     '.svi-row{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:14px}.svi-err{color:#a1172b;font-size:.84rem;min-height:1.2em;margin-top:8px}' +
     '.svi-frame{width:100%;height:68vh;border:1px solid var(--line);border-radius:10px;background:#fff}' +
     '.svi-radio{display:flex;gap:16px;flex-wrap:wrap;font-size:.88rem;font-weight:600;color:var(--ink-soft);text-transform:none;letter-spacing:0}' +
+    '.svi-mail{display:flex;gap:10px 18px;align-items:center;flex-wrap:wrap;background:var(--paper,#fffdf8);border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin-top:6px;font-size:.84rem}' +
+    '.svi-mail label{display:inline-flex;align-items:center;gap:7px;font-weight:700;color:var(--ink-soft);cursor:pointer}.svi-mail .pill.bad{border-color:#a1172b;color:#a1172b}' +
+    '.svi .pill.sent{border-color:#1f7a4d;color:#1f7a4d}.svi .pill.failed{border-color:#a1172b;color:#a1172b}.svi .pill.sched{border-color:var(--gold);color:#8a6a1f;background:#fff7e3}' +
     '@media(max-width:620px){.svi-g{grid-template-columns:1fr}.svi-lines{display:block;overflow-x:auto}}';
 
   function mount(root, opts) {
-    var api = opts.api, scope = opts.business || '', cfg = null, pays = [], invs = [], q = '';
+    var api = opts.api, scope = opts.business || '', cfg = null, pays = [], invs = [], rems = [], mail = null, q = '';
     var logos = opts.logos || {};
     if (!document.getElementById('svi-css')) { var st = document.createElement('style'); st.id = 'svi-css'; st.textContent = CSS; document.head.appendChild(st); }
     root.classList.add('svi');
     root.innerHTML = '<h2>Payments &amp; invoices <span class="pill" id="sviMode"></span><span class="seg" id="sviScope"></span></h2>' +
       '<div class="tools"><button class="btn pri" id="sviNew">＋ New invoice</button><button class="btn" id="sviSim" hidden>Simulate test payment</button><button class="btn" id="sviRefresh">↻ Refresh</button></div>' +
+      '<div class="svi-mail" id="sviMail"></div>' +
+      '<div class="sub2">Upcoming reminders <span class="pill" id="sviRemN"></span><button class="btn sm" id="sviAddRem" style="margin-left:auto">＋ Add reminder</button></div><div id="sviRem"></div>' +
       '<div class="sub2">Payments waiting for “Mark paid” <span class="pill" id="sviPendN"></span></div><div id="sviPend"></div>' +
       '<div class="sub2">Invoices</div><div class="tools"><input type="search" id="sviQ" placeholder="Search invoice no., customer, service…"><button class="btn" id="sviCsv">⬇ CSV</button></div><div id="sviInv"></div>' +
-      '<p class="note">An invoice is created automatically when a payment succeeds: online payments (Razorpay) instantly, and offline payments (UPI, bank transfer, cash) when you press Mark paid. Each invoice carries the terms and conditions of its business. Numbers run in order per business and financial year. Use Print / Save PDF to get a PDF, or Download for a copy of the page.</p>';
+      '<p class="note">An invoice is created automatically when a payment succeeds: online payments (Razorpay) instantly, and offline payments (UPI, bank transfer, cash) when you press Mark paid. Each invoice carries the terms and conditions of its business. Numbers run in order per business and financial year. Use PDF for the invoice file, or Print for the browser print dialog. Reminders go to the customer by email at 10:00 IST on the day before the service (only sent between 10:00 and 18:00 IST).</p><div id="sviLog"></div>';
     var $ = function (id) { return root.querySelector('#' + id); };
 
     function modal(html, wide) {
@@ -143,9 +150,46 @@
     }
     var qs = function () { return scope ? '?business=' + scope : ''; };
     function load() {
-      return Promise.all([cfg ? Promise.resolve(cfg) : call('/admin/pay/status'), call('/admin/payments' + qs() + (qs() ? '&' : '?') + 'status=pending'), call('/admin/invoices' + qs())]).then(function (r) {
-        cfg = r[0]; pays = r[1].payments; invs = r[2].invoices; renderMode(); renderPays(); renderInvs();
+      return Promise.all([cfg ? Promise.resolve(cfg) : call('/admin/pay/status'), call('/admin/payments' + qs() + (qs() ? '&' : '?') + 'status=pending'), call('/admin/invoices' + qs()),
+        call('/admin/email/status'), call('/admin/reminders' + qs()), call('/admin/email/log')]).then(function (r) {
+        cfg = r[0]; pays = r[1].payments; invs = r[2].invoices; mail = r[3]; rems = r[4].reminders; renderMode(); renderMail(); renderRems(); renderPays(); renderInvs(); renderLog(r[5].log);
       }).catch(function (e) { if (e.message !== 'unauthorized') $('sviInv').innerHTML = '<div class="empty">Could not load payments and invoices. Tap Refresh.</div>'; });
+    }
+    function renderMail() {
+      if (!mail) return;
+      var conn = mail.dryrun ? '<span class="pill test">Email: dry-run (nothing is sent)</span>' : mail.ready ? '<span class="pill live">Email connected · ' + esc(mail.provider) + '</span>' : '<span class="pill bad">Email sending not connected yet</span>';
+      $('sviMail').innerHTML = conn + '<label><input type="checkbox" id="sviTogRem"' + (mail.reminders_enabled ? ' checked' : '') + '> Day-before reminders ' + (mail.reminders_enabled ? 'ON' : 'OFF') + '</label>' +
+        '<label><input type="checkbox" id="sviTogInv"' + (mail.invoice_email_enabled ? ' checked' : '') + '> Email invoice when created ' + (mail.invoice_email_enabled ? 'ON' : 'OFF') + '</label>' +
+        '<span class="note" style="margin:0">Sends 10:00–18:00 IST · reply-to ' + esc(scope === 'enterprises' ? mail.reply_to.enterprises : mail.reply_to.travels) + '</span>';
+    }
+    function remPill(r) {
+      var c = r.status === 'sent' ? 'sent' : r.status === 'failed' ? 'failed' : r.status === 'scheduled' ? 'sched' : '', t = { scheduled: 'Scheduled', sent: 'Sent', failed: 'Failed', skipped: 'Skipped', needs_email: 'Needs email' }[r.status] || r.status;
+      var why = r.status === 'skipped' ? { test_entry: 'test entry', too_late: 'too late', skipped_by_admin: 'skipped', payment_cancelled: 'cancelled', service_in_past: 'past' }[r.reason] || '' : '';
+      return '<span class="pill ' + c + '">' + t + (why ? ' · ' + why : '') + '</span>' + (r.status === 'failed' && r.last_error ? '<span class="sub">' + esc(r.last_error) + '</span>' : '');
+    }
+    var fmtD = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' });
+    var fmtT = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: true });
+    function dayOf(r) { var d = new Date(r.service_at); return fmtD.format(d) + (r.has_time ? ' · ' + fmtT.format(d) : ''); }
+    function renderRems() {
+      var open = rems.filter(function (r) { return r.status === 'scheduled' || r.status === 'needs_email' || r.status === 'failed'; });
+      $('sviRemN').textContent = open.length ? open.length + ' open' : '';
+      if (!rems.length) { $('sviRem').innerHTML = '<div class="empty">No reminders yet. Add a service date and the customer’s email when you create an invoice or booking, and a reminder is scheduled automatically.</div>'; return; }
+      $('sviRem').innerHTML = '<table class="tbl"><thead><tr><th>Service (IST)</th><th>Customer</th><th>Service</th><th>Reminder at</th><th>Status</th><th>Actions</th></tr></thead><tbody>' + rems.map(function (r) {
+        var a = [];
+        if (r.status === 'scheduled' || r.status === 'failed' || r.status === 'sent') a.push('<button class="btn pri sm" data-rsend="' + r.id + '">' + (r.status === 'sent' ? 'Send again' : 'Send now') + '</button>');
+        if (r.status === 'scheduled' || r.status === 'needs_email' || r.status === 'failed') a.push('<button class="btn sm" data-rskip="' + r.id + '">Skip</button>');
+        if (r.status === 'skipped' || r.status === 'failed') a.push('<button class="btn sm" data-rrestore="' + r.id + '">Restore</button>');
+        if (r.status !== 'sent') a.push('<button class="btn sm" data-redit="' + r.id + '">' + (r.status === 'needs_email' ? 'Add email' : 'Edit') + '</button>');
+        if (r.status === 'skipped') a.push('<button class="btn sm del" data-rdel="' + r.id + '" title="Delete">×</button>');
+        return '<tr><td data-l="Service">' + esc(dayOf(r)) + '</td><td data-l="Customer">' + esc(r.customer_name) + '<span class="sub">' + esc(r.customer_email || 'no email yet') + '</span></td><td data-l="Service type"><span class="tag">' + esc(r.service) + '</span>' + (r.test ? ' <span class="pill test">test</span>' : '') +
+          '<span class="sub">' + esc(BIZ[r.business]) + (r.details ? ' · ' + esc(r.details) : '') + '</span></td><td data-l="Reminder at">' + esc(r.status === 'sent' && r.sent_ts ? 'Sent ' + ist(r.sent_ts) : ist(r.send_at)) + '</td><td data-l="Status">' + remPill(r) + '</td><td data-l="Actions"><div class="acts">' + a.join('') + '</div></td></tr>';
+      }).join('') + '</tbody></table>';
+    }
+    function renderLog(log) {
+      if (!log || !log.length) { $('sviLog').innerHTML = ''; return; }
+      $('sviLog').innerHTML = '<div class="sub2">Recent email activity</div><table class="tbl"><thead><tr><th>When (IST)</th><th>Kind</th><th>To</th><th>Subject</th><th>Result</th></tr></thead><tbody>' + log.slice(0, 8).map(function (l) {
+        return '<tr><td data-l="When">' + esc(ist(l.ts)) + '</td><td data-l="Kind">' + esc(l.kind) + '</td><td data-l="To">' + esc(l.to_email) + '</td><td data-l="Subject">' + esc(l.subject) + '</td><td data-l="Result"><span class="pill ' + (l.status === 'sent' ? 'sent' : l.status === 'failed' ? 'failed' : 'test') + '">' + esc(l.status === 'dryrun' ? 'dry-run' : l.status) + '</span>' + (l.error ? '<span class="sub">' + esc(l.error) + '</span>' : '') + '</td></tr>';
+      }).join('') + '</tbody></table>';
     }
     function renderPays() {
       $('sviPendN').textContent = pays.length ? pays.length + ' open' : '';
@@ -156,12 +200,19 @@
       }).join('') + '</tbody></table>';
     }
     function filtered() { var t = q.trim().toLowerCase(); return t ? invs.filter(function (i) { return (i.no + ' ' + i.customer_name + ' ' + i.service).toLowerCase().indexOf(t) >= 0; }) : invs; }
+    function emailPill(i) {
+      if (i.email_status === 'sent') return '<span class="pill sent">Sent</span><span class="sub">' + esc(i.email_to) + '</span>';
+      if (i.email_status === 'queued') return '<span class="pill sched">Queued</span><span class="sub">' + esc(i.email_to) + '</span>';
+      if (i.email_status === 'failed') return '<span class="pill failed">Failed</span><span class="sub">' + esc(i.email_error || '') + '</span>';
+      if (i.email_status === 'skipped') return '<span class="pill">Test · not sent</span>';
+      return '<span class="pill">Not emailed</span>';
+    }
     function renderInvs() {
       var list = filtered();
       if (!list.length) { $('sviInv').innerHTML = '<div class="empty">No invoices yet. They appear here as soon as a payment is received.</div>'; return; }
-      $('sviInv').innerHTML = '<table class="tbl"><thead><tr><th>Invoice</th><th>Date (IST)</th><th>Customer</th><th>Service</th><th>Total</th><th>Actions</th></tr></thead><tbody>' + list.map(function (i) {
+      $('sviInv').innerHTML = '<table class="tbl"><thead><tr><th>Invoice</th><th>Date (IST)</th><th>Customer</th><th>Service</th><th>Total</th><th>Emailed</th><th>Actions</th></tr></thead><tbody>' + list.map(function (i) {
         return '<tr><td data-l="Invoice"><b>' + esc(i.no) + '</b>' + (i.test ? ' <span class="pill test">test</span>' : '') + (i.status === 'void' ? ' <span class="pill void">void</span>' : '') + '<span class="sub">' + esc(BIZ[i.business]) + '</span></td><td data-l="Date">' + esc(ist(i.ts)) + '</td><td data-l="Customer">' + esc(i.customer_name) + '</td><td data-l="Service"><span class="tag">' + esc(i.service) + '</span></td><td data-l="Total"><b>' + inr(i.total) + '</b></td>' +
-          '<td data-l="Actions"><div class="acts"><button class="btn pri sm" data-view="' + i.id + '">View</button><button class="btn sm" data-print="' + i.id + '">Print / PDF</button><button class="btn sm" data-dl="' + i.id + '">Download</button></div></td></tr>';
+          '<td data-l="Emailed">' + emailPill(i) + '</td><td data-l="Actions"><div class="acts"><button class="btn pri sm" data-view="' + i.id + '">View</button><button class="btn sm" data-pdf="' + i.id + '">PDF</button><button class="btn sm" data-email="' + i.id + '">' + (i.email_status === 'sent' ? 'Resend' : 'Email') + '</button></div></td></tr>';
       }).join('') + '</tbody></table>';
     }
 
@@ -174,17 +225,28 @@
       getHtml(id).then(function (r) {
         var inv = r.inv, m = modal('<h3>Invoice ' + esc(inv.no) + '</h3><iframe class="svi-frame" id="sviFrame" title="Invoice"></iframe><div class="svi-row"><button class="btn" data-x="close">Close</button>' +
           (inv.status !== 'void' ? '<button class="btn del" data-x="void">Void</button>' : '') + (inv.test ? '<button class="btn del" data-x="del">Delete test invoice</button>' : '') +
-          '<button class="btn" data-x="dl">Download</button><button class="btn pri" data-x="print">Print / Save PDF</button></div>', true);
+          '<button class="btn" data-x="email">Email to customer</button><button class="btn" data-x="dl">Download page</button><button class="btn" data-x="print">Print</button><button class="btn pri" data-x="pdf">Download PDF</button></div>', true);
         var fr = m.querySelector('iframe'); fr.srcdoc = r.html;
         var doPrint = function () { try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (_) { alert('Printing is not available here. Use Download instead.'); } };
         if (autoPrint) fr.addEventListener('load', function () { setTimeout(doPrint, 400); }, { once: true });
         m.addEventListener('click', function (e) {
           var x = e.target.closest('[data-x]'); if (!x) return; var a = x.dataset.x;
-          if (a === 'close') m.remove(); if (a === 'print') doPrint(); if (a === 'dl') download(inv, r.html);
+          if (a === 'close') m.remove(); if (a === 'print') doPrint(); if (a === 'dl') download(inv, r.html); if (a === 'pdf') pdf(inv.id); if (a === 'email') emailInvoice(inv.id);
           if (a === 'void') { var why = prompt('Void invoice ' + inv.no + '? It stays in the number series, marked VOID. Reason (optional):'); if (why === null) return; call('/admin/invoice/' + inv.id + '/void', 'POST', { reason: why }).then(function () { m.remove(); load(); }).catch(function (er) { alert(errText(er)); }); }
           if (a === 'del') { if (!confirm('Delete this TEST invoice permanently?')) return; call('/admin/invoice/' + inv.id, 'DELETE').then(function () { m.remove(); load(); }).catch(function (er) { alert(errText(er)); }); }
         });
       }).catch(function (e) { if (e.message !== 'unauthorized') alert(e.message && e.message.indexOf('Terms') === 0 ? e.message : 'Could not open the invoice.'); });
+    }
+    function pdf(id) {
+      call('/admin/invoice/' + id + '/pdf').then(function (r) {
+        var bin = atob(r.pdf_base64), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+        var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([u], { type: 'application/pdf' })); a.download = r.filename; document.body.appendChild(a); a.click(); a.remove();
+      }).catch(function (e) { if (e.message !== 'unauthorized') alert(errText(e)); });
+    }
+    function emailInvoice(id) {
+      var row = invs.filter(function (x) { return x.id === id; })[0] || {}, cur = row.email_to || '';
+      var to = prompt('Email this invoice (PDF with terms and conditions) to:', cur); if (to === null) return; to = to.trim();
+      call('/admin/invoice/' + id + '/email', 'POST', to ? { to: to } : {}).then(function () { alert('Invoice emailed to ' + (to || cur) + '.'); load(); }).catch(function (e) { alert(errText(e)); load(); });
     }
     function download(inv, html) {
       var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' })); a.download = fileName(inv.data); document.body.appendChild(a); a.click(); a.remove();
@@ -211,7 +273,9 @@
         '<div class="svi-g"><label class="svi-f">Business<select id="ni_biz"><option value="travels">Sarvadhara Travels</option><option value="enterprises">SarvadharaSai Enterprises</option></select></label><label class="svi-f">Service<select id="ni_svc"></select></label>' +
         '<label class="svi-f">Customer name<input id="ni_name" maxlength="120" autocomplete="off"></label><label class="svi-f">Phone<input id="ni_phone" maxlength="40" inputmode="tel" autocomplete="off"></label>' +
         '<label class="svi-f">Email (optional)<input id="ni_email" maxlength="160" autocomplete="off"></label><label class="svi-f">Customer GSTIN (optional)<input id="ni_gstin" maxlength="15" autocomplete="off"></label>' +
-        '<label class="svi-f full">Billing address (optional)<input id="ni_addr" maxlength="300" autocomplete="off"></label></div>' +
+        '<label class="svi-f full">Billing address (optional)<input id="ni_addr" maxlength="300" autocomplete="off"></label>' +
+        '<label class="svi-f">Service date and time (for the reminder)<input type="datetime-local" id="ni_sat"></label><label class="svi-f">Booking details (route, hotel, pickup…)<input id="ni_sdet" maxlength="300"></label>' +
+        '<label class="svi-radio full" style="grid-column:1/-1"><input type="checkbox" id="ni_emailinv" checked> Email the invoice to the customer when it is created (needs their email)</label></div>' +
         '<div class="sub2" style="margin-top:14px">Line items <span id="ni_presets"></span></div><table class="svi-lines"><thead><tr><th>Description</th><th style="width:90px">Ref / PNR</th><th style="width:54px">Qty</th><th style="width:96px">Rate ₹</th><th style="width:74px">GST</th><th style="width:26px"></th></tr></thead><tbody id="ni_lines"></tbody></table>' +
         '<button class="btn sm" id="ni_add" style="margin-top:6px">＋ Add line</button>' +
         '<div class="svi-g" style="margin-top:10px"><label class="svi-f">Discount ₹<input id="ni_disc" type="number" min="0" step="0.01" value="0"></label><label class="svi-f">Tax split<select id="ni_tax"><option value="cgst">CGST + SGST (Tamil Nadu)</option><option value="igst">IGST (other state)</option></select></label>' +
@@ -247,7 +311,8 @@
         var x = e.target.closest('[data-x]'); if (!x) return; if (x.dataset.x === 'close') return m.remove();
         var paidNow = simulate || (m.querySelector('input[name=ni_paid]:checked') || {}).value === '1';
         var body = { business: g('ni_biz').value, service: g('ni_svc').value, customer: { name: g('ni_name').value, phone: g('ni_phone').value, email: g('ni_email').value, gstin: g('ni_gstin').value, address: g('ni_addr').value },
-          lines: lines(), discount: g('ni_disc').value, taxMode: g('ni_tax').value, notes: g('ni_notes').value, paid: paidNow };
+          lines: lines(), discount: g('ni_disc').value, taxMode: g('ni_tax').value, notes: g('ni_notes').value, paid: paidNow,
+          service_at: g('ni_sat').value || undefined, service_details: g('ni_sdet').value, email_invoice: g('ni_emailinv').checked };
         if (!simulate) { body.mode = g('ni_mode').value; body.reference = g('ni_ref').value; body.date = g('ni_date').value; body.test = g('ni_test').checked; }
         g('ni_ok').disabled = true; g('ni_err').textContent = '';
         call(simulate ? '/admin/pay/simulate' : (paidNow ? '/admin/invoice' : '/admin/payment'), 'POST', body).then(function (r) { m.remove(); load().then(function () { if (r.invoice) viewInvoice(r.invoice.id); }); })
@@ -255,6 +320,23 @@
       });
     }
 
+    function remForm(rem) {
+      var edit = !!rem, sa = rem ? new Date(rem.service_at + 5.5 * 3600e3).toISOString().slice(0, 16) : '';
+      var m = modal('<h3>' + (edit ? 'Edit reminder' : 'Add reminder') + '</h3><div class="svi-g">' + (edit ? '' : '<label class="svi-f">Business<select id="rm_biz"><option value="travels"' + (scope !== 'enterprises' ? ' selected' : '') + '>Sarvadhara Travels</option><option value="enterprises"' + (scope === 'enterprises' ? ' selected' : '') + '>SarvadharaSai Enterprises</option></select></label>' +
+        '<label class="svi-f">Service<input id="rm_svc" maxlength="80" placeholder="Flight, Hotel, Courier pickup…"></label><label class="svi-f">Customer name<input id="rm_name" maxlength="120"></label><label class="svi-f">Phone (optional)<input id="rm_phone" maxlength="40"></label>') +
+        '<label class="svi-f">Customer email<input id="rm_email" maxlength="160" value="' + esc(rem ? rem.customer_email : '') + '"></label><label class="svi-f">Service date and time<input type="datetime-local" id="rm_at" value="' + sa + '"></label>' +
+        '<label class="svi-f full">Booking details<input id="rm_det" maxlength="300" value="' + esc(rem ? rem.details : '') + '"></label></div><div class="svi-err" id="rm_err"></div><div class="svi-row"><button class="btn" data-x="close">Cancel</button><button class="btn pri" data-x="ok">Save</button></div>');
+      m.addEventListener('click', function (e) {
+        var x = e.target.closest('[data-x]'); if (!x) return; if (x.dataset.x === 'close') return m.remove(); var g = function (id) { return m.querySelector('#' + id); };
+        var body = edit ? { email: g('rm_email').value, service_at: g('rm_at').value || undefined, details: g('rm_det').value }
+          : { business: g('rm_biz').value, service: g('rm_svc').value, customer: { name: g('rm_name').value, phone: g('rm_phone').value, email: g('rm_email').value }, service_at: g('rm_at').value, details: g('rm_det').value };
+        x.disabled = true; call(edit ? '/admin/reminder/' + rem.id : '/admin/reminder', 'POST', body).then(function () { m.remove(); load(); }).catch(function (er) { x.disabled = false; g('rm_err').textContent = errText(er); });
+      });
+    }
+    function remAct(id, act, msg) {
+      if (msg && !confirm(msg)) return;
+      call('/admin/reminder/' + id + (act ? '/' + act : ''), act === 'del' ? 'DELETE' : 'POST', act === 'del' ? undefined : {}).then(load).catch(function (e) { alert(errText(e)); load(); });
+    }
     // events
     root.addEventListener('click', function (e) {
       var b;
@@ -262,12 +344,26 @@
       else if (e.target.closest('#sviNew')) newInvoice(false);
       else if (e.target.closest('#sviSim')) newInvoice(true);
       else if (e.target.closest('#sviRefresh')) load();
+      else if (e.target.closest('#sviAddRem')) remForm();
+      else if ((b = e.target.closest('[data-rsend]'))) { var rr = rems.filter(function (x) { return x.id === Number(b.dataset.rsend); })[0]; remAct(b.dataset.rsend, 'send', 'Email the reminder to ' + (rr ? rr.customer_email : 'the customer') + ' now?'); }
+      else if ((b = e.target.closest('[data-rskip]'))) remAct(b.dataset.rskip, 'skip');
+      else if ((b = e.target.closest('[data-rrestore]'))) remAct(b.dataset.rrestore, 'restore');
+      else if ((b = e.target.closest('[data-redit]'))) remForm(rems.filter(function (x) { return x.id === Number(b.dataset.redit); })[0]);
+      else if ((b = e.target.closest('[data-rdel]'))) { if (confirm('Delete this reminder?')) call('/admin/reminder/' + b.dataset.rdel, 'DELETE').then(load); }
+      else if ((b = e.target.closest('[data-pdf]'))) pdf(Number(b.dataset.pdf));
+      else if ((b = e.target.closest('[data-email]'))) emailInvoice(Number(b.dataset.email));
       else if (e.target.closest('#sviCsv')) csv();
       else if ((b = e.target.closest('[data-paid]'))) markPaid(Number(b.dataset.paid));
       else if ((b = e.target.closest('[data-cancel]'))) { if (confirm('Cancel this pending payment?')) call('/admin/payment/' + b.dataset.cancel + '/cancel', 'POST').then(load).catch(function (er) { alert(errText(er)); }); }
       else if ((b = e.target.closest('[data-view]'))) viewInvoice(Number(b.dataset.view));
       else if ((b = e.target.closest('[data-print]'))) viewInvoice(Number(b.dataset.print), true);
       else if ((b = e.target.closest('[data-dl]'))) getHtml(Number(b.dataset.dl)).then(function (r) { download(r.inv, r.html); }).catch(function () { alert('Could not download the invoice.'); });
+    });
+    root.addEventListener('change', function (e) {
+      if (e.target.id === 'sviTogRem' || e.target.id === 'sviTogInv') {
+        var body = e.target.id === 'sviTogRem' ? { reminders_enabled: e.target.checked } : { invoice_email_enabled: e.target.checked };
+        call('/admin/email/settings', 'POST', body).then(function (r) { mail = r; renderMail(); }).catch(function (er) { alert(errText(er)); load(); });
+      }
     });
     $('sviQ').addEventListener('input', function (e) { q = e.target.value; renderInvs(); });
     function csv() {
