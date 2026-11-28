@@ -2,7 +2,7 @@
   "use strict";
 
   const TRAVEL_EMAIL = "info@sarvadharatravels.in";
-  const ENTERPRISE_EMAIL = "Sarvadharasai.Enterprises@gmail.com";
+  const ENTERPRISE_EMAIL = "info@sarvadharasai.in";
   const CC_EMAIL = TRAVEL_EMAIL;
   const LS_SEQ = "sdt_invoice_seq_v2";
   const LS_DRAFTS = "sdt_invoice_drafts_v2";
