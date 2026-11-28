@@ -1,5 +1,5 @@
 (function () {
-  const CC = "sarvadharatravels@gmail.com";
+  const CC = "info@sarvadharatravels.in";
   const LS_SEQ = "svt_invoice_seq_v1";
   const SERVICES = [
     "Flight",

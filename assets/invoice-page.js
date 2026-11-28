@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  const TRAVEL_EMAIL = "sarvadharatravels@gmail.com";
+  const TRAVEL_EMAIL = "info@sarvadharatravels.in";
   const ENTERPRISE_EMAIL = "Sarvadharasai.Enterprises@gmail.com";
   const CC_EMAIL = TRAVEL_EMAIL;
   const LS_SEQ = "sdt_invoice_seq_v2";

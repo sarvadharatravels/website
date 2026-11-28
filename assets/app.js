@@ -3,9 +3,9 @@ const CONTACT = {
   phoneDisplay: "+91 99402 99543",
   phoneE164: "919940299543",
   whatsappEnabled: true,
-  email: "sarvadharatravels@gmail.com",
+  email: "info@sarvadharatravels.in",
   brand: "Sarvadhara Travels",
-  formSubmitEndpoint: "https://formsubmit.co/sarvadharatravels@gmail.com",
+  formSubmitEndpoint: "https://formsubmit.co/info@sarvadharatravels.in",
   /* Paste Apps Script Web App URL after one-time setup (enquiry-backend/SETUP.md).
      Until set, FormSubmit handles owner + customer emails; Sheet logging needs the URL. */
   enquiryWebAppUrl: "",
@@ -1065,7 +1065,7 @@ function wireLangSelect() {
 const SARATHI_FAQS = [
 {
     keys: ["cancel", "cancellation", "refund", "rebook", "reschedule", "date change"],
-    reply: "Write to SARVADHARA TRAVELS at sarvadharatravels@gmail.com and we will respond to you shortly. Refunds and changes follow the airline's fare rules. Sarvadhara Travels acts only as a booking agent and will assist you with the airline's process.",
+    reply: "Write to SARVADHARA TRAVELS at info@sarvadharatravels.in and we will respond to you shortly. Refunds and changes follow the airline's fare rules. Sarvadhara Travels acts only as a booking agent and will assist you with the airline's process.",
   },
 {
     keys: ["flight", "flights", "plane", "airfare", "ticket"],
@@ -1093,7 +1093,7 @@ const SARATHI_FAQS = [
   },
 {
     keys: ["contact", "phone", "whatsapp", "email", "call", "address"],
-    reply: "Write to SARVADHARA TRAVELS at sarvadharatravels@gmail.com and we will respond to you shortly.",
+    reply: "Write to SARVADHARA TRAVELS at info@sarvadharatravels.in and we will respond to you shortly.",
   },
 {
     keys: ["bus", "train", "irctc", "tatkal"],

@@ -9,7 +9,7 @@ Hosting URL unchanged for now: https://sarisaitravels.netlify.app
 
 ## Contact (`assets/app.js` → `CONTACT`)
 
-- `email` — shown + FormSubmit target (currently sarvadharatravels@gmail.com)
+- `email` — shown + FormSubmit target (currently info@sarvadharatravels.in)
 - `phoneDisplay` / `phoneE164` / `whatsappEnabled` — leave empty/`false` to hide; fill to re-enable
 
 ## Palette
