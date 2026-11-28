@@ -40,3 +40,7 @@ Cinematic environment pass — 7 Nov 2026:
 Removed unused village-house.glb; total compressed GLBs: 6.18 MB (decimal).
 
 Full MIT licence text for WebXR hand models is included in models/HANDS-LICENSE.txt.
+
+8. Sarathi assistant clips (3d/sarathi/): the owner's own greeting and avatar videos for the on-site AI assistant.
+   A small third-party watermark in the bottom-right corner was covered with a matching white patch; the Sarathi title lettering was left untouched.
+   The launcher uses a muted, looping head-and-shoulders crop. The greeting clip may play its music at low volume after the visitor opens the chat, and stays muted while the homepage opening music is playing.

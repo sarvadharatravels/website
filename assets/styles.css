@@ -1146,6 +1146,10 @@ body.drawer-open { overflow: hidden; }
     bottom: max(0.7rem, env(safe-area-inset-bottom, 0px));
   }
   .sarathi-fab { width: 52px; height: 52px; }
+  .sarathi-hero { flex-basis: 132px; height: 132px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sarathi-fab-face video, .sarathi-hero video, .sarathi-mute { display: none !important; }
 }
 .sarathi-fab {
   width: 60px; height: 60px; border-radius: 50%; border: 2px solid var(--gold);
@@ -1155,10 +1159,32 @@ body.drawer-open { overflow: hidden; }
 }
 .sarathi-fab:hover { transform: scale(1.05); }
 .sarathi-fab img { width: 100%; height: 100%; object-fit: cover; }
+.sarathi-fab-face { position: relative; display: block; width: 100%; height: 100%; border-radius: 50%; overflow: hidden; }
+.sarathi-fab-face img, .sarathi-fab-face video {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block;
+}
 .sarathi-fab:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+.sarathi-hero {
+  position: relative; flex: 0 0 160px; height: 160px; background: #fcfcf9;
+  border-bottom: 1px solid var(--line);
+}
+.sarathi-hero video, .sarathi-hero .sarathi-poster {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #fcfcf9; display: block;
+}
+.sarathi-mute {
+  position: absolute; right: 8px; bottom: 8px; z-index: 2;
+  width: 28px; height: 28px; border-radius: 50%;
+  border: 1px solid rgba(201,162,77,.7); background: rgba(122,31,43,.85);
+  color: #f0d78a; cursor: pointer; font-size: 0.78rem; line-height: 1; padding: 0;
+}
+.sarathi-mute[aria-pressed="true"] { background: rgba(250,247,242,.92); color: #7A1F2B; }
+.sarathi-av {
+  width: 22px; height: 22px; border-radius: 50%; object-fit: cover; flex-shrink: 0;
+  border: 1px solid var(--gold); background: var(--bg-cream); margin-top: 2px;
+}
 .sarathi-panel {
   position: absolute; right: 0; bottom: 72px; width: min(360px, calc(100vw - 2rem));
-  height: min(520px, calc(100dvh - 7rem));
+  height: min(580px, calc(100dvh - 6rem));
   background: #fff; border-radius: 18px; border: 1px solid var(--line);
   box-shadow: 0 20px 50px rgba(26,18,20,0.22); display: none; flex-direction: column;
   overflow: hidden;
@@ -1189,6 +1215,7 @@ body.drawer-open { overflow: hidden; }
 .sarathi-bubble.bot {
   align-self: flex-start; background: #fff; border: 1px solid var(--line);
   color: var(--ink); border-bottom-left-radius: 4px;
+  display: flex; gap: 8px; align-items: flex-start;
 }
 .sarathi-bubble.user {
   align-self: flex-end; background: var(--maroon); color: #fff;

@@ -1114,6 +1114,130 @@ function wireSarathi() {
   const input = document.getElementById("sarathiInput");
   const send = document.getElementById("sarathiSend");
   const chips = root.querySelectorAll(".sarathi-chip");
+  const panelEl = root.querySelector(".sarathi-panel");
+  const mediaBase = "3d/sarathi/";
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const GREET_VOL = 0.22;
+  const openingOn = () => { try { return typeof window.__svOpening === "function" && !!window.__svOpening(); } catch (e) { return false; } };
+
+  function fillSources(video, name) {
+    ["webm", "mp4"].forEach((ext) => {
+      const s = document.createElement("source");
+      s.src = mediaBase + name + "." + ext;
+      s.type = ext === "webm" ? "video/webm" : "video/mp4";
+      video.appendChild(s);
+    });
+  }
+
+  if (fab) {
+    const face = document.createElement("span");
+    face.className = "sarathi-fab-face";
+    const still = document.createElement("img");
+    still.src = mediaBase + "launch.jpg";
+    still.alt = "";
+    still.width = 60;
+    still.height = 60;
+    face.appendChild(still);
+    if (!reducedMotion) {
+      const v = document.createElement("video");
+      v.muted = true;
+      v.defaultMuted = true;
+      v.loop = true;
+      v.autoplay = true;
+      v.playsInline = true;
+      v.setAttribute("playsinline", "");
+      v.setAttribute("muted", "");
+      v.setAttribute("aria-hidden", "true");
+      v.poster = mediaBase + "launch.jpg";
+      fillSources(v, "launch");
+      face.appendChild(v);
+      v.play().catch(() => {});
+    }
+    fab.textContent = "";
+    fab.appendChild(face);
+  }
+  const headImg = root.querySelector(".sarathi-head img");
+  if (headImg) headImg.src = mediaBase + "launch.jpg";
+
+  let greetVid = null;
+  let greetLoaded = false;
+  let preferMute = false;
+  let muteBtn = null;
+  if (panelEl && !panelEl.querySelector(".sarathi-hero")) {
+    const hero = document.createElement("div");
+    hero.className = "sarathi-hero";
+    const poster = document.createElement("img");
+    poster.className = "sarathi-poster";
+    poster.src = mediaBase + "greet.jpg";
+    poster.alt = "Sarathi, AI assistant for Sarvadhara Travels";
+    poster.width = 480;
+    poster.height = 480;
+    hero.appendChild(poster);
+    if (!reducedMotion) {
+      greetVid = document.createElement("video");
+      greetVid.className = "sarathi-greet";
+      greetVid.playsInline = true;
+      greetVid.setAttribute("playsinline", "");
+      greetVid.preload = "none";
+      greetVid.setAttribute("aria-hidden", "true");
+      greetVid.poster = mediaBase + "greet.jpg";
+      hero.appendChild(greetVid);
+      muteBtn = document.createElement("button");
+      muteBtn.type = "button";
+      muteBtn.className = "sarathi-mute";
+      muteBtn.hidden = true;
+      muteBtn.setAttribute("aria-label", "Mute greeting music");
+      muteBtn.setAttribute("aria-pressed", "false");
+      muteBtn.textContent = "♪";
+      hero.appendChild(muteBtn);
+    }
+    panelEl.insertBefore(hero, panelEl.firstChild);
+  }
+  function paintMute() {
+    if (!muteBtn || !greetVid) return;
+    const muted = greetVid.muted || preferMute || openingOn();
+    muteBtn.hidden = false;
+    muteBtn.setAttribute("aria-pressed", muted ? "true" : "false");
+    muteBtn.setAttribute("aria-label", muted ? "Unmute greeting music" : "Mute greeting music");
+    muteBtn.textContent = muted ? "×♪" : "♪";
+  }
+  function canPlaySound() { return !reducedMotion && !preferMute && !openingOn(); }
+  function playGreet() {
+    if (reducedMotion || !greetVid) return;
+    if (!greetLoaded) { fillSources(greetVid, "greet"); greetLoaded = true; }
+    greetVid.muted = !canPlaySound();
+    greetVid.volume = GREET_VOL;
+    greetVid.loop = false;
+    const go = () => {
+      greetVid.currentTime = 0;
+      const p = greetVid.play();
+      if (p) p.catch(() => { greetVid.muted = true; greetVid.play().catch(() => {}); paintMute(); });
+      paintMute();
+    };
+    if (greetVid.readyState >= 2) go();
+    else { greetVid.addEventListener("loadeddata", go, { once: true }); greetVid.load(); }
+  }
+  function hushGreet() {
+    if (!greetVid) return;
+    try { greetVid.pause(); greetVid.muted = true; } catch (e) {}
+    paintMute();
+  }
+  if (muteBtn) muteBtn.addEventListener("click", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!greetVid) return;
+    if (greetVid.muted || preferMute) {
+      if (openingOn()) { preferMute = false; paintMute(); return; }
+      preferMute = false;
+      greetVid.muted = false;
+      greetVid.volume = GREET_VOL;
+      if (greetVid.paused) greetVid.play().catch(() => {});
+    } else {
+      preferMute = true;
+      greetVid.muted = true;
+    }
+    paintMute();
+  });
 
   let leadMode = null; // collecting lead fields
   let lead = { name: "", phone: "", email: "", question: "" };
@@ -1121,7 +1245,19 @@ function wireSarathi() {
   function addBubble(text, who) {
     const d = document.createElement("div");
     d.className = `sarathi-bubble ${who}`;
-    d.textContent = text;
+    if (who === "bot") {
+      const av = document.createElement("img");
+      av.className = "sarathi-av";
+      av.src = mediaBase + "launch.jpg";
+      av.alt = "";
+      av.width = 22;
+      av.height = 22;
+      const span = document.createElement("span");
+      span.textContent = text;
+      d.append(av, span);
+    } else {
+      d.textContent = text;
+    }
     msgs.appendChild(d);
     msgs.scrollTop = msgs.scrollHeight;
   }
@@ -1130,14 +1266,20 @@ function wireSarathi() {
     root.classList.add("open");
     fab.setAttribute("aria-expanded", "true");
     if (!msgs.dataset.greeted) {
+      playGreet();
       addBubble("Namaste — I'm Sarathi, your journey guide. I answer from our website FAQs. I'm not a human. Pick a topic or type a question.", "bot");
       msgs.dataset.greeted = "1";
+    } else if (greetVid && greetVid.paused && greetVid.currentTime > 0 && greetVid.currentTime < greetVid.duration - 0.05) {
+      greetVid.muted = !canPlaySound();
+      greetVid.play().catch(() => {});
     }
+    paintMute();
     if (input) input.focus();
   }
   function closePanel() {
     root.classList.remove("open");
     fab.setAttribute("aria-expanded", "false");
+    hushGreet();
   }
 
   if (fab) fab.addEventListener("click", () => {

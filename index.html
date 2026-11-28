@@ -79,7 +79,7 @@
   </script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="3d/sarathi.css">
+<link rel="stylesheet" href="3d/sarathi.css?v=1128">
 <style>
 :root{--cream:#faf7f2;--maroon:#7A1F2B;--maroon-deep:#5c1520;--gold:#c9a24d;--gold-bright:#e0c06a;--gold-deep:#a6853a;--ink:#1a1214;--ink-soft:#3d3336;--muted:#6a6064;--line:#e8dfd0;--font:"Manrope",system-ui,sans-serif;--display:"Playfair Display",Georgia,serif}
 *{box-sizing:border-box;margin:0;padding:0}html,body{height:100%;overflow:hidden;background:var(--cream);font-family:var(--font);color:var(--ink);-webkit-font-smoothing:antialiased}
@@ -201,7 +201,7 @@ const sb=document.getElementById('snd');let snd=localStorage.getItem('sv-sound')
 const op=new Audio('3d/opening-sound.mp3');op.preload='auto';let opUsed=false,opLeave=0;
 const wantSnd=()=>snd&&unl&&!quiet;
 const opT=()=>op.currentTime||0;
-const opening=()=>opUsed&&!op.paused&&opT()<8.4&&op.volume>0;
+const opening=()=>opUsed&&!op.paused&&opT()<8.4&&op.volume>0;window.__svOpening=opening;
 const sceneVol=()=>{if(!opening())return 1;if(opLeave)return Math.min(1,opLeave);const t=opT();return t<6?0:Math.min(1,(t-6)/2.5)};
 const fadeOp=()=>{if(!opUsed||op.paused)return;const t=opT();let vol;if(cur!==0){opLeave=Math.min(1,(opLeave||0.02)+0.025);vol=Math.max(0,.9*(1-opLeave))}else{opLeave=0;vol=t<=6.5?.9:t>=8.5?0:Math.max(0,.9*(1-(t-6.5)/2))}op.volume=wantSnd()?vol:0;if(op.volume<=0||t>=8.5){op.pause();op.currentTime=Math.max(t,8.5)}};
 const hush=()=>{if(quiet)return;quiet=true;try{op.pause();op.currentTime=8.5}catch(e){}opUsed=true;S.forEach(s=>{const v=s.querySelector('video');let n=0;const f=setInterval(()=>{n++;try{v.volume=Math.max(0,v.volume-.1)}catch(e){}if(v.volume<=0||n>12){clearInterval(f);v.muted=true;v.volume=1}},40)});sui()};
@@ -233,6 +233,6 @@ f.addEventListener('submit',async e=>{e.preventDefault();const a=$('lqFrom').val
  }catch(_){msg.innerHTML='Live prices are busy right now. <a href="courier.html#book">Get a quote on the courier page</a> or <a href="https://wa.me/919940299543">WhatsApp us</a>.'}
  finally{btn.disabled=false}});})();
 </script>
-<script src="3d/sarathi.js?v=1118"></script>
+<script src="3d/sarathi.js?v=1128"></script>
 <script src="assets/sv-insights.js?v=1118"></script>
 </body></html>
