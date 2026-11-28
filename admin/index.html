@@ -86,6 +86,7 @@ h2{font:600 1.45rem var(--display);color:var(--maroon);margin:28px 0 12px}
   <header class="top"><div class="wrap">
     <a class="brand" href="/" target="_blank" rel="noopener"><img src="/3d/img/logo-emblem-t.png" alt=""><span><b>Sarvadhara Travels</b><small>Admin desk</small></span></a>
     <span class="sp"></span>
+    <a class="btn" href="#sviMount">Invoices</a>
     <button class="btn" id="refresh" title="Refresh">↻ <span class="hide-m">Refresh</span></button>
     <button class="btn ghost" id="logout">Sign out</button>
   </div></header>
@@ -122,10 +123,13 @@ h2{font:600 1.45rem var(--display);color:var(--maroon);margin:28px 0 12px}
 
     <h2>Bookings</h2>
     <div id="bookBox"></div>
+    <div id="sviMount"></div>
     <p class="note">Times are India time (IST). Visit and search counts are anonymous. Leads and enquiries are kept until you delete them.</p>
   </main>
 </section>
 
+<script src="/assets/sv-terms.js?v=1"></script>
+<script src="/assets/sv-invoices.js?v=1"></script>
 <script>
 (() => {
   const API = 'https://sarvadhara-admin.sarvadhara.workers.dev';
@@ -146,6 +150,22 @@ h2{font:600 1.45rem var(--display);color:var(--maroon);margin:28px 0 12px}
     if (r.status === 401) { signOut(true); throw new Error('unauthorized'); }
     if (!r.ok) throw new Error('HTTP ' + r.status);
     return r.json();
+  }
+  // Payments + invoices panel (shared module, same Worker session). Errors carry the Worker's error code.
+  async function apiX(path, opts) {
+    const o = Object.assign({ headers: {} }, opts || {});
+    o.headers.Authorization = 'Bearer ' + (session && session.token);
+    if (o.body && typeof o.body !== 'string') { o.body = JSON.stringify(o.body); o.headers['Content-Type'] = 'application/json'; }
+    const r = await fetch(API + path, o);
+    if (r.status === 401) { signOut(true); throw new Error('unauthorized'); }
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { const e = new Error('HTTP ' + r.status); e.data = d; throw e; }
+    return d;
+  }
+  let invPanel = null;
+  function mountInvoices() {
+    if (invPanel || !window.SVInvoices) return;
+    invPanel = SVInvoices.mount($('sviMount'), { api: apiX, business: 'travels', logos: { travels: '/3d/img/logo-emblem-t.png', enterprises: '/3d/img/enterprises-logo-t.png' } });
   }
   function show(which) { $('login').hidden = which !== 'login'; $('app').hidden = which !== 'app'; }
   function signOut(expired) {
@@ -260,6 +280,7 @@ h2{font:600 1.45rem var(--display);color:var(--maroon);margin:28px 0 12px}
     try {
       const [s, b] = await Promise.all([api('/admin/summary'), api('/admin/bookings?days=3650'), loadLeads(), loadEnqs()]);
       summary = s; books = b.bookings; renderSummary(); renderBooks();
+      mountInvoices(); if (invPanel) invPanel.load();
     } catch (e) { if (e.message !== 'unauthorized') $('asOf').textContent = 'Could not load data. Tap Refresh.'; }
   }
   ['lq', 'lstatus'].forEach((id) => $(id).addEventListener('input', renderLeads));
