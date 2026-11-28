@@ -5,3 +5,5 @@ Official payment marks archived locally for the site footer.
 - rupay.svg: official RuPay mark via Wikimedia Commons file "RuPay.svg".
 - upi.svg: official UPI mark via Wikimedia Commons file "UPI-Logo-vector.svg".
 The PCI SSC / PCI DSS logo is intentionally not used.
+- pci-gateway-badge.svg: original Sarvadhara artwork (shield, lock and tick). It is not the PCI SSC / PCI DSS logo and must not be presented as one.
+- upi-row.svg: official UPI mark (same artwork as upi.svg), viewBox cropped to the wordmark so it sits at equal height in the checkout trust row.
