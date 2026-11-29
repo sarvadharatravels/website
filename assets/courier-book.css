@@ -1,4 +1,6 @@
 /* Multi-step courier booking + track page. Mobile-first, foldable-safe. */
+[hidden] { display: none !important; }
+#book { scroll-margin-top: calc(var(--nav-h, 72px) + 12px); }
 .cx-book {
   --cx-pad: max(1.15rem, env(safe-area-inset-left, 0px)) max(1.15rem, env(safe-area-inset-right, 0px));
   padding: 2.4rem var(--cx-pad) 3.2rem;
@@ -137,11 +139,16 @@
   grid-template-columns: 1fr;
   gap: 0.8rem;
 }
-.cx-card {
+.cx-panel label.cx-card, .cx-card {
   display: grid;
   grid-template-columns: auto 1fr auto;
   gap: 0.7rem 0.85rem;
   align-items: center;
+  letter-spacing: 0;
+  text-transform: none;
+  font-weight: 400;
+  font-size: 1rem;
+  color: inherit;
   border: 1.5px solid var(--line);
   border-radius: 16px;
   padding: 0.95rem 1rem;
@@ -298,7 +305,7 @@
 }
 @media (max-width: 520px) {
   .cx-panel .form-row { grid-template-columns: 1fr; }
-  .cx-card { grid-template-columns: auto 1fr; }
+  .cx-panel label.cx-card, .cx-card { grid-template-columns: auto 1fr; }
   .cx-card-price { grid-column: 2; justify-self: start; }
   .cx-steps .cx-step-label { font-size: 0.62rem; letter-spacing: 0.02em; }
 }
