@@ -1,0 +1,240 @@
+/* Shared confirmation pop-up — maroon & gold on cream, Segoe UI */
+.sv-confirm{
+  --sv-cream:#faf7f2;
+  --sv-maroon:#7A1F2B;
+  --sv-maroon-deep:#5c1520;
+  --sv-gold:#c9a24d;
+  --sv-gold-bright:#e0c06a;
+  --sv-gold-deep:#a6853a;
+  --sv-ink:#1a1214;
+  --sv-muted:#6a6064;
+  --sv-font:"Segoe UI","Segoe UI Variable Text",-apple-system,BlinkMacSystemFont,Roboto,"Helvetica Neue",Arial,"Noto Sans Tamil","Nirmala UI",system-ui,sans-serif;
+  position:fixed;
+  inset:0;
+  z-index:10000;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));
+  font-family:var(--sv-font);
+  color:var(--sv-ink);
+  opacity:0;
+  pointer-events:none;
+  transition:opacity .35s ease;
+}
+.sv-confirm.is-on{
+  opacity:1;
+  pointer-events:auto;
+}
+.sv-confirm-backdrop{
+  position:absolute;
+  inset:0;
+  background:rgba(26,18,20,.55);
+  -webkit-backdrop-filter:blur(8px);
+  backdrop-filter:blur(8px);
+}
+.sv-confirm-card{
+  position:relative;
+  isolation:isolate;
+  width:min(420px,100%);
+  max-height:min(92vh,760px);
+  overflow:auto;
+  background:var(--sv-cream);
+  border:1.5px solid var(--sv-gold);
+  border-radius:22px;
+  box-shadow:
+    0 0 0 1px var(--sv-maroon),
+    0 0 0 4px rgba(201,162,77,.22),
+    0 28px 64px -16px rgba(92,21,32,.45);
+  padding:22px 22px 24px;
+  text-align:center;
+  transform:translateY(18px) scale(.96);
+  transition:transform .45s cubic-bezier(.2,.75,.2,1);
+}
+.sv-confirm.is-on .sv-confirm-card{
+  transform:none;
+}
+.sv-confirm-media{
+  position:relative;
+  width:min(240px,68vw);
+  margin:0 auto 8px;
+  aspect-ratio:1;
+  overflow:hidden;
+  /* darken hides the near-white video backdrop on cream; mask softens the square edge */
+  mix-blend-mode:darken;
+  -webkit-mask-image:radial-gradient(circle at 50% 46%, #000 62%, transparent 82%);
+  mask-image:radial-gradient(circle at 50% 46%, #000 62%, transparent 82%);
+}
+.sv-confirm-media video,
+.sv-confirm-media img{
+  display:block;
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  background:#fff;
+}
+.sv-confirm-media img{display:none}
+.sv-confirm.is-static .sv-confirm-media video{display:none}
+.sv-confirm.is-static .sv-confirm-media img{display:block}
+
+.sv-confirm-sparks{
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+  overflow:hidden;
+}
+.sv-confirm-sparks i{
+  position:absolute;
+  top:-8%;
+  width:5px;
+  height:5px;
+  margin-left:-2px;
+  border-radius:50%;
+  background:radial-gradient(circle,#fff6d0 0%,#e0c06a 45%,#c9a24d 70%,transparent 80%);
+  box-shadow:0 0 6px rgba(224,192,106,.8);
+  animation:sv-spark-fall 2.6s linear infinite;
+  opacity:0;
+}
+@keyframes sv-spark-fall{
+  0%{transform:translateY(0) scale(.4);opacity:0}
+  12%{opacity:.95}
+  70%{opacity:.8}
+  100%{transform:translateY(240px) scale(.2);opacity:0}
+}
+
+.sv-confirm-tick{
+  width:52px;
+  height:52px;
+  margin:2px auto 12px;
+}
+.sv-confirm-tick svg{
+  display:block;
+  width:100%;
+  height:100%;
+}
+.sv-confirm-tick circle{
+  fill:rgba(201,162,77,.12);
+  stroke:var(--sv-gold);
+  stroke-width:2;
+  stroke-dasharray:160;
+  stroke-dashoffset:160;
+}
+.sv-confirm-tick path{
+  fill:none;
+  stroke:var(--sv-gold-deep);
+  stroke-width:3;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+  stroke-dasharray:48;
+  stroke-dashoffset:48;
+}
+.sv-confirm.is-on .sv-confirm-tick circle{
+  animation:sv-tick-ring .7s cubic-bezier(.2,.75,.2,1) .25s forwards;
+}
+.sv-confirm.is-on .sv-confirm-tick path{
+  animation:sv-tick-mark .55s cubic-bezier(.2,.75,.2,1) .7s forwards;
+}
+@keyframes sv-tick-ring{to{stroke-dashoffset:0}}
+@keyframes sv-tick-mark{to{stroke-dashoffset:0}}
+
+.sv-confirm-card h2{
+  margin:0 0 10px;
+  font-family:var(--sv-font);
+  font-size:1.35rem;
+  font-weight:700;
+  letter-spacing:.01em;
+  color:var(--sv-maroon);
+  line-height:1.25;
+}
+.sv-confirm-details{
+  margin:0 0 18px;
+  font-size:.95rem;
+  line-height:1.5;
+  color:var(--sv-ink);
+}
+.sv-confirm-details p{
+  margin:0 0 6px;
+  color:var(--sv-muted);
+}
+.sv-confirm-details p:last-child{margin-bottom:0}
+.sv-confirm-details strong{
+  display:inline-block;
+  color:var(--sv-ink);
+  font-weight:650;
+  word-break:break-word;
+}
+.sv-confirm-details a{
+  color:var(--sv-maroon);
+  font-weight:650;
+  text-decoration:none;
+  border-bottom:1px solid var(--sv-gold);
+}
+.sv-confirm-details a:hover{color:var(--sv-gold-deep)}
+
+.sv-confirm-actions{
+  display:flex;
+  flex-wrap:wrap;
+  gap:10px;
+  justify-content:center;
+}
+.sv-confirm-actions a,
+.sv-confirm-actions button{
+  appearance:none;
+  font-family:var(--sv-font);
+  font-size:.95rem;
+  font-weight:650;
+  letter-spacing:.02em;
+  line-height:1.2;
+  border-radius:999px;
+  padding:12px 22px;
+  cursor:pointer;
+  text-decoration:none;
+  transition:background .2s,color .2s,box-shadow .2s,transform .2s;
+}
+.sv-confirm-actions a:focus-visible,
+.sv-confirm-actions button:focus-visible{
+  outline:2px solid var(--sv-gold);
+  outline-offset:3px;
+}
+.sv-confirm-primary{
+  background:linear-gradient(180deg,#86263a,#6c1a26);
+  color:#faf7f2;
+  border:0;
+  box-shadow:0 10px 24px -10px rgba(122,31,43,.65);
+}
+.sv-confirm-primary:hover{
+  background:linear-gradient(180deg,#9a2d44,#7A1F2B);
+  color:#fff;
+}
+.sv-confirm-done{
+  background:transparent;
+  color:var(--sv-maroon);
+  border:1.5px solid var(--sv-gold);
+}
+.sv-confirm-done:hover{
+  background:rgba(201,162,77,.16);
+  color:var(--sv-maroon-deep);
+}
+
+body.sv-confirm-open{overflow:hidden}
+
+@media (max-width:420px){
+  .sv-confirm-card{padding:18px 16px 20px;border-radius:18px}
+  .sv-confirm-media{width:min(200px,72vw)}
+  .sv-confirm-card h2{font-size:1.2rem}
+}
+@media (prefers-reduced-motion:reduce){
+  .sv-confirm,
+  .sv-confirm-card,
+  .sv-confirm-actions a,
+  .sv-confirm-actions button{transition:none}
+  .sv-confirm-card{transform:none}
+  .sv-confirm-sparks{display:none}
+  .sv-confirm-tick circle,
+  .sv-confirm-tick path{
+    animation:none;
+    stroke-dashoffset:0;
+  }
+  .sv-confirm-media video{display:none}
+  .sv-confirm-media img{display:block}
+}

@@ -209,6 +209,12 @@
         return openRazorpay(o).then(function (r) {
           status.textContent = r && r.invoice_no ? ('Payment received. Invoice ' + r.invoice_no + '.') : 'Payment received. Thank you.';
           btn.textContent = 'Paid';
+          if (window.SVConfirm) {
+            SVConfirm.payment({
+              invoice_no: r && r.invoice_no,
+              ref: opts.ref || opts.reference
+            });
+          }
         });
       }).catch(function (err) {
         if (err && err.code === 'dismissed') {

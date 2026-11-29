@@ -400,7 +400,8 @@
         });
       }).then(function (booking) {
         showDone(booking);
-        if (booking && booking.ref) window.location.href = 'courier-booked.html?ref=' + encodeURIComponent(booking.ref);
+        if (window.SVConfirm) SVConfirm.courier(booking || {});
+        else if (booking && booking.ref) window.location.href = 'courier-booked.html?ref=' + encodeURIComponent(booking.ref);
       }).catch(function (err) {
         if (status) status.textContent = (err && err.code === 'dismissed')
           ? 'Payment was not completed. You can try again, or WhatsApp us.'
@@ -420,6 +421,12 @@
       });
     }).then(function (d) {
       showDone(d);
+      if (window.SVConfirm) {
+        var details = [];
+        if (d && d.ref) details.push({ label: 'Booking ID', value: d.ref });
+        details.push({ text: 'We will confirm your booking on WhatsApp and email shortly.' });
+        SVConfirm.open({ title: 'Booking request received', details: details });
+      }
     }).catch(function () {
       if (status) status.textContent = 'We could not send the request automatically. Please WhatsApp us the details — we are here to help.';
       var wa = $('cxDoneWa');
