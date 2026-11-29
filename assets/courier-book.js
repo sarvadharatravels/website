@@ -477,11 +477,6 @@
     var send = $('cxSendBooking');
     if (send) send.addEventListener('click', submitBooking);
     var agree = $('cxAgree');
-    if (agree && send) {
-      send.disabled = !agree.checked;
-      agree.addEventListener('change', function () { if (state.step === 3) return; });
-    }
-    // Enable details submit only when terms ticked
     var detailsBtn = $('cxDetailsNext');
     if (agree && detailsBtn) {
       detailsBtn.disabled = !agree.checked;
