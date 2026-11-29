@@ -84,6 +84,7 @@ h2{font:600 1.45rem var(--display);color:var(--maroon);margin:28px 0 12px}
   <header class="top"><div class="wrap">
     <a class="brand" href="/" target="_blank" rel="noopener"><img src="/3d/img/logo-emblem-t.png" alt=""><span><b>Sarvadhara Travels</b><small>Admin desk</small></span></a>
     <span class="sp"></span>
+    <a class="btn" href="#cxBookBox">Courier bookings</a>
     <a class="btn" href="#sviMount">Invoices</a>
     <button class="btn" id="refresh" title="Refresh">↻ <span class="hide-m">Refresh</span></button>
     <button class="btn ghost" id="logout">Sign out</button>
@@ -121,6 +122,10 @@ h2{font:600 1.45rem var(--display);color:var(--maroon);margin:28px 0 12px}
 
     <h2>Bookings</h2>
     <div id="bookBox"></div>
+
+    <h2>Courier bookings</h2>
+    <p class="note">Each quote shows the Shiprocket cost, our commission, the selling price the customer pays, and the clear profit after the payment fee. Customers on the website only see the selling price.</p>
+    <div id="cxBookBox"></div>
     <div id="sviMount"></div>
     <p class="note">Times are India time (IST). Visit and search counts are anonymous. Leads and enquiries are kept until you delete them.</p>
   </main>
@@ -136,7 +141,7 @@ h2{font:600 1.45rem var(--display);color:var(--maroon);margin:28px 0 12px}
   const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmt = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true });
   const ist = (ts) => fmt.format(new Date(ts)) + ' IST';
-  let session = null, summary = null, range = 'today', leads = [], enqs = [], books = [];
+  let session = null, summary = null, range = 'today', leads = [], enqs = [], books = [], cxBooks = [];
   try { session = JSON.parse(sessionStorage.getItem(TK) || 'null'); } catch (_) {}
   if (session && session.exp < Date.now()) session = null;
 
@@ -267,6 +272,25 @@ h2{font:600 1.45rem var(--display);color:var(--maroon);margin:28px 0 12px}
       <td data-l="Actions"><div class="acts">${wa ? `<a class="btn wa sm" href="${wa}" target="_blank" rel="noopener">WhatsApp</a>` : ''}<button class="btn sm del" data-del="enquiry" data-id="${r.id}">Delete</button></div></td></tr>`;
     }).join('')}</tbody></table>`;
   }
+
+  function inr(n) { const x = Number(n); return isFinite(x) ? '₹' + x.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—'; }
+  function renderCxBooks() {
+    if (!cxBooks.length) { $('cxBookBox').innerHTML = '<div class="empty">No courier bookings yet. When a customer sends a parcel request from the website, it will appear here with the cost, commission, selling price and profit.</div>'; return; }
+    $('cxBookBox').innerHTML = `<table class="tbl"><thead><tr><th>Date (IST)</th><th>Reference</th><th>Route</th><th>Courier</th><th>Shiprocket cost</th><th>Our commission</th><th>Selling price</th><th>Profit</th><th>Status</th></tr></thead><tbody>${cxBooks.map((r) => {
+      const route = (r.pickup_pin || '') + ' → ' + (r.delivery_pin || r.country || '');
+      return `<tr>
+        <td data-l="Date">${esc(ist(r.ts))}<span class="sub">${esc(r.customer_name || '')}</span></td>
+        <td data-l="Reference">${esc(r.ref)}${r.awb ? `<span class="sub">AWB ${esc(r.awb)}</span>` : ''}${r.invoice_no ? `<span class="sub">${esc(r.invoice_no)}</span>` : ''}</td>
+        <td data-l="Route">${esc(route)}<span class="sub">${r.weight ? esc(String(r.weight)) + ' kg' : ''}${r.contents ? ' · ' + esc(r.contents) : ''}</span></td>
+        <td data-l="Courier">${esc(r.courier_name || '')}<span class="sub">${esc(r.etd || '')}</span></td>
+        <td data-l="Shiprocket cost">${inr(r.shiprocket_cost)}</td>
+        <td data-l="Commission">${inr(r.commission)}</td>
+        <td data-l="Selling price"><b>${inr(r.selling_price)}</b></td>
+        <td data-l="Profit">${inr(r.profit)}</td>
+        <td data-l="Status">${esc(r.status)}${r.dispatch_error ? `<span class="sub">${esc(r.dispatch_error)}</span>` : ''}</td>
+      </tr>`;
+    }).join('')}</tbody></table>`;
+  }
   function renderBooks() {
     if (!books.length) { $('bookBox').innerHTML = '<div class="empty">No bookings recorded yet. Online booking and payment are not live on the website; once they are, each confirmed booking will appear here automatically.</div>'; return; }
     $('bookBox').innerHTML = `<table class="tbl"><thead><tr><th>Date (IST)</th><th>Reference</th><th>Service</th><th>Customer</th><th>Amount</th><th>Status</th></tr></thead><tbody>${books.map((r) => `<tr><td data-l="Date">${esc(ist(r.ts))}</td><td data-l="Reference">${esc(r.ref)}</td><td data-l="Service">${esc(r.service)}</td><td data-l="Customer">${esc(r.name)}<span class="sub">${esc(r.phone)}</span></td><td data-l="Amount">${r.amount != null ? esc(r.currency) + ' ' + Number(r.amount).toLocaleString('en-IN') : '—'}</td><td data-l="Status">${esc(r.status)}${r.verified ? '' : ' <span class="sub">unverified</span>'}</td></tr>`).join('')}</tbody></table>`;
@@ -276,8 +300,8 @@ h2{font:600 1.45rem var(--display);color:var(--maroon);margin:28px 0 12px}
   async function loadEnqs() { enqs = (await api('/admin/enquiries?days=' + $('edays').value)).enquiries; renderEnqs(); }
   async function loadAll() {
     try {
-      const [s, b] = await Promise.all([api('/admin/summary'), api('/admin/bookings?days=3650'), loadLeads(), loadEnqs()]);
-      summary = s; books = b.bookings; renderSummary(); renderBooks();
+      const [s, b, cx] = await Promise.all([api('/admin/summary'), api('/admin/bookings?days=3650'), api('/admin/courier-bookings?days=3650'), loadLeads(), loadEnqs()]);
+      summary = s; books = b.bookings; cxBooks = (cx && cx.bookings) || []; renderSummary(); renderBooks(); renderCxBooks();
       mountInvoices(); if (invPanel) invPanel.load();
     } catch (e) { if (e.message !== 'unauthorized') $('asOf').textContent = 'Could not load data. Tap Refresh.'; }
   }
