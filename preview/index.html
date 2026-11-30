@@ -119,7 +119,7 @@ document.addEventListener('input',()=>held=performance.now());
 document.addEventListener('visibilitychange',()=>{const v=S[cur]&&S[cur].querySelector('video');if(!v)return;if(document.hidden)v.pause();else if(!v.ended)v.play().catch(()=>{})});
 go(0)})();
 </script>
-<script src="../assets/section-music.js?v=1130m"></script>
+<script src="../assets/section-music.js?v=1131m"></script>
 <script>
 (()=>{const f=document.getElementById('liveQuote');if(!f)return;const $=i=>document.getElementById(i),msg=$('lqMsg'),list=$('lqList'),btn=f.querySelector('.lq-go');
 const API='https://shiprocket-rates.sarvadhara.workers.dev/rates';const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
