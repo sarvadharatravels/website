@@ -22,8 +22,8 @@ Sarvadhara Travels — 3D homepage preview: third-party assets and licences
    RoomEnvironment, DecalGeometry, SkeletonUtils; GSAP 3.12.5 (GreenSock standard licence, free).
 4. World land mask: three.js example texture earth_specular_2048.jpg (three.js repository, MIT).
 5. Opening sound: opening-sound.mp3, taken from the owner's own business-card video (owner's brand audio; mild traditional Indian music, no speech).
-   The reel homepage loops this same opening for the whole visit, including while the visitor swipes between slides.
-   Spoken dialogue was removed from the car and courier scene clips. Flight, ship and ending clips had no speech.
+   The reel homepage plays each slide’s own soundtrack from the scene video, including the original welcome lines and the harbour sound on the ship slide.
+   The car and courier clips carry the original spoken welcome. The ship clip carries the harbour sound. Flight and ending clips have no speech.
    All other 3D-page sounds are synthesised live with the Web Audio API (no audio files).
 6. Fonts: Playfair Display, Manrope, Noto Sans Tamil via Google Fonts (SIL Open Font License).
 7. Logos/emblem: Sarvadhara Travels / SarvadharaSai Enterprises own brand assets.
