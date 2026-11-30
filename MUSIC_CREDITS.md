@@ -1,8 +1,9 @@
-# Music credit
+# Music
 
-The homepage uses one track for the whole visit. It is the original opening music from before the per-slide instrumentals, and it loops while the visitor stays, including across swipes.
+The homepage no longer plays a separate music file per slide. Sound is the original soundtrack inside each scene video, the same setup the site used before the later music changes.
 
-- **File:** `3d/opening-sound.mp3`
-- **What it is:** the owner’s own business-card audio. Mild traditional Indian music, no speech.
-- **Length:** 8 seconds. The player overlaps the ending with the start so the loop does not drop out.
-- **Noted in:** `3d/CREDITS.txt`
+- First tap turns sound on.
+- The slide you are on plays that clip’s own audio.
+- The car and courier clips include the original welcome voice-over.
+- The ship clip includes the harbour sound.
+- The header mute control is unchanged.
