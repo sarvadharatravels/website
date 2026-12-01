@@ -67,3 +67,15 @@ body.sx-lock{overflow:hidden}
   .sx-bar i{width:100%}
   .sx-tick circle,.sx-tick path{animation:none;stroke-dashoffset:0}
 }
+
+/* lifelike Sarathi hero (replaces the old flying medallion) */
+.sx-hero{position:relative;height:170px;margin:-6px -6px 4px;border-radius:16px;overflow:hidden;display:flex;justify-content:center;align-items:flex-start;
+  background:linear-gradient(180deg,#fff6df 0%,#f6e6bd 70%,#efd9a0 100%)}
+.sx-hero .sv-sar{--sar-h:300px;margin-top:-6px;flex:none}
+.sx-hero .sx-cloud{top:14%}
+.sx-hero .sx-conf{opacity:0;transition:opacity .3s}
+.sx-send[data-state=done] .sx-hero .sx-conf{opacity:1}
+.sx-send[data-state=sending] .sx-hero:after{content:"✉️";position:absolute;right:16%;top:26%;font-size:26px;animation:sxLetter .7s ease-in-out infinite alternate}
+.sx-send[data-state=sending] .sx-hero:before{content:"";position:absolute;left:0;right:0;bottom:0;height:5px;background:linear-gradient(90deg,transparent,var(--g),transparent);background-size:40% 100%;background-repeat:no-repeat;animation:sxBar 1.6s ease-in-out infinite}
+.sx-tick{width:34px;height:34px}
+@media (max-width:420px){.sx-hero{height:150px}.sx-hero .sv-sar{--sar-h:262px}}

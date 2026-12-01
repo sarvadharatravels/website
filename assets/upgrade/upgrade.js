@@ -3,29 +3,61 @@
    It is not real security: /tbo-uat.html has its own sign-in and its API checks every call. */
 (function () {
   "use strict";
-  /* ---- Sarathi acts: fly in -> wave -> work -> repeat ---- */
+  /* ---- Sarathi (lifelike, layered art): fly in -> wave -> point to the form -> work -> thumbs-up ---- */
   var stage = document.getElementById("stage");
   var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var chip = document.getElementById("actChip");
+  var say = document.getElementById("say");
+  var mount = document.getElementById("sarMount");
   var ACTS = [
-    { n: "fly", ms: 3900, label: "Flying in with your upgrade" },
-    { n: "wave", ms: 3300, label: "Namaste! Waving hello" },
-    { n: "work", ms: 4600, label: "Working on the website" }
+    { n: "fly", sar: "welcome", ms: 3900, label: "Flying in with your upgrade", say: "Flying in with a better website!" },
+    { n: "wave", sar: "wave", ms: 3600, label: "Namaste! Waving hello", say: "Namaste! 🙏 We will be back shortly." },
+    { n: "point", sar: "present", ms: 3800, label: "Pointing to the enquiry form", say: "Leave an enquiry below, or sign in as a partner." },
+    { n: "work", sar: "work", ms: 4600, label: "Working on the website", say: "Polishing your booking desk…" },
+    { n: "thumbs", sar: "thumbs", ms: 3300, label: "Almost ready!", say: "All good! Thank you for waiting. 👍" }
   ];
+  var sar = null;
+  if (stage && mount && window.SVSarathi) {
+    sar = SVSarathi.mount(mount, { act: reduced ? "welcome" : "wave", smile: true });
+    mount.insertBefore(sar.el, mount.firstChild);
+  }
+  function setSay(t) { if (!say) return; say.classList.remove("on"); setTimeout(function () { say.textContent = t; say.classList.add("on"); }, 180); }
   if (stage && !reduced) {
     var i = 0;
     (function next() {
       var a = ACTS[i % ACTS.length];
       stage.setAttribute("data-act", a.n);
       if (chip) chip.textContent = a.label;
+      if (sar) { sar.act(a.sar); sar.smile(a.sar === "welcome" || a.sar === "wave" || a.sar === "thumbs" || a.sar === "present"); }
+      setSay(a.say);
       i++;
       setTimeout(next, a.ms);
     })();
   } else if (stage) {
     stage.setAttribute("data-act", "wave");
     if (chip) chip.textContent = "Back shortly";
+    if (say) { say.textContent = "Namaste! 🙏 We will be back shortly."; say.classList.add("on"); }
     var vids = stage.querySelectorAll("video");
     for (var v = 0; v < vids.length; v++) { vids[v].removeAttribute("autoplay"); vids[v].pause(); }
+  }
+
+  /* ---- Courier booking request pop-up (sent through FormSubmit with the Sarathi sending animation) ---- */
+  var cm = document.getElementById("courierModal");
+  if (cm) {
+    var lastOpener = null;
+    var openC = function (e) {
+      if (e) e.preventDefault();
+      lastOpener = document.activeElement;
+      cm.hidden = false; document.body.style.overflow = "hidden"; window.dispatchEvent(new Event("cx:open"));
+      var dt = cm.querySelector('[name=pickup_date]'); if (dt && !dt.min) dt.min = new Date().toISOString().slice(0, 10);
+      var f1 = cm.querySelector("input[name=name]"); if (f1) setTimeout(function () { f1.focus(); }, 50);
+    };
+    var closeC = function () { cm.hidden = true; document.body.style.overflow = ""; if (lastOpener && lastOpener.focus) lastOpener.focus(); };
+    Array.prototype.forEach.call(document.querySelectorAll("[data-open-courier]"), function (b) { b.addEventListener("click", openC); });
+    Array.prototype.forEach.call(cm.querySelectorAll("[data-close-courier]"), function (b) { b.addEventListener("click", closeC); });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !cm.hidden && !document.querySelector(".sx-send.on")) closeC(); });
+    window.addEventListener("sx:sent", function () { if (!cm.hidden) setTimeout(closeC, 200); });
+    if (location.hash === "#courier") openC();
   }
 
   /* ---- Partner / TBO login (light gate) ---- */
@@ -57,7 +89,7 @@
       if (ok) {
         try { sessionStorage.setItem("sv_partner_gate", "1"); sessionStorage.setItem("sv_partner_user", u); } catch (x) {}
         btn.textContent = "Welcome! Opening the test desk…";
-        stage && stage.setAttribute("data-act", "fly");
+        if (sar) { sar.act("thumbs"); sar.smile(true); } setSay("Welcome! Opening the test desk…");
         setTimeout(function () { location.href = "/tbo-uat.html"; }, 500);
         return;
       }
