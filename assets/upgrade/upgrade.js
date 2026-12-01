@@ -41,25 +41,6 @@
     for (var v = 0; v < vids.length; v++) { vids[v].removeAttribute("autoplay"); vids[v].pause(); }
   }
 
-  /* ---- Courier booking request pop-up (sent through FormSubmit with the Sarathi sending animation) ---- */
-  var cm = document.getElementById("courierModal");
-  if (cm) {
-    var lastOpener = null;
-    var openC = function (e) {
-      if (e) e.preventDefault();
-      lastOpener = document.activeElement;
-      cm.hidden = false; document.body.style.overflow = "hidden"; window.dispatchEvent(new Event("cx:open"));
-      var dt = cm.querySelector('[name=pickup_date]'); if (dt && !dt.min) dt.min = new Date().toISOString().slice(0, 10);
-      var f1 = cm.querySelector("input[name=name]"); if (f1) setTimeout(function () { f1.focus(); }, 50);
-    };
-    var closeC = function () { cm.hidden = true; document.body.style.overflow = ""; if (lastOpener && lastOpener.focus) lastOpener.focus(); };
-    Array.prototype.forEach.call(document.querySelectorAll("[data-open-courier]"), function (b) { b.addEventListener("click", openC); });
-    Array.prototype.forEach.call(cm.querySelectorAll("[data-close-courier]"), function (b) { b.addEventListener("click", closeC); });
-    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !cm.hidden && !document.querySelector(".sx-send.on")) closeC(); });
-    window.addEventListener("sx:sent", function () { if (!cm.hidden) setTimeout(closeC, 200); });
-    if (location.hash === "#courier") openC();
-  }
-
   /* ---- Partner / TBO login (light gate) ---- */
   var CFG = {"user": "tbo", "salt": "780fe3873b5f540418b53ffa8cde46a4", "iter": 210000, "hash": "6025c05bc2fda3707014fdd68de1c1fea7294548e3bdebd6fd916ed78fe9f18b"};
   var form = document.getElementById("loginForm");
