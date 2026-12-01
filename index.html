@@ -36,6 +36,7 @@
   }
   </script>
   <link rel="stylesheet" href="assets/upgrade/upgrade.css?v=1" />
+  <link rel="stylesheet" href="assets/sarathi/sarathi.css?v=2" />
   <link rel="stylesheet" href="assets/sarathi-sending.css?v=1" />
 </head>
 <body>
@@ -69,23 +70,13 @@
       <span class="plane" aria-hidden="true">✈️</span>
       <div class="skyline" aria-hidden="true"><span>🛕</span><span>🏨</span><span>🚢</span><span>🚘</span><span>🌴</span></div>
       <div class="ground"></div>
-      <div class="say s-fly">Flying in with a better website!</div>
-      <div class="say s-wave">Namaste! 🙏 Back shortly</div>
-      <div class="say s-work">Polishing your booking desk…</div>
-      <div class="sar">
-        <span class="halo"></span><span class="halo h2"></span>
+      <div class="say" id="say" aria-hidden="true">Namaste! 🙏</div>
+      <div class="sar" id="sarMount">
         <div class="trail" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-        <div class="ring">
-          <video muted loop autoplay playsinline preload="auto" poster="3d/sarathi/launch.jpg" aria-hidden="true">
-            <source src="3d/sarathi/launch.webm" type="video/webm" />
-            <source src="3d/sarathi/launch.mp4" type="video/mp4" />
-          </video>
-        </div>
-        <span class="hands" aria-hidden="true">👋</span>
         <span class="gear g1" aria-hidden="true">⚙️</span><span class="gear g2" aria-hidden="true">⚙️</span>
         <span class="tool" aria-hidden="true">🔧</span>
-        <div class="banner">Back shortly</div>
       </div>
+      <div class="banner">Back shortly</div>
       <div class="progress" aria-hidden="true"><i></i></div>
       <div class="act-chip" id="actChip" aria-hidden="true">Namaste! Waving hello</div>
     </div>
@@ -95,7 +86,7 @@
     <h2 id="svc">How we can help you</h2>
     <p class="sub">Our desk is happy to help with all of these. Please call or WhatsApp us.</p>
     <div class="chips">
-      <span>✈ Flights</span><span>🌴 Holidays &amp; Tours</span><span>🏨 Hotels</span><span>🚘 Car Rental</span><span>🛂 Passport &amp; Visa assistance</span><span>📦 Courier</span><span>🚢 Export · Import</span>
+      <span>✈ Flights</span><span>🌴 Holidays &amp; Tours</span><span>🏨 Hotels</span><span>🚘 Car Rental</span><span>🛂 Passport &amp; Visa assistance</span><button type="button" class="chip-btn" data-open-courier>📦 Book courier</button><span>🚢 Export · Import</span>
     </div>
   </section>
 
@@ -147,6 +138,111 @@
   </section>
 </main>
 
+
+<div class="cmodal" id="courierModal" role="dialog" aria-modal="true" aria-labelledby="cTitle" hidden>
+  <div class="cmodal-bd" data-close-courier></div>
+  <div class="cmodal-card">
+    <button type="button" class="cmodal-x" data-close-courier aria-label="Close">×</button>
+    <h2 id="cTitle">Book a courier</h2>
+    <p class="sub">Tell us the details in 4 easy steps. Our team will check them, book your courier and call or WhatsApp you to confirm.</p>
+    <div class="cx-guide"><div class="cx-sar" id="cxSar"></div><p class="cx-tip" id="cxTip">Namaste! I will guide you step by step.</p></div>
+    <ol class="cx-steps" id="cxSteps" aria-label="Booking steps">
+      <li class="on"><b>1</b><span>Shipment</span></li><li><b>2</b><span>Pickup &amp; delivery</span></li><li><b>3</b><span>Package</span></li><li><b>4</b><span>Pickup time</span></li>
+    </ol>
+    <form class="f cx-form" id="courierForm" action="https://formsubmit.co/info@sarvadharatravels.in" method="POST" novalidate>
+      <input type="hidden" name="_subject" value="New courier booking request - Sarvadhara Travels" />
+      <input type="hidden" name="_captcha" value="false" />
+      <input type="hidden" name="_template" value="table" />
+      <input type="hidden" name="enquiry_type" value="Courier booking request (site upgrade page)" />
+      <input type="hidden" name="volumetric_weight_kg" id="cxVolH" />
+      <input type="hidden" name="chargeable_weight_kg" id="cxChgH" />
+      <input type="text" name="_honey" style="display:none" tabindex="-1" autocomplete="off" />
+
+      <fieldset class="cx-step" data-step="1">
+        <legend>1. What are you sending?</legend>
+        <p class="lbl">Shipment type</p>
+        <div class="cx-opts">
+          <label class="cx-opt"><input type="radio" name="shipment_type" value="Document" /><span><b>📄 Document</b><small>Letters, certificates, papers</small></span></label>
+          <label class="cx-opt"><input type="radio" name="shipment_type" value="Parcel" checked /><span><b>📦 Parcel</b><small>Boxes, goods, gifts</small></span></label>
+        </div>
+        <p class="lbl">Where is it going?</p>
+        <div class="cx-opts">
+          <label class="cx-opt"><input type="radio" name="shipment_scope" value="Domestic" checked /><span><b>🇮🇳 Domestic</b><small>Within India</small></span></label>
+          <label class="cx-opt"><input type="radio" name="shipment_scope" value="International" /><span><b>🌍 International</b><small>Outside India</small></span></label>
+        </div>
+      </fieldset>
+
+      <fieldset class="cx-step" data-step="2" hidden>
+        <legend>2. Pickup and delivery details</legend>
+        <div class="cx-two">
+          <div class="cx-box"><h3>Pickup from</h3>
+            <label>Name<input name="pickup_name" required autocomplete="name" /></label>
+            <label>Phone / WhatsApp<input name="pickup_phone" type="tel" required autocomplete="tel" /></label>
+            <label>Address<textarea name="pickup_address" required placeholder="House / street / area / city"></textarea></label>
+            <label>PIN code<input name="pickup_pin" inputmode="numeric" maxlength="6" required placeholder="6 digits" data-pin /></label>
+          </div>
+          <div class="cx-box"><h3>Deliver to</h3>
+            <label>Name<input name="delivery_name" required /></label>
+            <label>Phone<input name="delivery_phone" type="tel" required /></label>
+            <label class="cx-intl" hidden>Destination country<input name="destination_country" placeholder="e.g. United Arab Emirates" disabled /></label>
+            <label>Address<textarea name="delivery_address" required placeholder="House / street / area / city"></textarea></label>
+            <label><span class="cx-pinlbl">PIN code</span><input name="delivery_pin" id="cxDelPin" inputmode="numeric" maxlength="6" required placeholder="6 digits" data-pin /></label>
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset class="cx-step" data-step="3" hidden>
+        <legend>3. Package details</legend>
+        <div class="row">
+          <label>Actual weight (kg)<input name="actual_weight_kg" id="cxWt" type="number" min="0.05" step="0.05" inputmode="decimal" required placeholder="e.g. 2.5" /></label>
+          <label>Number of boxes<input name="boxes" id="cxBoxes" type="number" min="1" step="1" value="1" required /></label>
+        </div>
+        <div id="cxDims">
+          <p class="lbl">Box size (length × width × height, in cm) — for each box</p>
+          <div class="cx-presets" id="cxPresets" role="group" aria-label="Box size">
+            <button type="button" data-l="20" data-w="15" data-h="10">Small<small>20×15×10</small></button>
+            <button type="button" data-l="30" data-w="25" data-h="15">Medium<small>30×25×15</small></button>
+            <button type="button" data-l="40" data-w="30" data-h="25">Large<small>40×30×25</small></button>
+            <button type="button" data-custom class="on">Custom<small>enter size</small></button>
+          </div>
+          <input type="hidden" name="box_size_preset" id="cxPresetH" value="Custom" />
+          <div class="cx-lwh">
+            <label>Length (cm)<input name="length_cm" id="cxL" type="number" min="1" step="0.5" inputmode="decimal" required /></label>
+            <label>Width (cm)<input name="width_cm" id="cxW" type="number" min="1" step="0.5" inputmode="decimal" required /></label>
+            <label>Height (cm)<input name="height_cm" id="cxH" type="number" min="1" step="0.5" inputmode="decimal" required /></label>
+          </div>
+        </div>
+        <div class="cx-wbox" id="cxWbox" aria-live="polite">
+          <div><span>Volumetric weight</span><b id="cxVol">–</b></div>
+          <div><span>Chargeable weight</span><b id="cxChg">–</b></div>
+        </div>
+        <p class="hint" id="cxWhint">Couriers charge on the higher of the actual weight and the volumetric weight (L × W × H in cm ÷ 5000).</p>
+        <label>What is inside? (item description)<input name="item_description" required placeholder="e.g. Clothes, books, spare parts" /></label>
+        <label>Declared value (₹)<input name="declared_value_inr" type="number" min="0" step="1" inputmode="numeric" required placeholder="Approx. value of the goods" /></label>
+      </fieldset>
+
+      <fieldset class="cx-step" data-step="4" hidden>
+        <legend>4. When should we pick it up?</legend>
+        <div class="row">
+          <label>Preferred pickup date<input name="pickup_date" type="date" required /></label>
+          <label>Preferred time
+            <select name="pickup_time" required><option value="">Select</option><option>Morning</option><option>Afternoon</option><option>Evening</option><option>Any time</option></select>
+          </label>
+        </div>
+        <label>Anything else? (optional)<input name="notes" placeholder="Fragile, packing help, urgency…" /></label>
+        <p class="hint">No prices are shown here. Our team will confirm the charges and pickup when they call you.</p>
+      </fieldset>
+
+      <p class="err" id="cxErr" role="alert" aria-live="polite"></p>
+      <div class="cx-nav">
+        <button type="button" class="pill" id="cxBack" hidden>← Back</button>
+        <button type="button" class="send" id="cxNext">Next →</button>
+        <button type="submit" class="send" id="cxSend" hidden>Send courier request</button>
+      </div>
+    </form>
+  </div>
+</div>
+
 <footer>
   <div class="wrap">
     <b>Every journey starts with a hello.</b>
@@ -156,14 +252,16 @@
       <a href="mailto:info@sarvadharatravels.in">info@sarvadharatravels.in</a>
     </div>
     <div class="fl">
-      <a href="travel-info.html">Travel info</a><a href="courier.html">Courier</a><a href="export-import.html">Export &amp; Import</a>
+      <a href="travel-info.html">Travel info</a><a href="#courier" data-open-courier>Book courier</a><a href="export-import.html">Export &amp; Import</a>
       <a href="terms.html">Terms</a><a href="privacy.html">Privacy</a><a href="refund.html">Refund &amp; Cancellation</a><a href="shipping.html">Shipping &amp; Delivery</a><a href="contact.html">Contact</a>
     </div>
     <p class="legal">© <span id="fy">2026</span> Sarvadhara Travels (SarvadharaSai Enterprises) · Udyam: UDYAM-TN-34-0125107 · Chennai.</p>
   </div>
 </footer>
 <script>document.getElementById("fy").textContent=new Date().getFullYear()</script>
+<script src="assets/sarathi/sarathi.js?v=2"></script>
 <script src="assets/upgrade/upgrade.js?v=1"></script>
+<script src="assets/upgrade/courier.js?v=1"></script>
 <script src="assets/sarathi-sending.js?v=1"></script>
 </body>
 </html>

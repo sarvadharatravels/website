@@ -1,0 +1,89 @@
+/* Lifelike Sarathi: the existing art sliced into layers (body, head, two hands) + blinking eyelids,
+   a real smiling mouth, and a vector thumbs-up. Transforms/opacity only, so it stays light on phones.
+   Size it with --sar-h (height) or width on .sv-sar. */
+.sv-sar{--sar-h:300px;position:relative;height:var(--sar-h);aspect-ratio:360/440;width:auto;display:block;pointer-events:none;user-select:none;-webkit-user-select:none}
+.sv-sar *{box-sizing:border-box}
+.sv-sar .s-float,.sv-sar .s-breath{position:absolute;inset:0}
+.sv-sar .s-float{animation:svFloat 5.2s ease-in-out infinite}
+.sv-sar .s-breath{transform-origin:50% 80%;animation:svBreath 4.2s ease-in-out infinite}
+.sv-sar img{position:absolute;display:block;max-width:none;-webkit-user-drag:none}
+.sv-sar .s-body{inset:0;width:100%;height:100%}
+.sv-sar .s-glow{position:absolute;left:14%;right:14%;top:2%;bottom:6%;border-radius:50%;background:radial-gradient(closest-side,rgba(255,236,170,.75),rgba(255,236,170,0) 72%);animation:svGlow 4.2s ease-in-out infinite;z-index:-1}
+
+/* head: outer = pose, inner = motion, both pivot at the neck */
+.sv-sar .s-head{position:absolute;left:37.22%;top:0;width:27.78%;height:22.95%;transform-origin:49% 94%;transition:transform .55s cubic-bezier(.3,.7,.3,1)}
+.sv-sar .s-head-in{position:absolute;inset:0;transform-origin:49% 94%}
+.sv-sar .s-head img.s-face{inset:0;width:100%;height:100%}
+.sv-sar .s-eyes{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.sv-sar .s-lid{transform-box:fill-box;transform-origin:50% 0;transform:scaleY(0)}
+.sv-sar .s-lid.blink{animation:svBlink .17s ease-in-out}
+.sv-sar .s-smile{left:32%;top:66.3%;width:36%;height:17.8%;opacity:0;transition:opacity .35s ease;position:absolute}
+.sv-sar .s-smile img{inset:0;width:100%;height:100%}
+.sv-sar.is-smile .s-smile{opacity:1}
+.sv-sar.is-smile .s-lid{transform:scaleY(.26)}
+.sv-sar.is-smile .s-lid.blink{animation:svBlink .17s ease-in-out}
+
+/* hands: outer = pose angle (transition), inner = flutter; pivot = wrist bangle */
+.sv-sar .s-hand{position:absolute;top:29.8%;height:13.2%;transition:transform .6s cubic-bezier(.3,.7,.3,1)}
+.sv-sar .s-hand.r{left:81.7%;width:17.8%;transform-origin:17% 53%}
+.sv-sar .s-hand.l{left:-1.1%;width:19.4%;transform-origin:84% 53%}
+.sv-sar .s-hand-in{position:absolute;inset:0}
+.sv-sar .s-hand.r .s-hand-in{transform-origin:17% 53%}.sv-sar .s-hand.l .s-hand-in{transform-origin:84% 53%}
+.sv-sar .s-hand img{inset:0;width:100%;height:100%;clip-path:inset(0 0 0 0);transition:clip-path .3s}
+.sv-sar .s-thumb{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .25s;overflow:visible}
+.sv-sar.is-thumb .s-hand.r img{clip-path:inset(0 70% 0 0)}
+.sv-sar.is-thumb .s-hand.r .s-thumb{opacity:1}
+
+/* ---- poses (set by data-act) ---- */
+.sv-sar[data-act=welcome] .s-head-in{animation:svSway 6s ease-in-out infinite}
+.sv-sar[data-act=welcome] .s-hand-in{animation:svFlutter 3.6s ease-in-out infinite}
+.sv-sar[data-act=welcome] .s-hand.l .s-hand-in{animation-delay:-1.4s}
+
+.sv-sar[data-act=wave] .s-head{transform:rotate(3deg)}
+.sv-sar[data-act=wave] .s-head-in{animation:svNod 2.4s ease-in-out infinite}
+.sv-sar[data-act=wave] .s-hand.r{transform:rotate(-52deg)}
+.sv-sar[data-act=wave] .s-hand.r .s-hand-in{animation:svWave .62s ease-in-out infinite}
+.sv-sar[data-act=wave] .s-hand.l .s-hand-in{animation:svFlutter 3.6s ease-in-out infinite}
+
+.sv-sar[data-act=present] .s-head{transform:rotate(-2deg) translateY(1.5%)}
+.sv-sar[data-act=present] .s-head-in{animation:svNod 2.2s ease-in-out infinite}
+.sv-sar[data-act=present] .s-hand.r{transform:rotate(58deg)}
+.sv-sar[data-act=present] .s-hand.l{transform:rotate(-58deg)}
+.sv-sar[data-act=present] .s-hand-in{animation:svPoint 1.1s ease-in-out infinite}
+.sv-sar[data-act=present] .s-hand.l .s-hand-in{animation-direction:reverse}
+
+.sv-sar[data-act=think] .s-head-in{animation:svThink 3.4s ease-in-out infinite}
+.sv-sar[data-act=think] .s-hand.r{transform:rotate(-14deg)}
+.sv-sar[data-act=think] .s-hand.l{transform:rotate(14deg)}
+.sv-sar[data-act=think] .s-hand-in{animation:svFlutter 2.6s ease-in-out infinite}
+
+.sv-sar[data-act=work] .s-head{transform:translateY(2%) rotate(-2deg)}
+.sv-sar[data-act=work] .s-head-in{animation:svThink 4.4s ease-in-out infinite}
+.sv-sar[data-act=work] .s-hand.r{transform:rotate(-20deg)}
+.sv-sar[data-act=work] .s-hand-in{animation:svTap .5s ease-in-out infinite}
+.sv-sar[data-act=work] .s-hand.l .s-hand-in{animation-delay:-.25s}
+
+.sv-sar[data-act=thumbs] .s-head-in{animation:svNod 1.6s ease-in-out infinite}
+.sv-sar[data-act=thumbs] .s-hand.r{transform:rotate(-6deg)}
+.sv-sar[data-act=thumbs] .s-hand.r .s-hand-in{animation:svBounce .8s ease-in-out infinite}
+.sv-sar[data-act=thumbs] .s-hand.l{transform:rotate(-30deg)}
+.sv-sar[data-act=thumbs] .s-hand.l .s-hand-in{animation:svWave .7s ease-in-out infinite}
+
+.sv-sar.is-paused *{animation-play-state:paused!important}
+
+@keyframes svFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-2.2%)}}
+@keyframes svBreath{0%,100%{transform:scale(1,1)}50%{transform:scale(1.006,1.012)}}
+@keyframes svGlow{0%,100%{opacity:.75;transform:scale(1)}50%{opacity:1;transform:scale(1.05)}}
+@keyframes svBlink{0%{transform:scaleY(0)}45%,60%{transform:scaleY(1)}100%{transform:scaleY(0)}}
+@keyframes svSway{0%,100%{transform:rotate(0)}22%{transform:rotate(-2.4deg)}50%{transform:rotate(1.2deg) translateY(.6%)}78%{transform:rotate(2.6deg)}}
+@keyframes svNod{0%,100%{transform:rotate(0) translateY(0)}20%{transform:rotate(1deg) translateY(2.2%)}40%{transform:rotate(-1deg) translateY(0)}60%{transform:rotate(1deg) translateY(2.2%)}80%{transform:rotate(0) translateY(0)}}
+@keyframes svThink{0%,100%{transform:rotate(0)}25%{transform:rotate(-5deg)}75%{transform:rotate(5deg)}}
+@keyframes svFlutter{0%,100%{transform:rotate(0)}50%{transform:rotate(-5deg)}}
+@keyframes svWave{0%,100%{transform:rotate(-14deg)}50%{transform:rotate(16deg)}}
+@keyframes svPoint{0%,100%{transform:rotate(0)}50%{transform:rotate(9deg)}}
+@keyframes svTap{0%,100%{transform:rotate(0)}50%{transform:rotate(-9deg)}}
+@keyframes svBounce{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-9%) rotate(-7deg)}}
+
+@media (prefers-reduced-motion:reduce){
+  .sv-sar *{animation:none!important;transition:none!important}
+}
