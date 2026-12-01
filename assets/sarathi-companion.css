@@ -1,0 +1,33 @@
+/* Lightweight Sarathi companion — booking page + main site.
+   GPU transforms only. Never intercepts clicks except the orb/bubble. */
+.sv-sarathi{position:fixed;right:16px;bottom:16px;z-index:40;width:auto;height:auto;pointer-events:none}
+.sv-sarathi .sv-orb{pointer-events:auto;width:56px;height:56px;border:0;border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,#f3e2b0,#c9a24d 46%,#7A1F2B 72%);
+  box-shadow:0 8px 22px rgba(122,31,43,.28),0 0 0 3px rgba(243,226,176,.7);
+  cursor:pointer;position:relative}
+.sv-sarathi .sv-orb:after{content:"";position:absolute;inset:16% 18% 28%;border-radius:50%;
+  background:radial-gradient(circle at 40% 35%,#fff8e8,#7A1F2B 55%,#5c1520);opacity:.95}
+.sv-sarathi.is-idle .sv-orb{animation:svBob 3.6s ease-in-out infinite}
+.sv-sarathi.is-fly{pointer-events:none}
+.sv-sarathi.is-fly .sv-orb{animation:none;transition:transform 1.6s cubic-bezier(.22,.7,.2,1)}
+.sv-sarathi.is-min{right:0;bottom:28%;width:22px}
+.sv-sarathi.is-min .sv-orb{width:22px;height:64px;border-radius:12px 0 0 12px;box-shadow:0 4px 12px rgba(122,31,43,.2)}
+.sv-sarathi.is-min .sv-orb:after{inset:28% 20%}
+.sv-bubble{pointer-events:auto;position:absolute;right:68px;bottom:4px;width:min(260px,70vw);
+  background:#fffdf8;border:1px solid #c9a24d;border-radius:16px;padding:12px 14px 12px;
+  box-shadow:0 14px 36px rgba(122,31,43,.16);color:#1a1214;font:600 .88rem/1.4 "Segoe UI",system-ui,sans-serif}
+.sv-bubble[hidden]{display:none}
+.sv-bubble p{margin:0 0 8px}
+.sv-bubble a,.sv-bubble button.sv-link{color:#7A1F2B;font-weight:800;background:none;border:0;padding:0;cursor:pointer;text-decoration:underline}
+.sv-bubble .sv-x{position:absolute;top:6px;right:8px;border:0;background:none;font-size:1.1rem;cursor:pointer;color:#6a6064;pointer-events:auto}
+.sv-sarathi .sv-min{pointer-events:auto;position:absolute;right:0;top:-8px;width:18px;height:18px;border:0;border-radius:50%;
+  background:#fff;color:#7A1F2B;font:700 11px/18px system-ui;box-shadow:0 1px 4px rgba(0,0,0,.15);cursor:pointer}
+@keyframes svBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+@media (prefers-reduced-motion: reduce){
+  .sv-sarathi.is-idle .sv-orb,.sv-sarathi.is-fly .sv-orb{animation:none;transition:none}
+}
+@media (max-width:640px){
+  .sv-sarathi{right:10px;bottom:12px}
+  .sv-sarathi .sv-orb{width:48px;height:48px}
+  .sv-bubble{right:58px}
+}
