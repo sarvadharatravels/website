@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>TBO UAT test booking · Sarvadhara Travels</title>
+  <meta name="description" content="TBO UAT test booking for Sarvadhara Travels. No live tickets. Razorpay test mode only — no live charges." />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <meta name="theme-color" content="#7A1F2B" />
+  <meta name="tbo-api" content="https://sarvadhara-tbo-uat.lackadaisical-sombrero-4e9.workers.dev/api" />
+  <link rel="icon" href="https://sarvadharatravels.in/favicon.ico" />
+  <link rel="stylesheet" href="assets/tbo-uat/tbo-uat.css" />
+</head>
+<body>
+  <a class="skip" href="#main">Skip to booking</a>
+  <div class="uat-banner" role="status">TBO UAT test desk — no live tickets. Payment is simulated for TBO UAT; no money is charged.</div>
+
+  <header class="top">
+    <a class="brand" href="#search" data-go="search">
+      <span class="sv-seal sv-seal--nav" aria-hidden="true"><img src="assets/tbo-uat/emblem.png" width="46" height="46" alt="" /></span>
+      <span>Sarvadhara <small>Travels · UAT desk</small></span>
+    </a>
+    <ol class="timeline" id="timeline" aria-label="Booking steps"></ol>
+    <div class="top-actions">
+      <span class="trace-chip" id="traceChip" hidden>Session <b id="traceMins">15</b> min</span>
+      <button type="button" class="text-btn" id="logoutBtn" hidden>Sign out</button>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="step" id="step-login" data-step="login">
+      <div class="login-card">
+        <p class="eyebrow">Certification desk</p>
+        <h1>Sign in to the <em>test booking</em> folio.</h1>
+        <p class="lead">This page talks to TBO’s staging API only. Nothing here issues a live ticket. If payment is collected, it is Razorpay test mode only — never a live charge.</p>
+        <form id="loginForm" autocomplete="on">
+          <label>Test username<input name="username" required autocomplete="username" /></label>
+          <label>Test password<input name="password" type="password" required autocomplete="current-password" /></label>
+          <button class="cta" type="submit">Enter the desk</button>
+          <p class="form-err" id="loginErr" aria-live="polite"></p>
+        </form>
+      </div>
+    </section>
+
+    <section class="step" id="step-search" data-step="search" hidden>
+      <div class="hero" aria-hidden="false">
+        <div class="hero-sky">
+          <div class="path-seal" aria-hidden="true">
+            <span class="sv-seal sv-seal--apex">
+              <img src="assets/tbo-uat/emblem.png" alt="" />
+            </span>
+          </div>
+          <svg class="arc" id="flightArc" viewBox="0 0 1200 240" preserveAspectRatio="xMidYMid meet" role="img" aria-label="The Sarvadhara Path: the brand seal opens into the flight arc">
+            <defs>
+              <linearGradient id="arcGold" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0" stop-color="#7A1F2B" />
+                <stop offset=".5" stop-color="#e0c06a" />
+                <stop offset="1" stop-color="#7A1F2B" />
+              </linearGradient>
+            </defs>
+            <path class="arc-line" d="M80 180 C 360 20, 840 20, 1120 180" fill="none" stroke="url(#arcGold)" stroke-width="2.4" />
+            <circle class="arc-dot" cx="80" cy="180" r="6" />
+            <circle class="arc-dot" cx="1120" cy="180" r="6" />
+            <g class="plane-wrap">
+              <path class="plane" d="M0 0 l18 6 -18 6 4-6 z" />
+            </g>
+            <text class="arc-code" id="arcFrom" x="80" y="214" text-anchor="middle">MAA</text>
+            <text class="arc-code" id="arcTo" x="1120" y="214" text-anchor="middle">DEL</text>
+          </svg>
+        </div>
+        <p class="eyebrow">The Sarvadhara Path · UAT</p>
+        <h1>The seal opens the sky. <em>We will hold the path with care.</em></h1>
+      </div>
+      <form class="folio search-folio" id="searchForm">
+        <div class="trip-pills" role="group" aria-label="Trip type">
+          <label><input type="radio" name="journeyType" value="1" /> One way</label>
+          <label><input type="radio" name="journeyType" value="2" checked /> Return</label>
+          <label><input type="radio" name="journeyType" value="5" /> Special return</label>
+        </div>
+        <div class="search-grid">
+          <label class="wide">From
+            <input id="originInput" name="origin" list="airportList" placeholder="City or code" autocomplete="off" required />
+          </label>
+          <button type="button" class="swap" id="swapBtn" aria-label="Swap origin and destination">⇄</button>
+          <label class="wide">To
+            <input id="destInput" name="dest" list="airportList" placeholder="City or code" autocomplete="off" required />
+          </label>
+          <label>Depart<input id="departInput" name="depart" type="date" required /></label>
+          <label id="returnWrap">Return<input id="returnInput" name="returnDate" type="date" /></label>
+        </div>
+        <div class="search-grid slim">
+          <label>Adults<input name="adults" type="number" min="1" max="9" value="1" /></label>
+          <label>Children<input name="children" type="number" min="0" max="8" value="0" /></label>
+          <label>Infants<input name="infants" type="number" min="0" max="9" value="0" /></label>
+          <label>Cabin
+            <select name="cabin">
+              <option value="1">All / economy</option>
+              <option value="2">Premium economy</option>
+              <option value="4">Business</option>
+              <option value="6">First</option>
+            </select>
+          </label>
+          <label>Airline source
+            <select name="source">
+              <option value="">All (GDS + LCC)</option>
+              <option value="6E">IndiGo (6E)</option>
+              <option value="SG">SpiceJet (SG)</option>
+              <option value="G8">Go First (G8)</option>
+              <option value="AI">Air India (AI)</option>
+              <option value="UK">Vistara (UK)</option>
+            </select>
+          </label>
+          <label class="chk"><input type="checkbox" name="direct" /> Direct only</label>
+        </div>
+        <div class="cal-strip" id="calStrip" hidden>
+          <p class="eyebrow">Fare calendar</p>
+          <div class="cal-row" id="calRow" role="list"></div>
+        </div>
+        <button class="cta" type="submit" id="searchBtn">Search test flights</button>
+        <p class="form-err" id="searchErr" aria-live="polite"></p>
+      </form>
+      <datalist id="airportList"></datalist>
+    </section>
+
+    <section class="step" id="step-results" data-step="results" hidden>
+      <div class="results-head">
+        <h2 id="resultsTitle">Choose a folio</h2>
+        <p class="lead" id="resultsLead"></p>
+        <div class="filters" id="filters" role="group" aria-label="Smart filters"></div>
+      </div>
+      <div id="resultList" class="result-list"></div>
+      <p class="form-err" id="resultsErr" aria-live="polite"></p>
+    </section>
+
+    <section class="step" id="step-quote" data-step="quote" hidden>
+      <h2>Review the fare</h2>
+      <div class="alert" id="priceAlert" hidden role="alert"></div>
+      <div id="quoteCard"></div>
+      <details class="rules"><summary>Fare rules</summary><div id="fareRules">Loading rules…</div></details>
+      <div class="upsell" id="upsellBox" hidden><h3>Other fare families</h3><div id="upsellList"></div></div>
+      <div class="actions">
+        <button type="button" class="ghost" data-go="results">Back to flights</button>
+        <button type="button" class="cta" id="acceptFareBtn">Continue with this fare</button>
+      </div>
+    </section>
+
+    <section class="step" id="step-ssr" data-step="ssr" hidden>
+      <h2>Bags, meals and seats</h2>
+      <p class="lead">Add extras when TBO offers them. Some special fares require a free meal or seat.</p>
+      <div id="ssrBox"></div>
+      <div class="actions">
+        <button type="button" class="ghost" data-go="quote">Back</button>
+        <button type="button" class="cta" id="ssrNextBtn">Continue to passengers</button>
+      </div>
+    </section>
+
+    <section class="step" id="step-pax" data-step="pax" hidden>
+      <h2>Passenger details</h2>
+      <p class="lead">Use test names. Names should look like a real ticket — letters only, and distinct for SpiceJet.</p>
+      <form id="paxForm"></form>
+      <p class="form-err" id="paxErr" aria-live="polite"></p>
+      <div class="actions">
+        <button type="button" class="ghost" data-go="ssr">Back</button>
+        <button type="button" class="cta" id="paxNextBtn">Review booking</button>
+      </div>
+    </section>
+
+    <section class="step" id="step-review" data-step="review" hidden>
+      <h2>Confirm this UAT booking</h2>
+      <p class="lead">An LCC flight will be ticketed on UAT. A GDS / non-LCC flight will be held (Book) without ticketing. The next step is a simulated payment for TBO UAT. No money will be charged.</p>
+      <div id="reviewBox"></div>
+      <p class="form-err" id="reviewErr" aria-live="polite"></p>
+      <div id="bookCare"></div>
+      <div class="actions">
+        <button type="button" class="ghost" data-go="pax">Back</button>
+        <button type="button" class="cta" id="confirmBtn">Continue to test payment</button>
+      </div>
+    </section>
+
+    <section class="step" id="step-pay" data-step="pay" hidden>
+      <h2>Test payment</h2>
+      <p class="lead">Payment (simulated for TBO UAT). No money will be charged. This only shows the checkout path for certification.</p>
+      <div id="payPanel"></div>
+      <p class="form-err" id="payErr" aria-live="polite"></p>
+      <div class="actions">
+        <button type="button" class="ghost" data-go="review">Back</button>
+        <button type="button" class="cta" id="payBookBtn" hidden>Place UAT booking</button>
+      </div>
+    </section>
+
+    <section class="step" id="step-confirm" data-step="confirm" hidden>
+      <div class="celebrate" id="celebrate" aria-hidden="true"></div>
+      <h2>Your journey is confirmed!</h2>
+      <p class="lead farewell" id="sarathiFarewell">Wishing you a wonderful trip. Go gently — Sarathi, for Sarvadhara.</p>
+      <div class="pass" id="boardPass"></div>
+      <div class="actions">
+        <button type="button" class="ghost" id="detailsBtn">Refresh booking details</button>
+        <button type="button" class="ghost" id="releaseBtn">Release hold / cancel</button>
+        <button type="button" class="cta" data-go="search">New test search</button>
+      </div>
+      <p class="form-err" id="confirmErr" aria-live="polite"></p>
+    </section>
+  </main>
+
+  <div class="loading" id="loading" hidden>
+    <div class="radar" aria-hidden="true"></div>
+    <p id="loadingText">Searching the UAT sky…</p>
+  </div>
+
+  <aside class="sarathi" id="sarathi">
+    <button type="button" class="sx-orb" id="sxToggle" aria-expanded="false" aria-controls="sxPanel" title="Sarathi, your journey guide">
+      <span class="sx-face" aria-hidden="true"></span>
+      <span class="visually-hidden">Open Sarathi</span>
+    </button>
+    <div class="sx-panel" id="sxPanel" hidden>
+      <header>
+        <strong>Sarathi</strong>
+        <span>your journey guide</span>
+        <button type="button" class="sx-x" id="sxClose" aria-label="Close Sarathi">×</button>
+      </header>
+      <div class="sx-log" id="sxLog" aria-live="polite"></div>
+    </div>
+  </aside>
+
+  <div class="exit-veil" id="exitVeil" hidden></div>
+  <script src="assets/tbo-uat/tbo-uat.js"></script>
+</body>
+</html>
