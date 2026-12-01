@@ -1,0 +1,9 @@
+/* Subtle feel only: do not change layout, colours, or audio. */
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
+a,button,.btn{transition:transform .15s ease, filter .15s ease, box-shadow .15s ease, opacity .15s ease}
+a:active,button:active,.btn:active{transform:scale(.98)}
+img,p,h1,h2,h3,li,blockquote{text-wrap:pretty}
+.sv-reveal{opacity:0;transform:translateY(10px);animation:svReveal .7s ease forwards}
+@keyframes svReveal{to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: reduce){.sv-reveal{opacity:1;transform:none;animation:none}}
