@@ -372,9 +372,32 @@
     tip.textContent = text;
     wrap.hidden = false;
   }
+  function syncSarathiTipWithChat() {
+    var root = document.getElementById('sarathi');
+    var wrap = $('cfSarathi');
+    if (!wrap) return;
+    if (sarathiHidden) { wrap.hidden = true; return; }
+    var open = !!(root && root.classList.contains('open'));
+    var text = ($('cfSarathiTip') && $('cfSarathiTip').textContent) || '';
+    wrap.hidden = open || !text;
+  }
+  function bindSarathiTipSync() {
+    var root = document.getElementById('sarathi');
+    if (!root || root.__cfTipBound) return;
+    root.__cfTipBound = true;
+    try {
+      new MutationObserver(syncSarathiTipWithChat).observe(root, { attributes: true, attributeFilter: ['class'] });
+    } catch (e) {}
+  }
   function openSarathiChat() {
-    var fab = $('sarathiFab');
-    if (fab) fab.click();
+    bindSarathiTipSync();
+    var wrap = $('cfSarathi');
+    if (wrap) wrap.hidden = true;
+    setTimeout(function () {
+      var fab = $('sarathiFab');
+      if (fab) fab.click();
+      syncSarathiTipWithChat();
+    }, 0);
   }
 
   function setStep(n, fromUser, noHistory) {
@@ -790,6 +813,8 @@
     $('cfRefund').addEventListener('click', requestRefund);
     if ($('cfSarathiDismiss')) $('cfSarathiDismiss').addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); sarathiHidden = true; $('cfSarathi').hidden = true; });
     if ($('cfSarathiOpen')) $('cfSarathiOpen').addEventListener('click', openSarathiChat);
+    bindSarathiTipSync();
+    syncSarathiTipWithChat();
     qa('#cfDetails input, #cfDetails textarea').forEach(function (el) { el.addEventListener('input', function () { el.classList.remove('invalid'); }); });
 
     window.addEventListener('popstate', function (ev) {

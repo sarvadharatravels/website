@@ -1221,6 +1221,15 @@ body.drawer-open { overflow: hidden; }
   align-self: flex-end; background: var(--maroon); color: #fff;
   border-bottom-right-radius: 4px;
 }
+.sarathi-bubble.bot a {
+  color: var(--maroon);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  text-decoration-thickness: 1px;
+}
+.sarathi-bubble.bot a:hover { color: var(--gold-deep); }
+
 .sarathi-chips {
   display: flex; flex-wrap: wrap; gap: 0.4rem; padding: 0.55rem 0.85rem;
   border-top: 1px solid var(--line); background: #fff;

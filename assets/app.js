@@ -1062,42 +1062,121 @@ function wireLangSelect() {
 }
 
 /* ---------- Sarathi chat ---------- */
+const SARATHI_MAIL_HREF = `mailto:${CONTACT.email}`;
+const SARATHI_TEL_HREF = CONTACT.phoneE164 ? `tel:+${CONTACT.phoneE164}` : "";
+const SARATHI_WA_HREF = waUrl("Hi Sarvadhara Travels, I have a question from the Sarathi chat on your website.");
+const SARATHI_MAIL_A = `<a href="${SARATHI_MAIL_HREF}">${CONTACT.email}</a>`;
+const SARATHI_TEL_A = SARATHI_TEL_HREF ? `<a href="${SARATHI_TEL_HREF}">${CONTACT.phoneDisplay}</a>` : CONTACT.phoneDisplay;
+const SARATHI_WA_A = `<a href="${SARATHI_WA_HREF}">WhatsApp</a>`;
+
+function sarathiSafeHref(href) {
+  if (!href || /^(javascript:|data:|vbscript:)/i.test(href.trim())) return false;
+  try {
+    const u = new URL(href, (typeof location !== "undefined" && location.href) || "https://sarvadharatravels.in/");
+    if (u.protocol === "mailto:" || u.protocol === "tel:") return true;
+    if (typeof location !== "undefined" && u.origin === location.origin) return true;
+    if (u.protocol !== "https:" && u.protocol !== "http:") return false;
+    const host = u.hostname.replace(/^www\./, "").toLowerCase();
+    return host === "sarvadharatravels.in" || host === "wa.me" || host === "api.whatsapp.com" || host === "whatsapp.com";
+  } catch (e) {
+    return false;
+  }
+}
+
+function sarathiOpenBlank(href) {
+  try {
+    const u = new URL(href, (typeof location !== "undefined" && location.href) || "https://sarvadharatravels.in/");
+    if (u.protocol === "mailto:" || u.protocol === "tel:") return false;
+    if (typeof location !== "undefined" && u.origin === location.origin) return false;
+    const host = u.hostname.replace(/^www\./, "").toLowerCase();
+    if (host === "sarvadharatravels.in") return false;
+    return u.protocol === "https:" || u.protocol === "http:";
+  } catch (e) {
+    return false;
+  }
+}
+
+function sarathiAppendSafe(el, html) {
+  const doc = new DOMParser().parseFromString(`<div>${html}</div>`, "text/html");
+  const root = doc.body.firstChild;
+  function walk(src, dest) {
+    src.childNodes.forEach((n) => {
+      if (n.nodeType === 3) dest.appendChild(document.createTextNode(n.textContent));
+      else if (n.nodeName === "A" && sarathiSafeHref(n.getAttribute("href") || "")) {
+        const a = document.createElement("a");
+        const href = n.getAttribute("href");
+        a.setAttribute("href", href);
+        if (sarathiOpenBlank(href)) {
+          a.target = "_blank";
+          a.rel = "noopener noreferrer";
+        }
+        a.textContent = n.textContent;
+        dest.appendChild(a);
+      } else if (n.nodeName === "BR") dest.appendChild(document.createElement("br"));
+      else if (n.nodeName === "I" || n.nodeName === "EM" || n.nodeName === "STRONG" || n.nodeName === "B") {
+        const t = document.createElement(n.nodeName.toLowerCase());
+        walk(n, t);
+        dest.appendChild(t);
+      } else {
+        walk(n, dest);
+      }
+    });
+  }
+  if (root) walk(root, el);
+  else el.textContent = String(html);
+}
+
+function sarathiAutoLink(text) {
+  const raw = String(text == null ? "" : text);
+  if (/<a\b/i.test(raw)) return raw;
+  const esc = raw.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  let out = esc.replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, (m) => (sarathiSafeHref(`mailto:${m}`) ? `<a href="mailto:${m}">${m}</a>` : m));
+  if (CONTACT.phoneDisplay) {
+    const phoneRe = new RegExp(CONTACT.phoneDisplay.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s*"), "g");
+    out = out.replace(phoneRe, SARATHI_TEL_A || CONTACT.phoneDisplay);
+  }
+  if (CONTACT.whatsappEnabled && SARATHI_WA_HREF) {
+    out = out.replace(/\bWhatsApp\b/g, SARATHI_WA_A);
+  }
+  return out;
+}
+
 const SARATHI_FAQS = [
 {
     keys: ["cancel", "cancellation", "refund", "rebook", "reschedule", "date change"],
-    reply: "Write to SARVADHARA TRAVELS at info@sarvadharatravels.in and we will respond to you shortly. Refunds and changes follow the airline's fare rules. Sarvadhara Travels acts only as a booking agent and will assist you with the airline's process.",
+    reply: `Write to SARVADHARA TRAVELS at ${SARATHI_MAIL_A} and we will respond to you shortly. Refunds and changes follow the airline's fare rules. Sarvadhara Travels acts only as a booking agent and will assist you with the airline's process.`,
   },
 {
     keys: ["flight", "flights", "plane", "airfare", "ticket"],
-    reply: "I can help you enquire about domestic and international flights. Use the Flights tab in the search panel above, or tell me your route and dates. I'm Sarathi, your on-site journey guide — not a human agent.",
+    reply: `I can help you enquire about domestic and international flights. Share your route and dates here, or message us on ${SARATHI_WA_A}. I'm Sarathi, your on-site journey guide — not a human agent.`,
   },
 {
     keys: ["visa", "passport", "schengen", "embassy"],
-    reply: "SARVADHARA TRAVELS offers passport and visa application assistance (Gulf, Asia, UK, USA, Canada, Australia, Schengen). We assist with forms and appointments — we are not a government office or embassy. Open Visa & Passport in the search panel, or ask me a specific country.",
+    reply: `SARVADHARA TRAVELS offers passport and visa application assistance (Gulf, Asia, UK, USA, Canada, Australia, Schengen). We assist with forms and appointments — we are not a government office or embassy. Ask me a specific country, or message us on ${SARATHI_WA_A}.`,
   },
 {
     keys: ["holiday", "tour", "package", "honeymoon", "pilgrimage", "hotel"],
-    reply: "We arrange customised holidays — pilgrimage, honeymoon, family and group tours, plus hotel bookings. Use the Holidays or Hotels tab, or share your destination and dates.",
+    reply: `We arrange customised holidays — pilgrimage, honeymoon, family and group tours, plus hotel bookings. Share your destination and dates, or message us on ${SARATHI_WA_A}.`,
   },
 {
     keys: ["export", "import", "spice", "spices", "coconut", "rice", "wheat", "trade", "iec"],
-    reply: "Export & Import is handled by SarvadharaSai Enterprises (a Sarvadhara group business) — spices, coconut oil, rice, wheat and other agro products. IEC registered; Spices Board, FSSAI and APEDA requirements complied with as applicable. Visit the Export & Import page or use the Export & Import tab to send a trade enquiry.",
+    reply: `Export & Import is handled by SarvadharaSai Enterprises (a Sarvadhara group business) — spices, coconut oil, rice, wheat and other agro products. IEC registered; Spices Board, FSSAI and APEDA requirements complied with as applicable. Visit the <a href="export-import.html">Export & Import page</a> or send a trade enquiry on ${SARATHI_WA_A}.`,
   },
 {
-    keys: ["cargo", "freight", "shipment", "shipping"],
-    reply: "We arrange domestic and international cargo booking assistance (air/sea, door pickup, documentation help). We arrange — we are not the carrier. Use the enquiry form or WhatsApp.",
+    keys: ["courier", "parcel", "cargo", "freight", "shipment", "shipping"],
+    reply: `We arrange domestic and international courier and cargo booking assistance (air/sea, door pickup, documentation help). We arrange — we are not the carrier. Get a live price on the <a href="courier.html">courier page</a>, or message us on ${SARATHI_WA_A}.`,
   },
 {
     keys: ["pet", "dog", "cat", "animal"],
-    reply: "We assist with pet transport (documents, AQCS guidance, IATA crate guidance, airline booking help). Official certificates remain with the authorities.",
+    reply: `We assist with pet transport (documents, AQCS guidance, IATA crate guidance, airline booking help). Official certificates remain with the authorities. Message us on ${SARATHI_WA_A} with the pet's details and travel date.`,
   },
 {
     keys: ["contact", "phone", "whatsapp", "email", "call", "address"],
-    reply: "Write to SARVADHARA TRAVELS at info@sarvadharatravels.in and we will respond to you shortly.",
+    reply: `You can write to SARVADHARA TRAVELS at ${SARATHI_MAIL_A}, call ${SARATHI_TEL_A}, or chat on ${SARATHI_WA_A}. We will respond to you shortly.`,
   },
 {
     keys: ["bus", "train", "irctc", "tatkal"],
-    reply: "We help with bus and IRCTC train bookings (including Tatkal assistance). Share your route and date in the enquiry form.",
+    reply: `We help with bus and IRCTC train bookings (including Tatkal assistance). Share your route and date here, or message us on ${SARATHI_WA_A}.`,
   },
 {
     keys: ["hello", "hi", "hey", "namaste", "vanakkam"],
@@ -1253,7 +1332,7 @@ function wireSarathi() {
       av.width = 22;
       av.height = 22;
       const span = document.createElement("span");
-      span.textContent = text;
+      sarathiAppendSafe(span, sarathiAutoLink(text));
       d.append(av, span);
     } else {
       d.textContent = text;
@@ -1289,9 +1368,20 @@ function wireSarathi() {
   if (closeBtn) closeBtn.addEventListener("click", closePanel);
 
   function matchFaq(q) {
-    const lower = q.toLowerCase();
+    const words = q.toLowerCase().replace(/[^a-z0-9+]+/g, " ").trim().split(/\s+/).filter(Boolean);
+    const expanded = new Set(words);
+    words.forEach((t) => {
+      if (t.endsWith("ies") && t.length > 4) expanded.add(t.slice(0, -3) + "y");
+      if (t.endsWith("s") && !t.endsWith("ss") && t.length > 3) expanded.add(t.slice(0, -1));
+      if (t.endsWith("es") && t.length > 4) expanded.add(t.slice(0, -2));
+    });
+    const hay = " " + words.join(" ") + " ";
     for (const item of SARATHI_FAQS) {
-      if (item.keys.some((k) => lower.includes(k))) return item.reply;
+      if (item.keys.some((k) => {
+        const key = k.toLowerCase();
+        if (key.includes(" ")) return hay.includes(" " + key + " ");
+        return expanded.has(key);
+      })) return item.reply;
     }
     return null;
   }

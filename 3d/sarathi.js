@@ -2,12 +2,12 @@
 (()=>{const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const WA='https://wa.me/919940299543',TEL='tel:+919940299543';
 const FAQ=[
- {k:/flight|ticket|fare|fly|air/i,chip:'✈ Flights',a:`We book domestic and international flights with smart connections and fair fares. Share your route and dates on <a href="${WA}">WhatsApp</a> and our desk will send the best options.`},
- {k:/car|cab|taxi|rent|driver|pickup|airport/i,chip:'🚘 Car rental',a:`Sarvadhara Car Rentals covers airport transfers, outstation trips and temple tours with sedans, SUVs and tempo travellers. Tell us your pickup point and time on <a href="${WA}">WhatsApp</a>.`},
+ {k:/flight|ticket|fare|fly|air/i,chip:'✈ Flights',a:`We book domestic and international flights with smart connections and fair fares. Share your route and dates on <a href="${WA}" target="_blank" rel="noopener noreferrer">WhatsApp</a> and our desk will send the best options.`},
+ {k:/car|cab|taxi|rent|driver|pickup|airport/i,chip:'🚘 Car rental',a:`Sarvadhara Car Rentals covers airport transfers, outstation trips and temple tours with sedans, SUVs and tempo travellers. Tell us your pickup point and time on <a href="${WA}" target="_blank" rel="noopener noreferrer">WhatsApp</a>.`},
  {k:/courier|parcel|cargo|ship(ping)?|send|track/i,chip:'📦 Courier',a:`SarvadharaSai Courier compares top carriers for you. Get a live price on the <a href="https://sarvadharatravels.in/courier.html">courier page</a>, with pickup from your door and tracking all the way.`},
  {k:/export|import|trade|sourc|freight/i,chip:'🌍 Export-Import',a:`SarvadharaSai Enterprises handles sourcing, documentation and freight for spices, textiles and handicrafts. Visit <a href="https://sarvadharatravels.in/export-import.html">Export-Import</a> or talk to our trade desk.`},
  {k:/holiday|tour|package|visa|hotel/i,chip:'🏝 Holidays',a:`We plan holidays and tours around you: flights, hotels and local travel in one plan. Tell us where you dream of going.`},
- {k:/call|phone|contact|number|talk|human/i,chip:'📞 Call us',a:`Call our desk on <a href="${TEL}">+91 99402 99543</a> or chat on <a href="${WA}">WhatsApp</a>. We're happy to help.`},
+ {k:/call|phone|contact|number|talk|human/i,chip:'📞 Call us',a:`Call our desk on <a href="${TEL}">+91 99402 99543</a> or chat on <a href="${WA}" target="_blank" rel="noopener noreferrer">WhatsApp</a>. We're happy to help.`},
  {k:/name|sarvadhara|mean/i,chip:null,a:`Sarvadhara means “the one who holds all”: <i>Sarva</i>, all, and <i>Dhara</i>, held. We hold every journey of yours with care.`}];
 const _src=((document.currentScript&&document.currentScript.src)||'').replace(/[^/]+(?:\?.*)?$/,'');const base=(_src||'3d/')+'sarathi/';
 const GREET_VOL=.22;
@@ -36,14 +36,15 @@ const launchVid=orb.querySelector('video'),greet=panel.querySelector('.sx-greet'
 if(launchVid){launchVid.muted=true;launchVid.defaultMuted=true;launchVid.playsInline=true;launchVid.poster=base+'launch.jpg';src('launch',launchVid,types);launchVid.play().catch(()=>{})}
 FAQ.filter(f=>f.chip).forEach(f=>{const b=document.createElement('button');b.type='button';b.textContent=f.chip;b.onclick=()=>ask(f.chip.replace(/^\S+\s/,''));chips.append(b)});
 const visitor=()=>{try{return (JSON.parse(localStorage.getItem('sv-visitor')||'{}').name||'').trim()}catch(e){return ''}};
+function typeUnits(html){const parts=String(html).split(/(<a\b[^>]*>[\s\S]*?<\/a>)/i);const units=[];parts.forEach(p=>{if(/^<a\b/i.test(p))units.push(p);else units.push(...p.split(/(\s+)/))});return units}
 function say(html,who){const m=document.createElement('div');m.className='sx-m '+who;let target=m;
  if(who==='bot'){const av=document.createElement('img');av.className='sx-av';av.src=base+'launch.jpg';av.alt='';av.width=22;av.height=22;const body=document.createElement('div');body.className='sx-txt';m.append(av,body);target=body}
  log.append(m);
  if(who==='me'||reduced){target.innerHTML=html;log.scrollTop=1e6;return Promise.resolve()}
- panel.classList.add('think');const words=html.split(/(\s+)/);let i=0;
- return new Promise(res=>setTimeout(function step(){i+=2;target.innerHTML=words.slice(0,i).join('');log.scrollTop=1e6;if(i<words.length)setTimeout(step,38);else{panel.classList.remove('think');res()}},420))}
+ panel.classList.add('think');const units=typeUnits(html);let i=0;
+ return new Promise(res=>setTimeout(function step(){if(i<units.length&&/^<a\b/i.test(units[i]))i+=1;else i=Math.min(units.length,i+2);target.innerHTML=units.slice(0,i).join('');log.scrollTop=1e6;if(i<units.length)setTimeout(step,38);else{panel.classList.remove('think');res()}},420))}
 function ask(q){if(!q.trim())return;say(q.replace(/</g,'&lt;'),'me');if(window.svInsights&&window.svInsights.chatHook(q)){say(`Of course. Leave your number and the reason below, and our desk will call or WhatsApp you.`,'bot');return}const f=FAQ.find(f=>f.k.test(q));
- say(f?f.a:`I'll pass that to our desk. For a quick answer, <a href="${WA}">message us on WhatsApp</a> or call <a href="${TEL}">+91 99402 99543</a>.`,'bot')}
+ say(f?f.a:`I'll pass that to our desk. For a quick answer, <a href="${WA}" target="_blank" rel="noopener noreferrer">message us on WhatsApp</a> or call <a href="${TEL}">+91 99402 99543</a>.`,'bot')}
 
 const openingOn=()=>{try{return typeof window.__svOpening==='function'&&!!window.__svOpening()}catch(e){return false}};
 let greeted=false,greetReady=false,preferMute=false;
