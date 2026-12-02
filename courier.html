@@ -25,11 +25,12 @@
   <link rel="stylesheet" href="assets/styles.css?v=1128p" />
   <link rel="stylesheet" href="assets/polish.css?v=1128p" />
   <link rel="stylesheet" href="assets/courier-book.css?v=1129cx2" />
+  <link rel="stylesheet" href="assets/courier-flow.css?v=1203cf1" />
   <link rel="stylesheet" href="assets/pay-secure.css?v=1129cx2" />
   <link rel="stylesheet" href="assets/confirm-popup.css?v=1129cp1" />
   <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Sarvadhara Travels", "item": "https://sarvadharatravels.in/"}, {"@type": "ListItem", "position": 2, "name": "Courier & Cargo", "item": "https://sarvadharatravels.in/courier.html"}]}</script>
 </head>
-<body class="page-courier">
+<body class="page-courier page-courier-flow">
   <header class="site-header is-solid" id="top">
     <div class="container nav">
       <div class="brand-lockup">
@@ -115,16 +116,239 @@
     </nav>
   </aside>
 
-  <!-- Tesla-style tile 1: Hero -->
-  <section class="cx-tile cx-tile--photo cx-tile--hero" style="--cx-bg:url('/assets/img/section-cargo.jpg')" id="hero">
-    <div class="cx-tile-copy">
-      <p class="cx-kicker">SarvadharaSai Enterprises</p>
-      <h1>Courier &amp; Cargo</h1>
-      <p class="cx-sub">Send anything, anywhere — all carriers, one place.</p>
-    </div>
-    <div class="cx-tile-cta">
-      <a class="btn btn-gold btn-pill" href="#book">Book a parcel</a>
-      <a class="btn btn-ghost-dark btn-pill" href="track.html">Track shipment</a>
+  <!-- Courier booking: easy flow (pincodes > type > size > weight > price > details > pay) -->
+  <section class="cf" id="book" aria-labelledby="cfTitle">
+    <div class="cf-wrap">
+      <header class="cf-head">
+        <img class="cf-head-logo" src="assets/img/logo-emblem.png" width="56" height="56" alt="" />
+        <div>
+          <p class="cf-kicker">Courier &amp; Cargo</p>
+          <h1 id="cfTitle">Send a parcel in a few taps</h1>
+          <p class="cf-sub">No measuring. No typing till the end.</p>
+        </div>
+        <a class="cf-help" href="tel:+919940299543" data-contact="phone" aria-label="Need help? Call +91 99402 99543"><span class="cf-help-ic" aria-hidden="true">☎</span><span class="cf-help-tx">Need help? <strong>+91 99402 99543</strong></span></a>
+      </header>
+
+      <div class="cf-layout">
+        <div class="cf-main">
+          <div class="cf-progress" id="cfProgress">
+            <button type="button" class="cf-back" id="cfBack" hidden aria-label="Go back one step"><span aria-hidden="true">←</span> Back</button>
+            <p class="cf-stepname" id="cfStepName" aria-live="polite"><strong>Step 1 of 5</strong> · Where to?</p>
+            <ol class="cf-bar" id="cfBar" aria-hidden="true"><li class="is-on"></li><li></li><li></li><li></li><li></li></ol>
+          </div>
+
+          <!-- 1. Where -->
+          <div class="cf-panel" data-cf-step="1">
+            <h2>Where is it going?</h2>
+            <div class="cf-seg" role="group" aria-label="Destination">
+              <button type="button" class="cf-seg-btn is-on" data-scope="Domestic" aria-pressed="true">Within India</button>
+              <button type="button" class="cf-seg-btn" data-scope="International" aria-pressed="false">International</button>
+            </div>
+
+            <div class="cf-field">
+              <label for="cfFrom">Pick up from <span>(pincode)</span></label>
+              <div class="cf-pin"><input id="cfFrom" inputmode="numeric" maxlength="6" autocomplete="postal-code" placeholder="6-digit pincode" aria-describedby="cfFromNote" /><i class="cf-pin-dot" aria-hidden="true"></i></div>
+              <p class="cf-note" id="cfFromNote" aria-live="polite"></p>
+            </div>
+
+            <div class="cf-field" id="cfToWrap">
+              <label for="cfTo">Deliver to <span>(pincode)</span></label>
+              <div class="cf-pin"><input id="cfTo" inputmode="numeric" maxlength="6" placeholder="6-digit pincode" aria-describedby="cfToNote" /><i class="cf-pin-dot" aria-hidden="true"></i></div>
+              <p class="cf-note" id="cfToNote" aria-live="polite"></p>
+            </div>
+
+            <div class="cf-field" id="cfCountryWrap" hidden>
+              <label for="cfCountry">Deliver to <span>(country)</span></label>
+              <select id="cfCountry">
+                <option value="">Choose a country…</option>
+                <option value="AE">United Arab Emirates</option><option value="US">United States</option>
+                <option value="GB">United Kingdom</option><option value="SG">Singapore</option>
+                <option value="MY">Malaysia</option><option value="AU">Australia</option>
+                <option value="CA">Canada</option><option value="DE">Germany</option>
+                <option value="FR">France</option><option value="SA">Saudi Arabia</option>
+                <option value="QA">Qatar</option><option value="OM">Oman</option>
+                <option value="KW">Kuwait</option><option value="BH">Bahrain</option>
+                <option value="LK">Sri Lanka</option><option value="NP">Nepal</option>
+                <option value="BD">Bangladesh</option>
+              </select>
+            </div>
+
+            <p class="cf-route" id="cfRoute" aria-live="polite" hidden></p>
+
+            <div class="cf-actions">
+              <button type="button" class="cf-btn cf-btn--primary" id="cfNext1" disabled>Continue</button>
+            </div>
+          </div>
+
+          <!-- 2. What + size + weight -->
+          <div class="cf-panel" data-cf-step="2" hidden>
+            <h2>What are you sending?</h2>
+            <div class="cf-type" role="radiogroup" aria-label="What are you sending">
+              <button type="button" class="cf-type-btn" role="radio" aria-checked="false" data-type="Document">
+                <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="10" y="16" width="44" height="32" rx="4" fill="#fffdf8" stroke="#7A1F2B" stroke-width="3"/><path d="M12 20l20 15 20-15" fill="none" stroke="#c9a24d" stroke-width="3" stroke-linejoin="round"/></svg>
+                <strong>Document</strong><span>Papers, letters, certificates</span>
+              </button>
+              <button type="button" class="cf-type-btn" role="radio" aria-checked="false" data-type="Parcel">
+                <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 8l22 11v26L32 56 10 45V19z" fill="#fffdf8" stroke="#7A1F2B" stroke-width="3" stroke-linejoin="round"/><path d="M10 19l22 11 22-11M32 30v26" fill="none" stroke="#7A1F2B" stroke-width="3" stroke-linejoin="round"/><path d="M21 13.5l22 11" stroke="#c9a24d" stroke-width="3" stroke-linecap="round"/></svg>
+                <strong>Parcel</strong><span>Anything in a box or bag</span>
+              </button>
+            </div>
+
+            <div class="cf-block" id="cfSizeBlock" hidden>
+              <h3>How big is it?</h3>
+              <p class="cf-hint">Pick the closest. No measuring needed.</p>
+              <div class="cf-sizes" role="radiogroup" aria-label="Parcel size">
+                <button type="button" class="cf-size" role="radio" aria-checked="false" data-size="small">
+                  <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="8" y="30" width="48" height="20" rx="3" fill="#fffdf8" stroke="#7A1F2B" stroke-width="3"/><rect x="6" y="24" width="52" height="8" rx="2" fill="#f5edd8" stroke="#c9a24d" stroke-width="3"/></svg>
+                  <strong>Small</strong><span>Like a shoebox</span>
+                </button>
+                <button type="button" class="cf-size" role="radio" aria-checked="false" data-size="medium">
+                  <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 14l20 10v22L32 56 12 46V24z" fill="#fffdf8" stroke="#7A1F2B" stroke-width="3" stroke-linejoin="round"/><path d="M12 24l20 10 20-10M32 34v22" fill="none" stroke="#c9a24d" stroke-width="3" stroke-linejoin="round"/></svg>
+                  <strong>Medium</strong><span>Like a carton box</span>
+                </button>
+                <button type="button" class="cf-size" role="radio" aria-checked="false" data-size="large">
+                  <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="14" y="14" width="36" height="40" rx="6" fill="#fffdf8" stroke="#7A1F2B" stroke-width="3"/><path d="M26 14v-4h12v4M24 22v26M40 22v26" fill="none" stroke="#c9a24d" stroke-width="3" stroke-linecap="round"/></svg>
+                  <strong>Large</strong><span>Like a suitcase</span>
+                </button>
+                <button type="button" class="cf-size" role="radio" aria-checked="false" data-size="bulky">
+                  <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M8 24l24-12 24 12v22L32 58 8 46z" fill="#fffdf8" stroke="#7A1F2B" stroke-width="3" stroke-linejoin="round"/><path d="M8 24l24 12 24-12M32 36v22" fill="none" stroke="#c9a24d" stroke-width="3" stroke-linejoin="round"/></svg>
+                  <strong>Bulky</strong><span>Bigger or odd shape</span>
+                </button>
+              </div>
+              <div class="cf-dims" id="cfDims" hidden>
+                <p class="cf-hint">Only for bulky items. Rough size in cm is fine.</p>
+                <div class="cf-dims-row">
+                  <label>Length<input id="cfL" type="number" inputmode="numeric" min="1" max="300" placeholder="cm" /></label>
+                  <label>Width<input id="cfW" type="number" inputmode="numeric" min="1" max="300" placeholder="cm" /></label>
+                  <label>Height<input id="cfH" type="number" inputmode="numeric" min="1" max="300" placeholder="cm" /></label>
+                </div>
+              </div>
+            </div>
+
+            <div class="cf-block" id="cfWeightBlock" hidden>
+              <h3>Roughly how heavy?</h3>
+              <p class="cf-hint">Not sure? Pick the closest.</p>
+              <div class="cf-weights" role="radiogroup" aria-label="Weight">
+                <button type="button" class="cf-chip" role="radio" aria-checked="false" data-w="0.5"><strong>0.5 kg</strong><span>A few papers</span></button>
+                <button type="button" class="cf-chip" role="radio" aria-checked="false" data-w="1"><strong>1 kg</strong><span>1 litre bottle</span></button>
+                <button type="button" class="cf-chip" role="radio" aria-checked="false" data-w="2"><strong>2 kg</strong><span>2 litre bottles</span></button>
+                <button type="button" class="cf-chip" role="radio" aria-checked="false" data-w="5"><strong>5 kg</strong><span>Bag of rice</span></button>
+                <button type="button" class="cf-chip" role="radio" aria-checked="false" data-w="10"><strong>10 kg</strong><span>Big bag of rice</span></button>
+                <button type="button" class="cf-chip" role="radio" aria-checked="false" data-w="more"><strong>More than 10 kg</strong><span>Heavy load</span></button>
+              </div>
+              <div class="cf-more" id="cfMore" hidden>
+                <label for="cfMoreKg">Approximate weight (kg)</label>
+                <input id="cfMoreKg" type="number" inputmode="decimal" min="10" max="200" step="0.5" placeholder="e.g. 15" />
+              </div>
+            </div>
+
+            <p class="cf-msg" id="cfMsg2" aria-live="polite"></p>
+            <div class="cf-actions cf-actions--sticky">
+              <button type="button" class="cf-btn cf-btn--ghost" id="cfBack2">Back</button>
+              <button type="button" class="cf-btn cf-btn--primary" id="cfNext2" disabled>See prices</button>
+            </div>
+            <p class="cf-fine">If the actual package size or weight differs from what you selected, the charges will be revised accordingly at the time of pickup.</p>
+          </div>
+
+          <!-- 3. Price -->
+          <div class="cf-panel" data-cf-step="3" hidden>
+            <h2>Choose your courier</h2>
+            <div class="cf-recap" id="cfRecap"></div>
+            <div class="cf-offers" id="cfOffers" role="radiogroup" aria-label="Courier options"></div>
+            <p class="cf-msg" id="cfMsg3" aria-live="polite"></p>
+            <div class="cf-actions cf-actions--sticky">
+              <button type="button" class="cf-btn cf-btn--ghost" id="cfBack3">Back</button>
+              <button type="button" class="cf-btn cf-btn--primary" id="cfNext3" disabled>Book now</button>
+            </div>
+            <p class="cf-fine">If the actual package size or weight differs from what you selected, the charges will be revised accordingly at the time of pickup.</p>
+          </div>
+
+          <!-- 4. Details -->
+          <div class="cf-panel" data-cf-step="4" hidden>
+            <h2>Sender &amp; receiver details</h2>
+            <p class="cf-hint" id="cfDetailsLead">Last step before payment.</p>
+            <form id="cfDetails" novalidate autocomplete="on">
+              <fieldset class="cf-set">
+                <legend>Sender <em id="cfSenderArea"></em></legend>
+                <label class="cf-in">Your name<input name="sender_name" autocomplete="name" /></label>
+                <label class="cf-in">Mobile number<input name="phone" type="tel" inputmode="tel" autocomplete="tel" /></label>
+                <label class="cf-in">Email (for your confirmation)<input name="email" type="email" autocomplete="email" /></label>
+                <label class="cf-in">Pickup address<textarea name="pickup_address" rows="2" autocomplete="street-address" placeholder="House / flat, street, landmark"></textarea></label>
+                <div class="cf-two">
+                  <label class="cf-in">City<input name="sender_city" autocomplete="address-level2" /></label>
+                  <label class="cf-in">State<input name="sender_state" autocomplete="address-level1" /></label>
+                </div>
+              </fieldset>
+              <fieldset class="cf-set">
+                <legend>Receiver <em id="cfReceiverArea"></em></legend>
+                <label class="cf-in">Receiver name<input name="receiver_name" /></label>
+                <label class="cf-in">Receiver mobile<input name="receiver_phone" type="tel" inputmode="tel" /></label>
+                <label class="cf-in" id="cfRecvPinWrap" hidden>Postal / ZIP code<input name="receiver_pin" inputmode="numeric" /></label>
+                <label class="cf-in">Receiver email <small>(optional)</small><input name="receiver_email" type="email" /></label>
+                <label class="cf-in">Delivery address<textarea name="receiver_address" rows="2" placeholder="House / flat, street, landmark"></textarea></label>
+                <div class="cf-two">
+                  <label class="cf-in">City<input name="receiver_city" /></label>
+                  <label class="cf-in">State<input name="receiver_state" /></label>
+                </div>
+              </fieldset>
+              <fieldset class="cf-set">
+                <legend>About the parcel</legend>
+                <label class="cf-in">What is inside?<input name="contents" id="cfContents" placeholder="Tap below or type" /></label>
+                <div class="cf-quick" id="cfQuick" aria-label="Quick pick">
+                  <button type="button">Clothes</button><button type="button">Gifts</button><button type="button">Books</button><button type="button">Documents</button><button type="button">Electronics</button><button type="button">Household items</button>
+                </div>
+                <label class="cf-in">Approximate value (₹)<input name="declared_value" type="number" inputmode="numeric" min="0" step="1" placeholder="e.g. 1500" /></label>
+              </fieldset>
+              <label class="cf-terms"><input type="checkbox" id="cfAgree" /> <span>I agree to SarvadharaSai Enterprises <a href="terms.html#sec-15" target="_blank" rel="noopener">Terms &amp; Conditions</a></span></label>
+              <p class="cf-msg" id="cfMsg4" aria-live="polite"></p>
+              <div class="cf-actions cf-actions--sticky">
+                <button type="button" class="cf-btn cf-btn--ghost" id="cfBack4">Back</button>
+                <button type="submit" class="cf-btn cf-btn--primary" id="cfNext4">Review &amp; pay</button>
+              </div>
+            </form>
+          </div>
+
+          <!-- 5. Pay -->
+          <div class="cf-panel" data-cf-step="5" hidden>
+            <h2>Review &amp; pay</h2>
+            <div class="cf-review" id="cfReview"></div>
+            <div class="cx-pay-mount" id="cxPayMount"></div>
+            <p class="cf-preview-note" id="cxPreviewNote">You're all set. Send your booking and we'll confirm it by email shortly.</p>
+            <p class="cf-msg" id="cxBookStatus" role="status"></p>
+            <p class="cf-pay-note" id="cfPayNote">If the actual package size or weight differs from what you selected, the charges will be revised accordingly at the time of pickup.</p>
+            <div class="cf-actions cf-actions--sticky">
+              <button type="button" class="cf-btn cf-btn--ghost" id="cfBack5">Back</button>
+              <button type="button" class="cf-btn cf-btn--primary" id="cxSendBooking">Pay securely</button>
+            </div>
+          </div>
+
+          <!-- Done / status -->
+          <div class="cf-panel cf-done" data-cf-step="6" hidden>
+            <div class="cf-done-icon" id="cfDoneIcon" aria-hidden="true">✓</div>
+            <h2 id="cxDoneTitle">We have your request</h2>
+            <p class="cf-done-ref" id="cxDoneRef" hidden></p>
+            <p id="cxDoneBody">Thank you. We will confirm your booking by email shortly.</p>
+            <p class="cf-msg cf-done-msg" id="cfDoneMsg" role="status" aria-live="polite"></p>
+            <div class="cf-refund-box" id="cfRefundBox" hidden>
+              <label for="cfRefundContact">Your email or mobile number used for this booking</label>
+              <input id="cfRefundContact" autocomplete="off" placeholder="So we know it is you" />
+            </div>
+            <div class="cf-actions cf-actions--center">
+              <button type="button" class="cf-btn cf-btn--primary" id="cfRefund" hidden>Refund my payment</button>
+              <a class="cf-btn cf-btn--primary" id="cxDoneTrack" href="track.html">Track my parcel</a>
+              <a class="cf-btn cf-btn--wa" id="cxDoneWa" href="#" target="_blank" rel="noopener" hidden>WhatsApp us</a>
+              <button type="button" class="cf-btn cf-btn--ghost" id="cfAgain">Book another parcel</button>
+            </div>
+          </div>
+        </div>
+
+        <aside class="cf-aside" id="cfAside" aria-label="Your shipment" hidden>
+          <h3>Your shipment</h3>
+          <dl id="cfAsideList"></dl>
+          <p class="cf-aside-total" id="cfAsideTotal" hidden></p>
+          <p class="cf-fine">If the actual package size or weight differs from what you selected, the charges will be revised accordingly at the time of pickup.</p>
+        </aside>
+      </div>
     </div>
   </section>
 
@@ -138,31 +362,6 @@
     </div>
   </section>
 
-  <!-- Tile 2: Domestic -->
-  <section class="cx-tile cx-tile--light" id="domestic">
-    <div class="cx-tile-copy">
-      <p class="cx-kicker">Across India</p>
-      <h2>Doorstep pickup.<br />Live tracking.</h2>
-      <p class="cx-sub">Documents, parcels and cargo — booked in minutes.</p>
-    </div>
-    <div class="cx-tile-cta">
-      <a class="btn btn-maroon btn-pill" href="#book">Start a booking</a>
-      <a class="btn btn-ghost-dark btn-pill" href="track.html">Track a parcel</a>
-    </div>
-  </section>
-
-  <!-- Tile 3: International -->
-  <section class="cx-tile cx-tile--photo" style="--cx-bg:url('/assets/img/section-trade.jpg')" id="international">
-    <div class="cx-tile-copy">
-      <p class="cx-kicker">Worldwide</p>
-      <h2>India to the world</h2>
-      <p class="cx-sub">International shipments through partner carriers you already trust.</p>
-    </div>
-    <div class="cx-tile-cta">
-      <a class="btn btn-gold btn-pill" href="#book">Ship abroad</a>
-      <a class="btn btn-ghost btn-pill" href="export-import.html">Trade desk</a>
-    </div>
-  </section>
 
   <!-- Tile 4: Track -->
   <section class="cx-tile cx-tile--cream" id="track">
@@ -179,213 +378,6 @@
     <p class="cx-track-status" id="trackStatus" aria-live="polite" hidden></p>
   </section>
 
-  <!-- Multi-step booking -->
-  <section class="cx-book" id="book">
-    <div class="cx-book-intro">
-      <p class="cx-kicker">Ready when you are</p>
-      <h2>Book a parcel</h2>
-      <p class="cx-sub">Get a live price, choose your courier, and send your booking in a few easy steps.</p>
-    </div>
-
-    <ol class="cx-steps" id="cxSteps">
-      <li data-step="1" class="is-on"><button type="button"><span class="cx-step-num">1</span><span class="cx-step-label">Price</span></button></li>
-      <li data-step="2"><button type="button" disabled><span class="cx-step-num">2</span><span class="cx-step-label">Courier</span></button></li>
-      <li data-step="3"><button type="button" disabled><span class="cx-step-num">3</span><span class="cx-step-label">Details</span></button></li>
-      <li data-step="4"><button type="button" disabled><span class="cx-step-num">4</span><span class="cx-step-label">Review</span></button></li>
-      <li data-step="5"><button type="button" disabled><span class="cx-step-num">5</span><span class="cx-step-label">Done</span></button></li>
-    </ol>
-
-    <div class="cx-panel" data-cx-step="1">
-      <h3>Get your price</h3>
-      <p class="cx-panel-lead">Enter the pickup and delivery PINs, weight and size. Live prices appear in a moment.</p>
-      <form class="cx-quote-form" id="cxQuoteForm" action="#book" method="get">
-        <div class="form-row">
-          <label>Pickup PIN
-            <input type="text" id="cxPickup" name="pickup" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="e.g. 600001" required autocomplete="postal-code" />
-          </label>
-          <label id="cxDeliveryWrap">Delivery PIN
-            <input type="text" id="cxDelivery" name="delivery" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="e.g. 110001" required />
-          </label>
-        </div>
-        <div class="form-row">
-          <label>Weight (kg)
-            <input type="number" id="cxWeight" name="weight" min="0.01" step="0.01" placeholder="e.g. 1" required />
-          </label>
-          <label>Destination
-            <select id="cxScope" name="scope" required>
-              <option value="Domestic" selected>Within India</option>
-              <option value="International">International</option>
-            </select>
-          </label>
-        </div>
-        <div class="form-row" id="cxCountryRow" hidden>
-          <label class="full">Destination country
-            <select id="cxCountry" name="country">
-              <option value="">Select country…</option>
-              <option value="AE">United Arab Emirates</option>
-              <option value="US">United States</option>
-              <option value="GB">United Kingdom</option>
-              <option value="SG">Singapore</option>
-              <option value="MY">Malaysia</option>
-              <option value="AU">Australia</option>
-              <option value="CA">Canada</option>
-              <option value="DE">Germany</option>
-              <option value="FR">France</option>
-              <option value="SA">Saudi Arabia</option>
-              <option value="QA">Qatar</option>
-              <option value="OM">Oman</option>
-              <option value="KW">Kuwait</option>
-              <option value="BH">Bahrain</option>
-              <option value="LK">Sri Lanka</option>
-              <option value="NP">Nepal</option>
-              <option value="BD">Bangladesh</option>
-            </select>
-          </label>
-        </div>
-        <div class="form-row">
-          <label>Length (cm)<input type="number" id="cxLength" name="length" min="1" step="1" placeholder="e.g. 20" required /></label>
-          <label>Width (cm)<input type="number" id="cxWidth" name="width" min="1" step="1" placeholder="e.g. 15" required /></label>
-        </div>
-        <div class="form-row">
-          <label>Height (cm)<input type="number" id="cxHeight" name="height" min="1" step="1" placeholder="e.g. 10" required /></label>
-          <label>Declared value (₹)<input type="number" id="cxDeclared" name="declared" min="0" step="1" placeholder="e.g. 2000" required /></label>
-        </div>
-        <div class="cx-panel-actions">
-          <button type="submit" class="btn btn-maroon btn-pill cx-next" id="cxGetPrice">Get live price</button>
-        </div>
-        <p class="cx-msg" id="cxQuoteMsg" aria-live="polite"></p>
-      </form>
-    </div>
-
-    <div class="cx-panel" data-cx-step="2" hidden>
-      <h3>Choose your courier</h3>
-      <p class="cx-panel-lead">Pick the option that suits you. The price you see is the price you pay.</p>
-      <div class="cx-cards" id="cxCards" role="list"></div>
-      <div class="cx-panel-actions">
-        <button type="button" class="btn btn-ghost-dark btn-pill" id="cxChooseBack">Back</button>
-        <button type="button" class="btn btn-maroon btn-pill cx-next" id="cxChooseNext">Continue</button>
-      </div>
-    </div>
-
-    <div class="cx-panel" data-cx-step="3" hidden>
-      <h3>Sender &amp; receiver</h3>
-      <p class="cx-panel-lead">Where we collect the parcel, and where it should go.</p>
-      <form id="cxDetails" action="#book" method="post">
-        <fieldset class="form-fieldset">
-          <legend>Sender</legend>
-          <div class="form-row">
-            <label>Sender name<input type="text" name="sender_name" required autocomplete="name" /></label>
-            <label>Phone<input type="tel" name="phone" required autocomplete="tel" inputmode="tel" /></label>
-          </div>
-          <div class="form-row">
-            <label class="full">Email<input type="email" name="email" required autocomplete="email" /></label>
-          </div>
-          <div class="form-row">
-            <label class="full">Pickup address<textarea name="pickup_address" rows="2" required autocomplete="street-address"></textarea></label>
-          </div>
-          <div class="form-row">
-            <label>City<input type="text" name="sender_city" required autocomplete="address-level2" /></label>
-            <label>State<input type="text" name="sender_state" required autocomplete="address-level1" /></label>
-          </div>
-          <div class="form-row">
-            <label>Pickup PIN<input type="text" name="pickup_pin" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" /></label>
-          </div>
-        </fieldset>
-
-        <fieldset class="form-fieldset">
-          <legend>Receiver</legend>
-          <div class="form-row">
-            <label>Receiver name<input type="text" name="receiver_name" required /></label>
-            <label>Receiver phone<input type="tel" name="receiver_phone" required inputmode="tel" /></label>
-          </div>
-          <div class="form-row">
-            <label class="full">Receiver email (optional)<input type="email" name="receiver_email" autocomplete="email" /></label>
-          </div>
-          <div class="form-row">
-            <label class="full">Delivery address<textarea name="receiver_address" rows="2" required></textarea></label>
-          </div>
-          <div class="form-row">
-            <label>City<input type="text" name="receiver_city" required /></label>
-            <label>State<input type="text" name="receiver_state" required /></label>
-          </div>
-          <div class="form-row">
-            <label>Delivery PIN<input type="text" name="receiver_pin" required inputmode="numeric" pattern="[0-9]{4,10}" /></label>
-            <label>Country<input type="text" name="receiver_country" required value="India" list="countryHints" /></label>
-          </div>
-          <datalist id="countryHints">
-            <option value="India"></option>
-            <option value="United Arab Emirates"></option>
-            <option value="United States"></option>
-            <option value="United Kingdom"></option>
-            <option value="Singapore"></option>
-            <option value="Malaysia"></option>
-            <option value="Australia"></option>
-            <option value="Canada"></option>
-          </datalist>
-        </fieldset>
-
-        <fieldset class="form-fieldset">
-          <legend>Parcel</legend>
-          <div class="form-row">
-            <label>Parcel type
-              <select name="parcel_type" required>
-                <option value="">Select…</option>
-                <option value="Document">Document</option>
-                <option value="Parcel">Parcel</option>
-              </select>
-            </label>
-            <label>Weight (kg)<input type="number" name="weight_kg" required min="0.01" step="0.01" /></label>
-          </div>
-          <div class="form-row">
-            <label>Length (cm)<input type="number" name="length_cm" required min="1" step="1" /></label>
-            <label>Width (cm)<input type="number" name="width_cm" required min="1" step="1" /></label>
-          </div>
-          <div class="form-row">
-            <label>Height (cm)<input type="number" name="height_cm" required min="1" step="1" /></label>
-            <label>Declared value (₹)<input type="number" name="declared_value" required min="0" step="1" /></label>
-          </div>
-          <div class="form-row">
-            <label class="full">Contents<textarea name="contents" rows="2" required placeholder="What is inside the parcel?"></textarea></label>
-          </div>
-        </fieldset>
-
-        <label class="cx-terms-row courier-terms-row">
-          <input type="checkbox" id="cxAgree" name="agree_terms" value="Yes" required />
-          <span>I agree to SarvadharaSai Enterprises <a href="terms.html#sec-15" target="_blank" rel="noopener">Terms &amp; Conditions</a> <span aria-hidden="true">*</span></span>
-        </label>
-
-        <div class="cx-panel-actions">
-          <button type="button" class="btn btn-ghost-dark btn-pill" id="cxDetailsBack">Back</button>
-          <button type="submit" class="btn btn-maroon btn-pill cx-next" id="cxDetailsNext" disabled>Review booking</button>
-        </div>
-      </form>
-    </div>
-
-    <div class="cx-panel" data-cx-step="4" hidden>
-      <h3>Review &amp; pay</h3>
-      <p class="cx-panel-lead">Check the details, then send your booking.</p>
-      <div class="cx-review" id="cxReviewSummary"></div>
-      <div class="cx-pay-mount" id="cxPayMount"></div>
-      <p class="cx-preview-note" id="cxPreviewNote">You're all set. Send your booking and we'll confirm it by email shortly.</p>
-      <div class="cx-panel-actions">
-        <button type="button" class="btn btn-ghost-dark btn-pill" id="cxReviewBack">Back</button>
-        <button type="button" class="btn btn-search btn-pill cx-next" id="cxSendBooking">Send booking request</button>
-      </div>
-      <p class="cx-msg" id="cxBookStatus" role="status"></p>
-    </div>
-
-    <div class="cx-panel cx-done" data-cx-step="5" hidden>
-      <div class="success-icon" aria-hidden="true">✓</div>
-      <h3 id="cxDoneTitle">We have your request</h3>
-      <p class="cx-done-ref-line" id="cxDoneRef" hidden></p>
-      <p id="cxDoneBody">Thank you. We will confirm your booking by email shortly.</p>
-      <div class="cx-panel-actions" style="justify-content:center">
-        <a class="btn btn-wa-brand btn-pill" id="cxDoneWa" href="#" target="_blank" rel="noopener" hidden>WhatsApp us</a>
-        <a class="btn btn-maroon btn-pill" id="cxDoneTrack" href="track.html">Track my parcel</a>
-        <a class="btn btn-ghost-dark btn-pill" href="#book" id="cxDoneAgain">Book another parcel</a>
-      </div>
-    </div>
-  </section>
 
   <footer class="site-footer">
     <div class="container footer-grid">
@@ -420,6 +412,16 @@
     </div>
   </footer>
 
+
+  <!-- Light, non-blocking Sarathi helper tips for the courier flow (preview). Existing chat FAB stays. -->
+  <div class="cf-sarathi" id="cfSarathi" hidden>
+    <button type="button" class="cf-sarathi-bubble" id="cfSarathiOpen" role="status" aria-live="polite" aria-label="Sarathi tip, opens chat">
+      <img class="cf-sarathi-face" src="3d/sarathi/launch.jpg" width="36" height="36" alt="" />
+      <p id="cfSarathiTip"></p>
+    </button>
+    <button type="button" class="cf-sarathi-x" id="cfSarathiDismiss" aria-label="Hide tip">×</button>
+  </div>
+
   <div class="sarathi-root" id="sarathi">
     <div class="sarathi-panel" role="dialog" aria-label="Sarathi journey guide">
       <div class="sarathi-head">
@@ -452,8 +454,8 @@
   <script src="assets/app.js?v=1128"></script>
   <script src="assets/sv-insights.js?v=1128p"></script>
   <script src="assets/sv-pay.js?v=1202nb1"></script>
-  <script src="assets/confirm-popup.js?v=1129cp1"></script>
-  <script src="assets/courier-book.js?v=1202nb1"></script>
+  <script src="assets/confirm-popup.js?v=1203cf1"></script>
+  <script src="assets/courier-flow.js?v=1203cf1"></script>
   <script type="text/javascript">
     function googleTranslateElementInit() {
       new google.translate.TranslateElement({

@@ -206,6 +206,7 @@
     } else {
       details.push({ text: 'Pickup being arranged. Tracking details will be emailed.' });
     }
+    details.push({ text: 'If the actual package size or weight differs from what you selected, the charges will be revised accordingly at the time of pickup.' });
     var primary = null;
     if (booking.awb || booking.track_url) {
       primary = {

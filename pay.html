@@ -37,6 +37,11 @@
         panel.innerHTML = '<p class="pay-empty">No payment is waiting on this page. If you have a booking to pay, please use the payment link we sent you, or WhatsApp us on <a href="https://wa.me/919940299543">+91 99402 99543</a>.</p>';
         return;
       }
+      if (/courier/i.test(String(draft.service || ''))) {
+        // Courier bookings must be made on the courier page: it books the parcel and takes payment together.
+        panel.innerHTML = '<p class="pay-empty">Courier bookings are paid on our courier page, so your parcel gets booked right away. Nothing has been charged. <a href="courier.html">Book your parcel here</a>, or WhatsApp us on <a href="https://wa.me/919940299543">+91 99402 99543</a>.</p>';
+        return;
+      }
       SVPay.mount(panel, {
         service: draft.service,
         ref: draft.ref || draft.reference,
