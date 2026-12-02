@@ -43,8 +43,7 @@
       let data = {};
       try { data = await r.json(); } catch {}
       if (r.status === 401 && path !== "/login") {
-        showStep("login");
-        throw Object.assign(new Error(data.error || "Please sign in."), { auth: false, data });
+        throw Object.assign(new Error(data.error || "The test desk could not start a session."), { auth: false, data });
       }
       return Object.assign(data, { _http: r.status });
     });
@@ -624,7 +623,7 @@
 
   /* ---------- Sarathi ---------- */
   const SX = {
-    login: `${greeting()}. I am Sarathi. Welcome to our TBO test desk — no live tickets, and no real money is ever charged. Sign in, and I will open the Path for you.`,
+    login: `${greeting()}. I am Sarathi. Welcome to our TBO test desk — no live tickets, and no real money is ever charged.`,
     search: `${greeting()}. Watch the seal open into the gold arc — that is the Sarvadhara Path. Choose one way, return, or special return, then airports and dates.`,
     results: "These cards are live UAT inventory. LCC fares ticket directly. GDS fares are held with Book. Use the gold chips to filter.",
     quote: "I have re-priced this fare. If the price changed, please read the amber note before you continue.",
@@ -1162,10 +1161,12 @@
 
   async function boot() {
     bind();
+    showStep("search");
     const ok = await ensureSession();
-    showStep(ok ? "search" : "login");
     if (ok) loadCalendar();
-    if (!ok) sarathiFor("login");
+    sarathiFor("search");
+    // Keep Sign out hidden while the desk is temporarily open without login.
+    $("logoutBtn").hidden = true;
   }
   boot();
 })();

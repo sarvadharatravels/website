@@ -3,4 +3,6 @@ Allow: /
 Disallow: /admin/
 Disallow: /invoice/
 Disallow: /invoice-x7k2.html
+Disallow: /tbo-uat
+Disallow: /tbo-uat.html
 Sitemap: https://sarvadharatravels.in/sitemap.xml
