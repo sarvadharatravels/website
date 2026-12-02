@@ -26,7 +26,7 @@
     user: null,
     search: null,
     results: [],
-    filters: { lcc: false, gds: false, direct: false, refundable: false, morning: false },
+    filters: { lcc: false, gds: false, direct: false, refundable: false, morning: false, corporate: false },
     chosen: null,
     quote: null,
     flags: {},
@@ -271,6 +271,7 @@
       if (f.gds && r.IsLCC) return false;
       if (f.direct && !isDirect(r)) return false;
       if (f.refundable && r.IsRefundable === false) return false;
+      if (f.corporate && !isCorporate(r)) return false;
       if (f.morning) {
         const first = iterSegs(r.Segments)[0];
         const h = new Date(first?.DepTime || "").getHours();
@@ -292,11 +293,24 @@
     </div>`;
   }
 
+  function isCorporate(r) {
+    const segs = iterSegs(r.Segments || []);
+    const text = [r.ResultFareType, r.AirlineRemark, r.FareClassification?.Type, ...segs.map((s) => s.SupplierFareClass)].filter(Boolean).join(" ");
+    return /corporate|\bcorp\b|\bsme\b/i.test(text);
+  }
+  function fareTypeLabel(r) {
+    const t = String(r.ResultFareType || "").replace(/fare$/i, "").replace(/([a-z])([A-Z])/g, "$1 $2").trim();
+    if (!t) return "";
+    const map = { regular: "Regular fare", student: "Student fare", senior: "Senior citizen fare", "senior citizen": "Senior citizen fare", military: "Armed forces fare", "armed force": "Armed forces fare", "armed forces": "Armed forces fare" };
+    return map[t.toLowerCase()] || (t + " fare");
+  }
+
   function renderCard(r, i, pickIndex) {
     const code = airlineOf(r);
     const trips = legsByTrip(r);
     const bag = iterSegs(r.Segments)[0] || {};
-    const fareType = r.ResultFareType || r.FareClassification?.Type || "";
+    const fareType = fareTypeLabel(r);
+    const fareClass = r.FareClassification?.Type && !/^(publish|regular)/i.test(r.FareClassification.Type) && !isCorporate(r) ? r.FareClassification.Type : "";
     return `<article class="fcard" style="--i:${i}">
       ${SEAL("sv-seal--mini")}
       <div>
@@ -304,7 +318,9 @@
           <img src="${logo(code)}" alt="" width="28" height="28" onerror="this.style.visibility='hidden'"/>
           <div><strong>${airlineName(r)}</strong> ${code} ${iterSegs(r.Segments).map(s => s.Airline?.FlightNumber).filter(Boolean).join(", ")}
             <span class="pill ${r.IsLCC ? "lcc" : ""}">${r.IsLCC ? "LCC" : "GDS"}</span>
-            ${fareType ? `<span class="pill">${fareType}</span>` : ""}
+            ${fareType ? `<span class="pill ft">${esc(fareType)}</span>` : ""}
+            ${isCorporate(r) ? `<span class="pill corp">Corporate / SME</span>` : ""}
+            ${fareClass ? `<span class="pill">${esc(fareClass)}</span>` : ""}
             ${r.IsRefundable ? `<span class="pill">Refundable</span>` : `<span class="pill">Non-refundable</span>`}
           </div>
         </div>
@@ -323,19 +339,25 @@
     </article>`;
   }
 
+  function paxSummary(s) {
+    const a = Number(s.adults || 1), c = Number(s.children || 0), i = Number(s.infants || 0);
+    return [`${a} adult${a === 1 ? "" : "s"}`, c ? `${c} child${c === 1 ? "" : "ren"}` : "", i ? `${i} infant${i === 1 ? "" : "s"}` : ""].filter(Boolean).join(", ");
+  }
+
   function renderResults() {
     const { combined } = state.lists || { combined: state.results };
     let list = combined && combined.length ? combined : state.results;
     list = applyFilters(list);
     $("resultsTitle").textContent = `${list.length} test itinerar${list.length === 1 ? "y" : "ies"}`;
     const s = state.search || {};
-    $("resultsLead").textContent = `${s.origin || ""} → ${s.dest || ""} · ${s.dep || ""}${s.ret ? " / " + s.ret : ""} · ${s.adults || 1} adult(s)`;
+    $("resultsLead").textContent = `${s.origin || ""} → ${s.dest || ""} · ${s.dep || ""}${s.ret ? " / " + s.ret : ""} · ${paxSummary(s)}`;
     $("filters").innerHTML = [
       ["lcc", "LCC only"],
       ["gds", "GDS / full service"],
       ["direct", "Non-stop"],
       ["refundable", "Refundable"],
       ["morning", "Morning departures"],
+      ["corporate", "Corporate / SME"],
     ].map(([k, l]) => `<button type="button" class="${state.filters[k] ? "on" : ""}" data-filter="${k}">${l}</button>`).join("");
     if (!list.length) {
       $("resultList").innerHTML = `<p class="lead">No flights match these filters. Try clearing a chip, or search again.</p>`;
@@ -346,79 +368,239 @@
     $("resultList").innerHTML = list.map((r, i) => renderCard(r, i, i)).join("");
   }
 
-  /* ---------- SSR / seats ---------- */
-  function collectSsr(ssr) {
-    const meals = [], bags = [], seats = [];
-    const walk = (n, kind) => {
-      if (!n) return;
-      if (Array.isArray(n)) return n.forEach((x) => walk(x, kind));
-      if (typeof n !== "object") return;
-      if (n.Code && (n.SSRType || n.Weight || n.Description || n.Charge != null || n.Price != null || n.SeatNo)) {
-        const item = n;
-        if (/meal/i.test(JSON.stringify(item).slice(0, 200)) || kind === "meal") meals.push(item);
-        else if (/bag|checkin|baggage/i.test(JSON.stringify(item).slice(0, 200)) || kind === "bag") bags.push(item);
-      }
-      if (n.SeatNo || n.RowNo) seats.push(n);
-      Object.values(n).forEach((v) => {
-        if (v && typeof v === "object") walk(v, kind);
-      });
+  /* ---------- special requests (SSR) ---------- */
+  // Standard IATA special meal codes with plain names (offered for full-service fares when the
+  // airline returns a static meal list or none; LCC airlines only take their own priced meals).
+  const IATA_MEALS = [
+    ["VGML", "Vegetarian vegan meal"], ["AVML", "Asian / Hindu vegetarian meal"], ["VJML", "Jain vegetarian meal"],
+    ["VLML", "Vegetarian lacto-ovo meal"], ["VOML", "Vegetarian oriental meal"], ["RVML", "Raw vegetarian meal"],
+    ["HNML", "Hindu (non-vegetarian) meal"], ["MOML", "Muslim meal"], ["KSML", "Kosher meal"],
+    ["DBML", "Diabetic meal"], ["GFML", "Gluten-free meal"], ["LFML", "Low-fat meal"], ["LSML", "Low-salt meal"],
+    ["LCML", "Low-calorie meal"], ["NLML", "Lactose-free meal"], ["BLML", "Bland meal"], ["CHML", "Child meal"],
+    ["BBML", "Baby / infant meal"], ["FPML", "Fruit platter"], ["SFML", "Seafood meal"], ["FSML", "Fish meal"],
+  ];
+  const MEAL_NAMES = Object.fromEntries(IATA_MEALS);
+  const WHEELCHAIR = [
+    ["WCHR", "Wheelchair to the aircraft door (can climb steps and walk to the seat)"],
+    ["WCHS", "Wheelchair up and down steps (cannot climb steps, can walk to the seat)"],
+    ["WCHC", "Wheelchair to the seat (fully immobile)"],
+  ];
+  const SEAT_TYPES = { 1: "Window", 2: "Aisle", 3: "Middle" };
+
+  function ssrTravellers() {
+    const s = state.search || { adults: 1, children: 0, infants: 0 };
+    const out = [];
+    for (let i = 0; i < Number(s.adults || 1); i++) out.push({ PaxType: 1, label: `Adult ${i + 1}` });
+    for (let i = 0; i < Number(s.children || 0); i++) out.push({ PaxType: 2, label: `Child ${i + 1}` });
+    for (let i = 0; i < Number(s.infants || 0); i++) out.push({ PaxType: 3, label: `Infant ${i + 1}` });
+    return out;
+  }
+  const asLists = (v) => !Array.isArray(v) ? [] : (v.length && Array.isArray(v[0]) ? v : [v]);
+  const isNone = (o) => /^No(Baggage|Meal|Seat)?$/i.test(String(o?.Code || "")) || !o?.Code;
+  const priceOf = (o) => Number(o?.Price ?? o?.Charge ?? 0) || 0;
+  const routeOf = (o) => `${o?.Origin || ""}${o?.Destination ? "–" + o.Destination : ""}`;
+
+  function buildSsrModel(ssr) {
+    const m = { bagWays: [], mealSegs: [], seatSegs: [], staticMeals: [], seatPrefs: [], services: [], dynamic: false };
+    if (!ssr) return m;
+    m.bagWays = asLists(ssr.Baggage).filter((l) => l.length);
+    m.mealSegs = asLists(ssr.MealDynamic).filter((l) => l.length);
+    (ssr.SeatDynamic || []).forEach((sd) => (sd.SegmentSeat || []).forEach((seg) => {
+      const seats = [];
+      (seg.RowSeats || []).forEach((row) => (row.Seats || []).forEach((s) => seats.push(s)));
+      const real = seats.filter((s) => !isNone(s));
+      if (real.length) m.seatSegs.push({ seats, none: seats.find(isNone) || null, route: routeOf(real[0]) });
+    }));
+    m.staticMeals = Array.isArray(ssr.Meal) ? ssr.Meal.filter((x) => x && x.Code) : [];
+    m.seatPrefs = Array.isArray(ssr.SeatPreference) ? ssr.SeatPreference.filter((x) => x && x.Code) : [];
+    const walk = (n) => {
+      if (Array.isArray(n)) return n.forEach(walk);
+      if (!n || typeof n !== "object") return;
+      if (n.Code && (n.Text != null || n.ServiceType != null) && !n.SSRService && !n.SegmentSpecialService) { m.services.push(n); return; }
+      Object.values(n).forEach(walk);
     };
-    walk(ssr.MealDynamic || ssr.Meal, "meal");
-    walk(ssr.Baggage || ssr.BaggageDynamic, "bag");
-    walk(ssr.SeatDynamic || ssr.SegmentSeat, "seat");
-    return { meals, bags, seats };
+    walk(ssr.SpecialServices);
+    m.dynamic = !!(m.bagWays.length || m.mealSegs.length || m.seatSegs.length || m.services.length);
+    // Full-service fare with no airline meal list: offer the standard IATA special meals (sent as Meal {Code, Description}).
+    if (!m.mealSegs.length && !m.staticMeals.length && !(state.flags?.isLcc)) {
+      m.staticMeals = IATA_MEALS.map(([Code, Description]) => ({ Code, Description, _iata: true }));
+    }
+    return m;
   }
 
-  function renderSeatMap(seats) {
-    if (!seats.length) return "";
-    const rows = {};
-    seats.forEach((s) => {
-      const row = String(s.RowNo || (s.SeatNo || "").replace(/[A-Z]/ig, "") || "?");
-      (rows[row] || (rows[row] = [])).push(s);
-    });
-    const keys = Object.keys(rows).sort((a, b) => Number(a) - Number(b));
-    const html = keys.map((row) => {
-      const cells = rows[row].sort((a, b) => String(a.SeatNo).localeCompare(String(b.SeatNo)));
-      let out = "";
-      cells.forEach((s, i) => {
-        const letter = String(s.SeatNo || "").replace(/[0-9]/g, "") || s.SeatCode || "";
-        if (i && (letter === "D" || letter === "C")) out += `<span class="seat aisle"></span>`;
-        const taken = s.AvailablityType === 0 || s.SeatStatus === 0 || s.SeatStatus === "3" || s.IsBooked;
-        out += `<button type="button" class="seat${taken ? " taken" : ""}" data-seat="${s.SeatNo || (row + letter)}" ${taken ? "disabled" : ""} title="${inr(s.Price || s.SeatFare || 0)}">${s.SeatNo || row + letter}</button>`;
-      });
-      return `<div class="seat-row">${out}</div>`;
-    }).join("");
-    return `<div class="cabin" id="seatMap">${html}</div>`;
+  function ssrPick(i) {
+    state.ssrSel = state.ssrSel || [];
+    return state.ssrSel[i] || (state.ssrSel[i] = { bags: {}, meals: {}, seats: {}, staticMeal: "", seatPref: "", services: [], wheelchair: "" });
+  }
+
+  function wheelchairService(code, seg) {
+    const m = state.ssrModel || {};
+    return (m.services || []).find((s) => String(s.Code).toUpperCase() === code && (seg == null || routeOf(s) === seg)) || null;
+  }
+
+  function mealLabel(o) {
+    const name = (o.AirlineDescription && String(o.AirlineDescription).trim()) || MEAL_NAMES[o.Code] || o.Description || o.Code;
+    return `${typeof name === "string" ? titleCase(name) : o.Code} (${o.Code})`;
   }
 
   function renderSsr() {
     const box = $("ssrBox");
-    if (!state.ssr) { box.innerHTML = `<p class="lead">No extras were returned for this fare. You can continue.</p>`; return; }
-    const { meals, bags, seats } = collectSsr(state.ssr);
-    let html = "";
-    if (bags.length) {
-      html += `<div class="ssr-block"><h3>Baggage</h3><div class="ssr-opts">` +
-        bags.slice(0, 24).map((b, i) => {
-          const label = b.Text || b.Description || b.Weight || b.Code || "Bag";
-          const price = b.Price ?? b.Charge ?? b.Amount ?? 0;
-          return `<label><input type="checkbox" data-bag="${i}" /> ${label} · ${inr(price)}</label>`;
-        }).join("") + `</div></div>`;
-    }
-    if (meals.length) {
-      html += `<div class="ssr-block"><h3>Meals${state.flags.mealMandatory ? " (required)" : ""}</h3><div class="ssr-opts">` +
-        meals.slice(0, 24).map((m, i) => {
-          const label = m.Text || m.Description || m.AirlineDescription || m.Code || "Meal";
-          const price = m.Price ?? m.Charge ?? 0;
-          return `<label><input type="checkbox" data-meal="${i}" /> ${label} · ${inr(price)}</label>`;
-        }).join("") + `</div></div>`;
-    }
-    if (seats.length) {
-      html += `<div class="ssr-block"><h3>Seat map${state.flags.seatMandatory ? " (required)" : ""}</h3>
-        <p class="lead">Tap an open seat. Taken seats are faded.</p>${renderSeatMap(seats)}</div>`;
-    }
-    if (!html) html = `<p class="lead">TBO did not offer baggage, meals or seats on this test fare. You can continue.</p>`;
-    box.innerHTML = html;
-    state._ssrLists = { meals, bags, seats };
+    const m = state.ssrModel = buildSsrModel(state.ssr);
+    const pax = ssrTravellers();
+    state.ssrSel = [];
+    const hasWheel = WHEELCHAIR.some(([c]) => wheelchairService(c));
+    const otherServices = m.services.filter((s) => !/^WCH/i.test(String(s.Code)));
+    const cards = pax.map((p, i) => {
+      const infant = p.PaxType === 3;
+      const secs = [];
+      // Meals
+      const mealBits = [];
+      if (!infant) m.mealSegs.forEach((list, si) => {
+        mealBits.push(`<label>Meal · ${esc(routeOf(list.find((o) => !isNone(o)) || list[0]))}
+          <select data-sr="meal" data-p="${i}" data-s="${si}">
+            <option value="">No meal request</option>
+            ${list.map((o, oi) => isNone(o) ? "" : `<option value="${oi}">${esc(mealLabel(o))}${priceOf(o) ? " · " + inr(priceOf(o)) : " · included"}</option>`).join("")}
+          </select></label>`);
+      });
+      if (m.staticMeals.length && (!m.mealSegs.length || infant)) {
+        const list = infant ? m.staticMeals.filter((o) => /BBML/.test(o.Code)) : m.staticMeals;
+        if (list.length) mealBits.push(`<label>Special meal
+          <select data-sr="smeal" data-p="${i}">
+            <option value="">Standard meal</option>
+            ${list.map((o) => `<option value="${esc(o.Code)}">${esc(mealLabel(o))}</option>`).join("")}
+          </select><small>Special meals are confirmed by the airline; request at least 24 hours before departure.</small></label>`);
+      }
+      secs.push(`<div class="sr-sec"><h4>Meal preference</h4>${mealBits.length ? `<div class="sr-grid">${mealBits.join("")}</div>` : `<p class="sr-na">${infant ? "Infants travel on an adult's lap; the airline did not offer an infant meal for this flight." : "The airline did not offer meal choices for this flight."}</p>`}</div>`);
+      // Seats
+      if (!infant) {
+        const seatBits = m.seatSegs.map((seg, si) => {
+          const open = seg.seats.filter((s) => !isNone(s) && Number(s.AvailablityType) === 1);
+          return `<label>Seat · ${esc(seg.route)}
+            <select data-sr="seat" data-p="${i}" data-s="${si}">
+              <option value="">Any seat (assigned at check-in)</option>
+              ${open.map((s) => `<option value="${esc(s.Code)}">${esc(s.Code)} · ${SEAT_TYPES[s.SeatType] || "Seat"}${priceOf(s) ? " · " + inr(priceOf(s)) : " · free"}</option>`).join("")}
+            </select></label>`;
+        });
+        if (!seatBits.length && m.seatPrefs.length) {
+          seatBits.push(`<label>Seat preference<select data-sr="spref" data-p="${i}"><option value="">No preference</option>${m.seatPrefs.map((o) => `<option value="${esc(o.Code)}">${esc(titleCase(o.Description || o.Code))}</option>`).join("")}</select></label>`);
+        }
+        secs.push(`<div class="sr-sec"><h4>Seat${state.flags?.seatMandatory ? " (required)" : ""}</h4>${seatBits.length ? `<div class="sr-grid">${seatBits.join("")}</div>` : `<p class="sr-na">Seat selection is not offered for this flight online.</p>`}</div>`);
+      }
+      // Baggage
+      if (!infant) {
+        const bagBits = m.bagWays.map((list, wi) => `<label>Extra baggage · ${esc(routeOf(list.find((o) => !isNone(o)) || list[0]))}
+          <select data-sr="bag" data-p="${i}" data-s="${wi}">
+            <option value="">No extra baggage</option>
+            ${list.map((o, oi) => isNone(o) ? "" : `<option value="${oi}">+${esc(o.Weight)} kg${o.Text && !/^UPTO/i.test(o.Text) ? " · " + esc(o.Text) : ""} · ${inr(priceOf(o))}</option>`).join("")}
+          </select></label>`);
+        secs.push(`<div class="sr-sec"><h4>Extra baggage</h4>${bagBits.length ? `<div class="sr-grid">${bagBits.join("")}</div>` : `<p class="sr-na">Extra baggage is not sold online for this flight.</p>`}</div>`);
+      }
+      // Assistance
+      const wheel = `<label>Wheelchair assistance
+          <select data-sr="wch" data-p="${i}" ${hasWheel ? "" : "disabled"}>
+            <option value="">Not needed</option>
+            ${WHEELCHAIR.map(([c, t]) => wheelchairService(c) ? `<option value="${c}">${c} · ${esc(t)}${priceOf(wheelchairService(c)) ? " · " + inr(priceOf(wheelchairService(c))) : ""}</option>` : "").join("")}
+          </select>${hasWheel ? "" : `<small>The airline has not offered wheelchair requests through the booking system for this flight.</small>`}</label>`;
+      const others = !infant && otherServices.length ? `<div class="sr-checks">${otherServices.map((s, k) => `<label><input type="checkbox" data-sr="svc" data-p="${i}" data-k="${m.services.indexOf(s)}" /> ${esc(titleCase(s.Text || s.Code))} (${esc(s.Code)}) · ${esc(routeOf(s))} · ${priceOf(s) ? inr(priceOf(s)) : "free"}</label>`).join("")}</div>` : "";
+      secs.push(`<div class="sr-sec"><h4>Assistance and other services</h4><div class="sr-grid">${infant ? `<p class="sr-na">Infants share the accompanying adult's assistance.</p>` : wheel}</div>${others}</div>`);
+      return `<details class="sr-pax" ${i === 0 ? "open" : ""}><summary><b>${esc(p.label)}</b><span id="srSum${i}">No requests yet</span></summary><div class="sr-body">${secs.join("")}</div></details>`;
+    }).join("");
+    box.innerHTML = cards + `<div class="sr-total" id="srTotal"><span>Special requests total (added to the fare)</span><b id="srTotalAmt">${inr(0)}</b></div>`;
+    state.extras = 0;
+    box.onchange = (e) => { if (e.target.closest("[data-sr]")) readSsr(); };
+  }
+
+  function readSsr() {
+    const m = state.ssrModel || {};
+    const pax = ssrTravellers();
+    state.ssrSel = pax.map(() => ({ bags: {}, meals: {}, seats: {}, staticMeal: "", seatPref: "", services: [], wheelchair: "" }));
+    document.querySelectorAll("#ssrBox [data-sr]").forEach((el) => {
+      const i = Number(el.dataset.p), s = el.dataset.s, sel = state.ssrSel[i];
+      if (!sel) return;
+      const v = el.type === "checkbox" ? el.checked : el.value;
+      if (!v) return;
+      if (el.dataset.sr === "meal") sel.meals[s] = Number(v);
+      if (el.dataset.sr === "bag") sel.bags[s] = Number(v);
+      if (el.dataset.sr === "seat") sel.seats[s] = v;
+      if (el.dataset.sr === "smeal") sel.staticMeal = v;
+      if (el.dataset.sr === "spref") sel.seatPref = v;
+      if (el.dataset.sr === "wch") sel.wheelchair = v;
+      if (el.dataset.sr === "svc") sel.services.push(Number(el.dataset.k));
+    });
+    // A seat can only be taken by one traveller.
+    const taken = {};
+    document.querySelectorAll('#ssrBox [data-sr="seat"]').forEach((el) => {
+      const key = el.dataset.s + ":" + el.value;
+      if (el.value && taken[key] != null && taken[key] !== el.dataset.p) { el.value = ""; delete state.ssrSel[Number(el.dataset.p)].seats[el.dataset.s]; $("ssrErr") && ($("ssrErr").textContent = "That seat is already chosen for another traveller."); }
+      else if (el.value) taken[key] = el.dataset.p;
+    });
+    let total = 0;
+    state.ssrSel.forEach((sel, i) => {
+      let sum = 0; const bits = [];
+      Object.entries(sel.meals).forEach(([s, oi]) => { const o = m.mealSegs[s][oi]; sum += priceOf(o); bits.push(o.Code); });
+      Object.entries(sel.bags).forEach(([s, oi]) => { const o = m.bagWays[s][oi]; sum += priceOf(o); bits.push(`+${o.Weight}kg`); });
+      Object.entries(sel.seats).forEach(([s, code]) => { const o = m.seatSegs[s].seats.find((x) => x.Code === code); sum += priceOf(o); bits.push(`seat ${code}`); });
+      if (sel.staticMeal) bits.push(sel.staticMeal);
+      if (sel.seatPref) bits.push(sel.seatPref);
+      if (sel.wheelchair) { const w = m.services.filter((x) => String(x.Code).toUpperCase() === sel.wheelchair); w.forEach((x) => { sum += priceOf(x); }); bits.push(sel.wheelchair); }
+      sel.services.forEach((k) => { sum += priceOf(m.services[k]); bits.push(m.services[k].Code); });
+      total += sum;
+      const el = $("srSum" + i);
+      if (el) el.textContent = bits.length ? `${bits.join(" · ")}${sum ? " · " + inr(sum) : ""}` : "No requests yet";
+    });
+    state.extras = Math.round(total * 100) / 100;
+    if ($("srTotalAmt")) $("srTotalAmt").textContent = inr(state.extras);
+    return state.ssrSel;
+  }
+
+  function ssrSummaryLines() {
+    const m = state.ssrModel || {};
+    const pax = ssrTravellers();
+    return (state.ssrSel || []).map((sel, i) => {
+      const bits = [];
+      Object.entries(sel.meals || {}).forEach(([s, oi]) => bits.push(mealLabel(m.mealSegs[s][oi])));
+      if (sel.staticMeal) bits.push(mealLabel(m.staticMeals.find((o) => o.Code === sel.staticMeal) || { Code: sel.staticMeal }));
+      Object.entries(sel.seats || {}).forEach(([s, c]) => bits.push(`Seat ${c} (${m.seatSegs[s].route})`));
+      if (sel.seatPref) bits.push(`Seat preference ${sel.seatPref}`);
+      Object.entries(sel.bags || {}).forEach(([s, oi]) => bits.push(`+${m.bagWays[s][oi].Weight} kg baggage`));
+      if (sel.wheelchair) bits.push(`Wheelchair ${sel.wheelchair}`);
+      (sel.services || []).forEach((k) => bits.push(titleCase(m.services[k].Text || m.services[k].Code)));
+      return bits.length ? `${pax[i]?.label || "Traveller " + (i + 1)}: ${bits.join(", ")}` : "";
+    }).filter(Boolean);
+  }
+
+  // Put each traveller's requests on that traveller inside the Book / Ticket request.
+  function attachSsrToPax(pax) {
+    const m = state.ssrModel || {};
+    const sels = state.ssrSel || [];
+    const strip = (o) => { const c = { ...o }; delete c._iata; return c; };
+    pax.forEach((p, i) => {
+      delete p.Baggage; delete p.MealDynamic; delete p.SeatDynamic; delete p.SpecialServices; delete p.Meal; delete p.Seat;
+      const sel = sels[i];
+      if (!sel) return;
+      const meals = sel.meals || {}, bags = sel.bags || {}, seats = sel.seats || {};
+      if (Object.keys(meals).length) {
+        p.MealDynamic = m.mealSegs.map((list, s) => meals[s] != null ? list[meals[s]] : list.find(isNone)).filter(Boolean).map(strip);
+      }
+      if (Object.keys(bags).length) {
+        p.Baggage = m.bagWays.map((list, s) => bags[s] != null ? list[bags[s]] : list.find(isNone)).filter(Boolean).map(strip);
+      }
+      if (Object.keys(seats).length) {
+        p.SeatDynamic = m.seatSegs.map((seg, s) => seats[s] ? seg.seats.find((x) => x.Code === seats[s]) : seg.none).filter(Boolean).map(strip);
+      }
+      const svc = [...(sel.services || []).map((k) => m.services[k])];
+      if (sel.wheelchair) svc.push(...m.services.filter((x) => String(x.Code).toUpperCase() === sel.wheelchair));
+      if (svc.length) p.SpecialServices = svc.map(strip);
+      if (sel.staticMeal) {
+        const o = m.staticMeals.find((x) => x.Code === sel.staticMeal);
+        p.Meal = { Code: sel.staticMeal, Description: (o && (o.Description || MEAL_NAMES[o.Code])) || sel.staticMeal };
+      }
+      if (sel.seatPref) {
+        const o = m.seatPrefs.find((x) => x.Code === sel.seatPref);
+        p.Seat = { Code: sel.seatPref, Description: (o && o.Description) || sel.seatPref };
+      }
+    });
+    return pax;
   }
 
   /* ---------- passengers ---------- */
@@ -430,6 +612,16 @@
     for (let i = 0; i < s.infants; i++) rows.push({ PaxType: 3, Title: "Mstr", FirstName: "Test", LastName: "Infant" + (i + 1), Gender: 1, DateOfBirth: "2025-08-0" + (i + 1), IsLeadPax: false });
     // SpiceJet distinct names already unique
     return rows;
+  }
+
+  function specialFare() { return String(state.search?.fareType ?? "2"); }
+  function idField(p, i) {
+    const ft = specialFare();
+    const air = airlineOf(state.quote || state.chosen || {});
+    const doc = (p.DocumentDetails || [])[0]?.DocumentNumber || "";
+    if (ft === "3" && p.PaxType !== 3) return `<label>Student ID number<input name="DocNo_${i}" value="${esc(doc)}" ${air === "SG" ? "required" : ""} placeholder="${air === "SG" ? "Required for SpiceJet" : "As on the student ID"}" /></label>`;
+    if (ft === "5" && p.PaxType === 1) return `<label>Senior citizen ID number<input name="DocNo_${i}" value="${esc(doc)}" ${air === "6E" ? "required" : ""} placeholder="${air === "6E" ? "Required for IndiGo" : "Proof of age (60+)"}" /></label>`;
+    return "";
   }
 
   function renderPaxForm() {
@@ -454,12 +646,13 @@
           </label>
           <label>First name<input name="FirstName_${i}" value="${p.FirstName || ""}" required /></label>
           <label>Last name<input name="LastName_${i}" value="${p.LastName || ""}" required /></label>
-          <label>Date of birth<input name="DateOfBirth_${i}" type="date" value="${(p.DateOfBirth||"").slice(0,10)}" ${p.PaxType!==1?"required":""} /></label>
+          <label>Date of birth<input name="DateOfBirth_${i}" type="date" value="${(specialFare()==="5" && p.PaxType===1 ? "1958-04-1" + (i % 9) : (p.DateOfBirth||"")).slice(0,10)}" ${p.PaxType!==1 || specialFare()==="5" ?"required":""} /></label>
           ${p.PaxType===1 && i===0 ? `
           <label>Phone<input name="ContactNo_${i}" value="9940299543" required /></label>
           <label>Email<input name="Email_${i}" type="email" value="sarvadharatravels@gmail.com" required /></label>
           <label class="w2">Address<input name="AddressLine1_${i}" value="Test Address, Chennai" /></label>
           ` : ""}
+          ${idField(p, i)}
           ${flags.panRequired && p.PaxType===1 ? `<label>PAN<input name="PAN_${i}" placeholder="Required for this fare" /></label>` : ""}
           ${flags.passportRequired && p.PaxType===1 ? `
             <label>Passport no.<input name="PassportNo_${i}" /></label>
@@ -510,6 +703,7 @@
         PAN: fd.get("PAN_" + i) || undefined,
         PassportNo: fd.get("PassportNo_" + i) || undefined,
         PassportExpiry: fd.get("PassportExpiry_" + i) || undefined,
+        DocumentDetails: fd.get("DocNo_" + i) ? [{ DocumentTypeId: specialFare() === "3" ? "StudentId" : "SeniorCitizenId", DocumentNumber: String(fd.get("DocNo_" + i)).trim() }] : undefined,
         ...gst,
       };
       return row;
@@ -535,20 +729,6 @@
     return map;
   }
 
-  function attachSsrToPax(pax) {
-    // Put selected extras on the lead passenger only (typical TBO pattern).
-    const lists = state._ssrLists || { meals: [], bags: [], seats: [] };
-    const lead = pax.find((p) => p.IsLeadPax) || pax[0];
-    const bags = lists.bags.filter((_, i) => document.querySelector(`[data-bag="${i}"]:checked`));
-    const meals = lists.meals.filter((_, i) => document.querySelector(`[data-meal="${i}"]:checked`));
-    const seatNo = document.querySelector(".seat.on")?.dataset.seat;
-    const seat = seatNo && lists.seats.find((s) => String(s.SeatNo) === seatNo);
-    if (bags.length) lead.Baggage = bags.map((b) => ({ AirlineCode: b.AirlineCode, FlightNumber: b.FlightNumber, WayType: b.WayType, Code: b.Code, Description: b.Description, Weight: b.Weight, Currency: b.Currency, Price: b.Price ?? b.Charge, Origin: b.Origin, Destination: b.Destination }));
-    if (meals.length) lead.Meal = meals.map((m) => ({ AirlineCode: m.AirlineCode, FlightNumber: m.FlightNumber, WayType: m.WayType, Code: m.Code, Description: m.Description, AirlineDescription: m.AirlineDescription, Quantity: 1, Currency: m.Currency, Price: m.Price ?? m.Charge, Origin: m.Origin, Destination: m.Destination }));
-    if (seat) lead.SeatDynamic = [seat];
-    return pax;
-  }
-
   /* ---------- quote / review / confirm ---------- */
   function renderQuote() {
     state.sawFare = true;
@@ -565,7 +745,7 @@
       $("priceAlert").textContent = ( $("priceAlert").textContent + " The timings have also changed.").trim();
     }
     $("quoteCard").innerHTML = r ? renderCard(r, 0, -1).replace(/<button[\s\S]*?<\/button>/, "") +
-      `<p class="lead" style="margin-top:10px">${f.isLcc ? "This is an LCC fare. After a simulated UAT payment (no money is charged), confirming will ticket it on UAT." : "This is a GDS / non-LCC fare. After a simulated UAT payment (no money is charged), confirming will place a hold (Book), not a live ticket."}
+      `${f.fareFamily ? `<p class="lead" style="margin-top:10px"><strong>Fare:</strong> ${esc(titleCase(f.fareFamily))}${f.upsell ? " (upgraded fare)" : ""}</p>` : ""}<p class="lead" style="margin-top:10px">${f.isLcc ? "This is an LCC fare. After a simulated UAT payment (no money is charged), confirming will ticket it on UAT." : "This is a GDS / non-LCC fare. After a simulated UAT payment (no money is charged), confirming will place a hold (Book), not a live ticket."}
       ${f.panRequired ? " PAN is required." : ""} ${f.passportRequired ? " Passport is required." : ""} ${f.isGstMandatory ? " GST details are required." : ""}</p>` : "";
   }
 
@@ -575,8 +755,11 @@
     $("reviewBox").innerHTML = `
       <div class="quote-card">
         ${r.ResultIndex ? renderCard(r, 0, -1).replace(/<button[\s\S]*?<\/button>/, "") : ""}
+        ${state.flags?.fareFamily ? `<p><strong>Fare:</strong> ${esc(titleCase(state.flags.fareFamily))}</p>` : ""}
         <p><strong>Passengers:</strong> ${pax}</p>
-        <p><strong>Total offered fare:</strong> ${inr(offered(r))}</p>
+        ${ssrSummaryLines().length ? `<p><strong>Special requests (sent with the booking):</strong></p><ul class="sr-list">${ssrSummaryLines().map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : ""}
+        <p><strong>Fare:</strong> ${inr(offered(r))}${state.extras ? ` · <strong>Special requests:</strong> ${inr(state.extras)}` : ""}</p>
+        <p><strong>Total:</strong> ${inr(offered(r) + (state.extras || 0))}</p>
         <p class="lead">UAT only. Next is a simulated payment step for TBO — no money will be charged.</p>
       </div>`;
   }
@@ -614,8 +797,10 @@
         <div><dt>Route</dt><dd>${s.origin || ""} → ${s.dest || ""}</dd></div>
         <div><dt>Dates</dt><dd>${s.dep || ""}${s.ret ? " · " + s.ret : ""}</dd></div>
         <div><dt>Type</dt><dd>${state.isLcc ? "LCC ticket (UAT)" : "Non-LCC hold (Book)"}</dd></div>
-        <div><dt>Fare</dt><dd>${inr(offered(state.quote || {}))}</dd></div>
+        <div><dt>Fare</dt><dd>${inr(offered(state.quote || {}) + (state.extras || 0))}</dd></div>
       </dl>
+      ${ssrSummaryLines().length ? `<p class="eyebrow" style="margin-top:12px">Special requests on this booking</p><ul class="sr-list">${ssrSummaryLines().map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : ""}
+      ${state.ssrDenied ? `<p class="form-err">The airline did not confirm some requests${state.ssrMessage ? ": " + esc(state.ssrMessage) : ""}.</p>` : ""}
       <p class="lead" style="margin-top:14px">This is a test booking on TBO staging. It is not a live ticket. ${state.payment && state.payment.verified ? "A simulated UAT payment was recorded. No money was charged." : "No money was charged."}</p>
       <p class="farewell">Go gently. The path is yours — Sarathi, for Sarvadhara.</p>`;
     $("releaseBtn").hidden = !!state.isLcc;
@@ -645,6 +830,70 @@
     if (SX[step]) sarathiSay(SX[step]);
   }
 
+  /* ---------- passenger limit (TBO: max 9 per journey, infants included) ---------- */
+  const MAX_PAX = 9;
+  const PAX_HELP = "Maximum 9 passengers per booking. For groups of 10 or more, please contact us.";
+  function paxCounts() {
+    return {
+      adults: Number($("adultsSel").value || 1),
+      children: Number($("childrenSel").value || 0),
+      infants: Number($("infantsSel").value || 0),
+    };
+  }
+  function paxError(c) {
+    if (c.adults < 1) return "At least one adult is required.";
+    if (c.infants > c.adults) return "Each infant must travel with an adult (no more infants than adults).";
+    if (c.adults + c.children + c.infants > MAX_PAX) return `A booking can have at most ${MAX_PAX} passengers in total (adults, children and infants). ${PAX_HELP}`;
+    return "";
+  }
+  function fillSel(sel, min, max, value) {
+    const v = Math.max(min, Math.min(max, value));
+    sel.innerHTML = "";
+    for (let n = min; n <= max; n++) {
+      const o = document.createElement("option");
+      o.value = String(n); o.textContent = String(n);
+      if (n === v) o.selected = true;
+      sel.appendChild(o);
+    }
+    return v;
+  }
+  function syncPax(changed, msg) {
+    const c = paxCounts();
+    c.infants = Math.min(c.infants, c.adults);
+    // Options are limited so the total (adults + children + infants) never exceeds 9
+    // and infants never exceed adults.
+    c.adults = fillSel($("adultsSel"), 1, Math.max(1, MAX_PAX - c.children - c.infants), c.adults);
+    c.children = fillSel($("childrenSel"), 0, Math.max(0, MAX_PAX - c.adults - c.infants), c.children);
+    c.infants = fillSel($("infantsSel"), 0, Math.max(0, Math.min(c.adults, MAX_PAX - c.adults - c.children)), c.infants);
+    c.adults = fillSel($("adultsSel"), 1, Math.max(1, MAX_PAX - c.children - c.infants), c.adults);
+    c.children = fillSel($("childrenSel"), 0, Math.max(0, MAX_PAX - c.adults - c.infants), c.children);
+    const total = c.adults + c.children + c.infants;
+    const count = $("paxCount");
+    count.textContent = total >= MAX_PAX
+      ? `${total} of ${MAX_PAX} passengers — the maximum for one booking`
+      : `${total} of ${MAX_PAX} passengers`;
+    count.classList.toggle("full", total >= MAX_PAX);
+    const warn = $("paxWarn");
+    let text = msg || "";
+    if (!text && total >= MAX_PAX && changed) text = "You have reached 9 passengers. For groups of 10 or more, please contact us.";
+    warn.textContent = text;
+    warn.hidden = !text;
+    return c;
+  }
+
+  const FARE_TYPE_NOTES = {
+    "3": "Student fare: offered by SpiceJet, AirAsia and some full-service airlines. You will be asked for each student's ID number at booking (required for SpiceJet). Carry the student ID at check-in.",
+    "5": "Senior citizen fare: for travellers aged 60 or over. You will be asked for a senior citizen ID number at booking (required for IndiGo). Carry proof of age at check-in.",
+    "4": "Armed forces fare: for serving and retired armed forces personnel and eligible dependants. Carry the service ID at check-in.",
+    corporate: "Corporate / SME: shows fares the airlines tag as Corporate or SME. Use the Corporate / SME filter on the results to switch it off.",
+  };
+  function syncFareType() {
+    const v = $("fareTypeSel").value;
+    const note = $("fareTypeNote");
+    note.textContent = FARE_TYPE_NOTES[v] || "";
+    note.hidden = !FARE_TYPE_NOTES[v];
+  }
+
   /* ---------- wiring ---------- */
   async function onSearch(ev) {
     ev.preventDefault();
@@ -662,13 +911,12 @@
       cabin: Number(fd.get("cabin") || 1),
       direct: fd.get("direct") === "on",
       sources: fd.get("source") ? [fd.get("source")] : null,
+      fareType: fd.get("fareType") || "2",
     };
-    if (payload.infants > payload.adults) {
-      $("searchErr").textContent = "Each infant must travel with an adult.";
-      return;
-    }
-    if (payload.adults + payload.children > 9) {
-      $("searchErr").textContent = "A booking may have at most 9 adults and children.";
+    const paxMsg = paxError(payload);
+    if (paxMsg) {
+      $("searchErr").textContent = paxMsg;
+      syncPax(null, paxMsg);
       return;
     }
     showLoading("Sarathi is scanning the skies…");
@@ -676,8 +924,11 @@
     try {
       const res = await api("/search", payload);
       hideLoading();
-      if (!res.ok) { $("searchErr").textContent = res.error || "Search failed."; if (res.timeout) sarathiSay("The search timed out. Try a slightly different date."); return; }
+      if (!res.ok) { $("searchErr").textContent = res.error || "Search failed."; if (res.paxLimit) syncPax(null, res.error); if (res.timeout) sarathiSay("The search timed out. Try a slightly different date."); return; }
       state.search = res.search || payload;
+      if (state.search.fareType == null) state.search.fareType = payload.fareType;
+      state.filters.corporate = String(payload.fareType) === "corporate";
+      state.pax = [];
       state.lists = combinedOrSeparate(res.results);
       state.results = state.lists.combined.length ? state.lists.combined : [...(state.lists.ob||[]), ...(state.lists.ib||[])];
       if (res.traceAt) startTraceClock(res.traceAt, res.traceTtlMs);
@@ -729,30 +980,103 @@
   }
 
   async function pickFlight(r) {
-    showLoading("Re-pricing this fare…");
+    showLoading("Checking fare options for this flight…");
+    $("resultsErr").textContent = "";
     try {
+      // TBO V11 order: Search → FareRule + FareUpsell → FareQuote (with the chosen fare's ResultIndex)
+      // → SSR → Book / Ticket → GetBookingDetails, all on the same ResultIndex.
       const ruleP = api("/fare-rule", { resultIndex: r.ResultIndex });
-      const quoteP = api("/fare-quote", { resultIndex: r.ResultIndex, previousFare: offered(r) });
-      const upP = api("/fare-upsell", { resultIndex: r.ResultIndex }).catch(() => ({ ok: false }));
-      const [rule, quote, up] = await Promise.all([ruleP, quoteP, upP]);
+      const upP = api("/fare-upsell", {
+        resultIndex: r.ResultIndex,
+        baseFare: offered(r),
+        baseFareType: r.FareClassification?.Type || "",
+      }).catch(() => ({ ok: false }));
+      const [rule, up] = await Promise.all([ruleP, upP]);
+      if (up.traceExpired || rule.traceExpired) { hideLoading(); $("searchErr").textContent = up.error || rule.error; showStep("search"); return; }
+      showLoading("Re-pricing this fare…");
+      const baseOpt = (up.ok && Array.isArray(up.options)) ? up.options.find((o) => o.isBase) : null;
+      const quote = await api("/fare-quote", { resultIndex: r.ResultIndex, previousFare: offered(r), fareFamily: (baseOpt && baseOpt.fareFamilyCode && baseOpt.fareFamily) || r.FareClassification?.Type || "" });
       hideLoading();
-      if (quote.traceExpired) { $("resultsErr").textContent = quote.error; showStep("search"); return; }
+      if (quote.traceExpired) { $("searchErr").textContent = quote.error; showStep("search"); return; }
       if (!quote.ok) { $("resultsErr").textContent = quote.error || "Fare quote failed."; return; }
       state.chosen = r;
       state.quote = quote.quote;
       state.flags = quote.flags || {};
       state.fareRules = rule.ok ? rule.fareRule : null;
+      state.upsell = { options: (up.ok && Array.isArray(up.options)) ? up.options : [], available: !!(up.ok && up.available), message: up.message || "" };
+      state.upsellPick = Math.max(0, state.upsell.options.findIndex((o) => o.isBase));
       $("fareRules").innerHTML = formatRules(state.fareRules) || (rule.error || "No fare rule text was returned.");
-      if (up.ok && (up.upsell?.Results || up.upsell?.FareUpsell || up.upsell)) {
-        $("upsellBox").hidden = false;
-        const list = flattenResults(up.upsell.Results || up.upsell.FareUpsell || up.upsell) || [];
-        $("upsellList").innerHTML = list.length ? list.slice(0, 6).map((x, i) => `<p>${airlineOf(x)} · ${x.ResultFareType || "upsell"} · ${inr(offered(x))}</p>`).join("") : "<p>None right now.</p>";
-      } else $("upsellBox").hidden = true;
+      renderUpsell();
       renderQuote();
       showStep("quote");
     } catch (err) {
       hideLoading();
       $("resultsErr").textContent = err.message || "Could not price this fare.";
+    }
+  }
+
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+  }
+  function titleCase(s) {
+    return String(s || "").toLowerCase().replace(/\b([a-z])/g, (m) => m.toUpperCase());
+  }
+
+  function renderUpsell() {
+    const box = $("upsellBox");
+    const u = state.upsell || { options: [] };
+    box.hidden = false;
+    $("upsellErr").textContent = "";
+    if (!u.available || u.options.length < 2) {
+      $("upsellLead").textContent = "";
+      $("upsellList").innerHTML = `<p class="up-none">${esc(u.message || "The airline has not offered any upgrade fares for this flight. You can continue with the selected fare.")}</p>`;
+      return;
+    }
+    $("upsellLead").textContent = "Keep the fare you chose, or pick a higher fare with more included. The price shown is for all passengers.";
+    $("upsellList").innerHTML = u.options.map((o, i) => {
+      const on = i === state.upsellPick;
+      const items = [];
+      if (o.baggage) items.push(`<li class="yes"><i>🧳</i>Check-in baggage ${esc(o.baggage)}</li>`);
+      if (o.cabinBaggage) items.push(`<li class="yes"><i>🎒</i>Cabin baggage ${esc(o.cabinBaggage)}</li>`);
+      (o.services || []).slice(0, 6).forEach((s) => {
+        items.push(s.included
+          ? `<li class="yes"><i>✓</i>${esc(titleCase(s.text))}</li>`
+          : `<li class="no"><i>₹</i>${esc(titleCase(s.text))}${s.chargeable ? " (for a fee)" : ""}</li>`);
+      });
+      if (!(o.services || []).some((s) => /refund/i.test(s.text))) {
+        items.push(o.isRefundable ? `<li class="yes"><i>✓</i>Refundable (airline charges apply)</li>` : `<li class="no"><i>✕</i>Non-refundable</li>`);
+      }
+      return `<button type="button" class="up-opt ${on ? "on" : ""}" role="radio" aria-checked="${on}" data-up="${i}">
+        ${o.isBase ? `<span class="up-tag">Your fare</span>` : ""}
+        <span class="up-name">${esc(titleCase(o.fareFamily))}</span>
+        <span class="up-price">${inr(o.offeredFare)}</span>
+        <span class="up-extra">${o.isBase ? "Selected fare" : (o.extra > 0 ? "+ " + inr(o.extra) + " more" : (o.extra < 0 ? inr(-o.extra) + " less" : "Same price"))}</span>
+        <ul>${items.join("")}</ul>
+        <span class="up-pick">${on ? "✓ Selected" : "Choose this fare"}</span>
+      </button>`;
+    }).join("");
+  }
+
+  async function chooseUpsell(i) {
+    const u = state.upsell || { options: [] };
+    const o = u.options[i];
+    if (!o || i === state.upsellPick) return;
+    showLoading(`Re-pricing ${titleCase(o.fareFamily)}…`);
+    try {
+      const quote = await api("/fare-quote", { resultIndex: o.resultIndex, previousFare: o.offeredFare, fareFamily: o.fareFamily, upsell: !o.isBase });
+      hideLoading();
+      if (quote.traceExpired) { $("searchErr").textContent = quote.error; showStep("search"); return; }
+      if (!quote.ok) { $("upsellErr").textContent = quote.error || "Could not price this fare option. Your earlier fare is kept."; return; }
+      state.upsellPick = i;
+      state.quote = quote.quote;
+      state.flags = quote.flags || {};
+      state.ssrPicks = { meals: [], bags: [], seats: [] };
+      renderUpsell();
+      renderQuote();
+      sarathiSay(o.isBase ? "Back to the fare you first chose." : `${titleCase(o.fareFamily)} is now selected. I have re-priced it with the airline.`);
+    } catch (err) {
+      hideLoading();
+      $("upsellErr").textContent = err.message || "Could not price this fare option.";
     }
   }
 
@@ -795,7 +1119,7 @@
     $("payErr").textContent = "";
     if ($("payCare")) $("payCare").innerHTML = "";
     bookBtn.hidden = true;
-    const total = offered(state.quote || {});
+    const total = offered(state.quote || {}) + (state.extras || 0);
     panel.innerHTML = `<div class="pay-step">
       <p class="pay-sim-banner">Payment (simulated for TBO UAT) — no money will be charged</p>
       ${SEAL("sv-seal--apex")}
@@ -834,7 +1158,7 @@
     if (status) status.textContent = "Securing this simulated payment…";
     sarathiSay("I am recording a simulated payment. No money is being taken.");
     try {
-      const order = await api("/pay/order", { service: "TBO UAT flight", ref: "SVTUAT", amount: offered(state.quote || {}) });
+      const order = await api("/pay/order", { service: "TBO UAT flight", ref: "SVTUAT", amount: offered(state.quote || {}), extras: state.extras || 0 });
       if (!order.ok) throw new Error(order.error || "Could not start the simulated payment.");
       if (order.mode !== "simulated") throw new Error("Refusing a non-simulated payment mode on this UAT desk.");
       const v = await api("/pay/verify", { order_id: order.order_id, simulated: true, mode: "simulated" });
@@ -865,7 +1189,6 @@
       airline: airlineOf(state.quote || state.chosen || {}),
       isPriceChangeAccepted: !!acceptPrice,
       acceptDuplicate: !!acceptDup,
-      ssr: state.ssrPicks,
     };
     showLoading(isLcc ? "Ticketing this LCC booking on UAT…" : "Placing a UAT hold (Book)…");
     try {
@@ -890,6 +1213,8 @@
       state.booking = res.booking || res.raw;
       state.pnr = res.pnr;
       state.bookingId = res.bookingId;
+      state.ssrDenied = !!res.ssrDenied;
+      state.ssrMessage = res.ssrMessage || "";
       state.isLcc = isLcc;
       renderPass();
       showStep("confirm");
@@ -1062,6 +1387,14 @@
     $("originInput").value = "MAA — Chennai";
     $("destInput").value = "DEL — Delhi";
     syncTripType();
+    syncPax();
+    $("fareTypeSel").addEventListener("change", syncFareType);
+    syncFareType();
+    ["adultsSel", "childrenSel", "infantsSel"].forEach((id) => $(id).addEventListener("change", (e) => syncPax(e.target.dataset.pax)));
+    $("upsellList").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-up]");
+      if (b) chooseUpsell(Number(b.dataset.up));
+    });
     document.querySelectorAll('[name="journeyType"]').forEach((r) => r.addEventListener("change", syncTripType));
     $("originInput").addEventListener("change", () => { syncTripType(); loadCalendar(); });
     $("destInput").addEventListener("change", () => { syncTripType(); loadCalendar(); });
@@ -1104,7 +1437,17 @@
       if (r) pickFlight(r);
     });
     $("acceptFareBtn").addEventListener("click", afterFareAccepted);
-    $("ssrNextBtn").addEventListener("click", () => { renderPaxForm(); showStep("pax"); });
+    $("ssrNextBtn").addEventListener("click", () => {
+      $("ssrErr").textContent = "";
+      if (state.ssrModel) readSsr();
+      const sels = state.ssrSel || [];
+      if (state.flags?.seatMandatory && !sels.some((s) => Object.keys(s.seats || {}).length || s.seatPref)) { $("ssrErr").textContent = "This fare requires a seat. Please choose a seat for at least one traveller."; return; }
+      const segCount = (state.ssrModel?.seatSegs || []).length;
+      const partial = sels.findIndex((s) => { const n = Object.keys(s.seats || {}).length; return n > 0 && n < segCount; });
+      if (partial >= 0) { $("ssrErr").textContent = `${ssrTravellers()[partial].label}: please choose a seat on every flight of this journey, or none (airlines need a seat for each flight once one is chosen).`; return; }
+      if (state.flags?.mealMandatory && !sels.some((s) => Object.keys(s.meals || {}).length || s.staticMeal)) { $("ssrErr").textContent = "This fare requires a meal. Please choose a meal."; return; }
+      renderPaxForm(); showStep("pax");
+    });
     $("paxNextBtn").addEventListener("click", () => {
       $("paxErr").textContent = "";
       readPaxForm();

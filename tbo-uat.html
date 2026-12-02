@@ -89,9 +89,18 @@
           <label id="returnWrap">Return<input id="returnInput" name="returnDate" type="date" /></label>
         </div>
         <div class="search-grid slim">
-          <label>Adults<input name="adults" type="number" min="1" max="9" value="1" /></label>
-          <label>Children<input name="children" type="number" min="0" max="8" value="0" /></label>
-          <label>Infants<input name="infants" type="number" min="0" max="9" value="0" /></label>
+          <label>Adults <small class="pax-age">12+ yrs</small><select name="adults" id="adultsSel" data-pax="adults"><option value="1" selected>1</option></select></label>
+          <label>Children <small class="pax-age">2–11 yrs</small><select name="children" id="childrenSel" data-pax="children"><option value="0" selected>0</option></select></label>
+          <label>Infants <small class="pax-age">under 2, on lap</small><select name="infants" id="infantsSel" data-pax="infants"><option value="0" selected>0</option></select></label>
+          <label>Fare type
+            <select name="fareType" id="fareTypeSel">
+              <option value="2" selected>Regular</option>
+              <option value="3">Student</option>
+              <option value="5">Senior citizen</option>
+              <option value="4">Armed forces</option>
+              <option value="corporate">Corporate / SME</option>
+            </select>
+          </label>
           <label>Cabin
             <select name="cabin">
               <option value="1">All / economy</option>
@@ -111,6 +120,12 @@
             </select>
           </label>
           <label class="chk"><input type="checkbox" name="direct" /> Direct only</label>
+        </div>
+        <div class="pax-limit" id="paxLimit" role="status" aria-live="polite">
+          <p class="pax-count" id="paxCount">1 of 9 passengers</p>
+          <p class="pax-note">Maximum 9 passengers per booking. For groups of 10 or more, please <a href="https://sarvadharatravels.in/contact.html" target="_blank" rel="noopener">contact us</a>.</p>
+          <p class="pax-warn" id="paxWarn" hidden></p>
+          <p class="pax-note fare-type-note" id="fareTypeNote" hidden></p>
         </div>
         <div class="cal-strip" id="calStrip" hidden>
           <p class="eyebrow">Fare calendar</p>
@@ -137,7 +152,13 @@
       <div class="alert" id="priceAlert" hidden role="alert"></div>
       <div id="quoteCard"></div>
       <details class="rules"><summary>Fare rules</summary><div id="fareRules">Loading rules…</div></details>
-      <div class="upsell" id="upsellBox" hidden><h3>Other fare families</h3><div id="upsellList"></div></div>
+      <div class="upsell" id="upsellBox" hidden>
+        <p class="eyebrow">Fare upsell</p>
+        <h3>Upgrade your fare</h3>
+        <p class="lead upsell-lead" id="upsellLead">Keep the fare you chose, or pick a higher fare with more included.</p>
+        <div class="upsell-list" id="upsellList" role="radiogroup" aria-label="Fare options"></div>
+        <p class="form-err" id="upsellErr" aria-live="polite"></p>
+      </div>
       <div class="actions">
         <button type="button" class="ghost" data-go="results">Back to flights</button>
         <button type="button" class="cta" id="acceptFareBtn">Continue with this fare</button>
@@ -145,9 +166,11 @@
     </section>
 
     <section class="step" id="step-ssr" data-step="ssr" hidden>
-      <h2>Bags, meals and seats</h2>
-      <p class="lead">Add extras when TBO offers them. Some special fares require a free meal or seat.</p>
+      <p class="eyebrow">Special requests</p>
+      <h2>Meals, seats, baggage and assistance</h2>
+      <p class="lead">Choose for each traveller. Everything you pick here is sent with the booking itself, so it is on the airline record (PNR). Only options the airline offers for this flight are shown.</p>
       <div id="ssrBox"></div>
+      <p class="form-err" id="ssrErr" aria-live="polite"></p>
       <div class="actions">
         <button type="button" class="ghost" data-go="quote">Back</button>
         <button type="button" class="cta" id="ssrNextBtn">Continue to passengers</button>

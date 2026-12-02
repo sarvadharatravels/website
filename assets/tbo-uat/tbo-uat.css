@@ -267,3 +267,57 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,.s
 @media (prefers-reduced-motion: reduce){
   .sarathi.is-idle .sx-orb,.pass.is-reveal,.exit-card{animation:none}
 }
+
+/* Passenger limit (TBO: max 9 passengers per journey, infants included) */
+.pax-age{display:block;font:600 .66rem var(--font);letter-spacing:.04em;text-transform:none;color:var(--muted);margin-top:2px}
+.pax-limit{margin:4px 0 14px;padding:12px 14px;border:1px solid var(--line);border-left:4px solid var(--gold);border-radius:10px;background:#fffaf0}
+.pax-limit p{margin:0;line-height:1.45}
+.pax-count{font:700 .86rem var(--font);color:var(--maroon)}
+.pax-count.full{color:var(--maroon-deep)}
+.pax-note{font-size:.84rem;color:var(--ink-soft);margin-top:4px}
+.pax-note a{color:var(--maroon);font-weight:700}
+.pax-warn{margin-top:6px;font:700 .84rem var(--font);color:var(--err)}
+
+/* Fare upsell options */
+.upsell{margin:18px 0;padding:20px 18px;background:var(--paper);border:1px solid var(--gold);border-radius:var(--radius);box-shadow:var(--shadow)}
+.upsell h3{font:700 1.15rem var(--font);color:var(--maroon);margin-bottom:4px}
+.upsell-lead{margin-bottom:12px}
+.upsell-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.up-opt{position:relative;display:flex;flex-direction:column;gap:6px;text-align:left;padding:14px 14px 12px;border:1px solid var(--line);border-radius:12px;background:#fff;transition:border-color .15s,box-shadow .15s}
+.up-opt:hover{border-color:var(--gold)}
+.up-opt.on{border:2px solid var(--maroon);box-shadow:0 8px 20px rgba(122,31,43,.14);padding:13px 13px 11px}
+.up-opt .up-name{font:800 .9rem var(--font);color:var(--maroon);letter-spacing:.02em;padding-right:70px;overflow-wrap:anywhere}
+.up-opt .up-tag{position:absolute;top:10px;right:10px;font:800 .6rem var(--font);letter-spacing:.08em;text-transform:uppercase;color:var(--gold-deep);border:1px solid var(--gold);border-radius:99px;padding:2px 7px;background:#fffaf0}
+.up-opt .up-price{font:700 1.2rem var(--font);color:var(--ink)}
+.up-opt .up-extra{font:700 .78rem var(--font);color:var(--gold-deep)}
+.up-opt ul{list-style:none;display:grid;gap:3px;font-size:.8rem;color:var(--ink-soft)}
+.up-opt li{display:flex;gap:6px;align-items:flex-start;line-height:1.35}
+.up-opt li i{font-style:normal;flex:0 0 14px;text-align:center}
+.up-opt li.yes i{color:var(--ok)}
+.up-opt li.no{color:var(--muted)}
+.up-opt .up-pick{margin-top:auto;align-self:flex-start;font:700 .78rem var(--font);color:var(--maroon)}
+.up-none{font-size:.9rem;color:var(--ink-soft)}
+.search-grid.slim{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.fare-type-note{margin-top:6px;color:var(--maroon)}
+.pill.ft{background:#fff8e8;color:var(--gold-deep);border-color:var(--gold)}
+.pill.corp{background:var(--maroon);color:#fff;border-color:var(--maroon)}
+
+/* Special requests (per traveller), modelled on full-service airline sites */
+.sr-pax{background:var(--paper);border:1px solid var(--line);border-radius:14px;margin:0 0 14px;box-shadow:0 6px 18px rgba(122,31,43,.06);overflow:hidden}
+.sr-pax>summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line);background:#fffaf0}
+.sr-pax>summary::-webkit-details-marker{display:none}
+.sr-pax>summary b{font:800 .95rem var(--font);color:var(--maroon)}
+.sr-pax>summary span{font:700 .78rem var(--font);color:var(--gold-deep)}
+.sr-body{padding:14px 18px 6px;display:grid;gap:14px}
+.sr-sec h4{font:800 .7rem var(--font);letter-spacing:.16em;text-transform:uppercase;color:var(--gold-deep);margin-bottom:8px}
+.sr-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px 14px}
+.sr-grid label{font-size:.72rem}
+.sr-grid small{display:block;color:var(--muted);font-size:.72rem;margin-top:2px;text-transform:none;letter-spacing:0}
+.sr-checks{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:6px 14px}
+.sr-checks label{display:flex;gap:8px;align-items:flex-start;text-transform:none;letter-spacing:0;font:600 .85rem var(--font);color:var(--ink-soft)}
+.sr-checks input{width:auto;margin-top:3px}
+.sr-na{font-size:.82rem;color:var(--muted)}
+.sr-total{position:sticky;bottom:0;z-index:5;display:flex;justify-content:space-between;align-items:center;gap:12px;margin:6px 0 10px;padding:12px 18px;border:1px solid var(--gold);border-radius:12px;background:#fff;box-shadow:0 -6px 18px rgba(122,31,43,.08)}
+.sr-total b{font:800 1.05rem var(--font);color:var(--maroon)}
+.sr-total span{font-size:.84rem;color:var(--ink-soft)}
+.sr-list{list-style:none;font-size:.86rem;color:var(--ink-soft);display:grid;gap:3px;margin:4px 0 8px}
