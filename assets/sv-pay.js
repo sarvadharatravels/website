@@ -249,7 +249,7 @@
         rows +
         '<div class="pay-total"><span>Amount payable</span><strong>' + rupees(t.total) + '</strong></div>' +
       '</section>' +
-      '<button type="button" class="pay-btn" id="svPayBtn">Pay ' + rupees(t.total) + '</button>' +
+      (opts.noButton ? '' : '<button type="button" class="pay-btn" id="svPayBtn">Pay ' + rupees(t.total) + '</button>') +
       trustBlock(opts.badgeBase) +
       '<p class="pay-privacy">We never store your card details.</p>' +
       '<p class="pay-terms"><a href="' + esc(termsHref) + '">Terms and Conditions</a></p>' +
@@ -257,7 +257,7 @@
       '</div>';
     var btn = el.querySelector('#svPayBtn');
     var status = el.querySelector('#svPayStatus');
-    btn.addEventListener('click', function () { runPay(opts, btn, status); });
+    if (btn) btn.addEventListener('click', function () { runPay(opts, btn, status); });
   }
   window.SVPay = { checkout: checkout, mount: mount, trustBlock: trustBlock, totals: totals, showSecureFrame: showSecureFrame, config: function () { return fetch(API + '/pay/config').then(function (r) { return r.json(); }); } };
 })();

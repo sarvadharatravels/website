@@ -291,6 +291,8 @@
         customer: { name: p.sender.name, phone: p.sender.phone, email: p.sender.email },
         lines: [{ desc: 'Courier – ' + state.selected.name, qty: 1, rate: state.selected.price, gst: 0 }],
         preview: !state.config.pay_enabled,
+        // One pay button only: the "Pay securely" button below, which creates the booking and its payment together (/courier/order).
+        noButton: true,
         badgeBase: 'assets/pay-badges',
         termsHref: 'terms.html#sec-15'
       });
@@ -332,7 +334,7 @@
       if (booking && booking.awb) {
         body.textContent = 'Thank you. You can follow your parcel with the tracking link below. A copy is also on its way to your email.';
       } else {
-        body.textContent = 'Thank you. We will confirm your booking on WhatsApp and email shortly.';
+        body.textContent = 'Thank you. We will confirm your booking by email shortly.';
       }
     }
     if (trackA) {
@@ -424,7 +426,7 @@
       if (window.SVConfirm) {
         var details = [];
         if (d && d.ref) details.push({ label: 'Booking ID', value: d.ref });
-        details.push({ text: 'We will confirm your booking on WhatsApp and email shortly.' });
+        details.push({ text: 'We will confirm your booking by email shortly.' });
         SVConfirm.open({ title: 'Booking request received', details: details });
       }
     }).catch(function () {

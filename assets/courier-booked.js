@@ -23,7 +23,7 @@
       if (lead) lead.textContent = 'Thank you. You can follow every mile with the tracking link.';
     } else {
       if (title) title.textContent = 'We have your request';
-      if (lead) lead.textContent = 'Thank you. We will confirm your booking on WhatsApp and email shortly.';
+      if (lead) lead.textContent = 'Thank you. We will confirm your booking by email shortly.';
     }
     if (status) {
       status.innerHTML = d && d.ref
