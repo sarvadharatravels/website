@@ -300,10 +300,11 @@
                 <label class="cf-in">Approximate value (₹)<input name="declared_value" type="number" inputmode="numeric" min="0" step="1" placeholder="e.g. 1500" /></label>
               </fieldset>
               <label class="cf-terms"><input type="checkbox" id="cfAgree" /> <span>I agree to SarvadharaSai Enterprises <a href="terms.html#sec-15" target="_blank" rel="noopener">Terms &amp; Conditions</a></span></label>
+              <label class="cf-terms"><input type="checkbox" id="cfLabelAgree" required /> <span>I understand I will receive a barcode shipping label by email, and I will print it and stick it on the packed parcel before pickup. The courier cannot collect the parcel without it.</span></label>
               <p class="cf-msg" id="cfMsg4" aria-live="polite"></p>
               <div class="cf-actions cf-actions--sticky">
                 <button type="button" class="cf-btn cf-btn--ghost" id="cfBack4">Back</button>
-                <button type="submit" class="cf-btn cf-btn--primary" id="cfNext4">Review &amp; pay</button>
+                <button type="submit" class="cf-btn cf-btn--primary" id="cfNext4" disabled>Review &amp; pay</button>
               </div>
             </form>
           </div>
@@ -315,6 +316,7 @@
             <div class="cx-pay-mount" id="cxPayMount"></div>
             <p class="cf-preview-note" id="cxPreviewNote">You're all set. Send your booking and we'll confirm it by email shortly.</p>
             <p class="cf-msg" id="cxBookStatus" role="status"></p>
+            <p class="cf-pay-note cf-label-note" id="cfLabelNote"><strong>Please note:</strong> after booking, we'll email you a barcode shipping label. Print it and stick it on the packed parcel before pickup, because the courier cannot collect the parcel without it.</p>
             <p class="cf-pay-note" id="cfPayNote">If the actual package size or weight differs from what you selected, the charges will be revised accordingly at the time of pickup.</p>
             <div class="cf-actions cf-actions--sticky">
               <button type="button" class="cf-btn cf-btn--ghost" id="cfBack5">Back</button>
@@ -455,7 +457,7 @@
   <script src="assets/sv-insights.js?v=1128p"></script>
   <script src="assets/sv-pay.js?v=1202nb1"></script>
   <script src="assets/confirm-popup.js?v=1203cf1"></script>
-  <script src="assets/courier-flow.js?v=1203s1"></script>
+  <script src="assets/courier-flow.js?v=1203lbl"></script>
   <script type="text/javascript">
     function googleTranslateElementInit() {
       new google.translate.TranslateElement({

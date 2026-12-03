@@ -458,6 +458,7 @@
     var d = currentDims() || PRESETS.Document;
     return {
       agree_terms: !!$('cfAgree').checked,
+      label_consent: !!$('cfLabelAgree').checked,
       courier_id: state.selected && state.selected.id,
       courier_name: state.selected && state.selected.name,
       weight: Number(state.weight),
@@ -478,6 +479,7 @@
     var first = markInvalid(needed);
     var msg = $('cfMsg4');
     if (first) { msg.textContent = 'Please fill the highlighted boxes.'; first.focus(); return; }
+    if (!$('cfLabelAgree').checked) { msg.textContent = 'Please tick the shipping label box to continue.'; $('cfLabelAgree').focus(); return; }
     if (!$('cfAgree').checked) { msg.textContent = 'Please tick the Terms & Conditions box to continue.'; $('cfAgree').focus(); return; }
     msg.textContent = 'Confirming your price…';
     var btn = $('cfNext4'); btn.disabled = true;
@@ -495,7 +497,7 @@
         ? 'That courier is no longer available for these details. Please choose again.'
         : 'We could not confirm the price just now. Please try again in a moment.';
       if (err && err.gone) setTimeout(function () { setStep(3, true); }, 1200);
-    }).finally(function () { btn.disabled = false; });
+    }).finally(function () { btn.disabled = !$('cfLabelAgree').checked; });
   }
   function renderReview(priceChanged) {
     var p = detailsPayload();
@@ -677,7 +679,7 @@
   function submitBooking(e) {
     if (e) e.preventDefault();
     var p = detailsPayload();
-    if (!p || !p.agree_terms || !state.selected) return;
+    if (!p || !p.agree_terms || !p.label_consent || !state.selected) return;
     var btn = $('cxSendBooking'), status = $('cxBookStatus');
     if (btn) btn.disabled = true;
     if (status) status.textContent = 'Sending your booking…';
@@ -756,7 +758,7 @@
     state.selected = null; state.couriers = []; state.maxReached = 1;
     pick('.cf-type-btn', 'data-type', ''); pick('.cf-size', 'data-size', ''); pick('.cf-chip', 'data-w', '');
     ['cfL', 'cfW', 'cfH', 'cfMoreKg'].forEach(function (id) { $(id).value = ''; });
-    $('cfDetails').reset(); $('cfAgree').checked = false;
+    $('cfDetails').reset(); $('cfAgree').checked = false; $('cfLabelAgree').checked = false; $('cfNext4').disabled = true;
     $('cxSendBooking').disabled = false; $('cxBookStatus').textContent = '';
     refreshStep2();
     setStep(1, true);
@@ -806,6 +808,7 @@
     $('cfNext2').addEventListener('click', function () { setStep(3, true); });
     $('cfNext3').addEventListener('click', function () { if (state.selected) enterDetails(); });
     $('cfDetails').addEventListener('submit', goReview);
+    $('cfLabelAgree').addEventListener('change', function () { $('cfNext4').disabled = !this.checked; $('cxSendBooking').disabled = !this.checked; });
     qa('#cfQuick button').forEach(function (b) { b.addEventListener('click', function () { var i = $('cfContents'); i.value = b.textContent; i.classList.remove('invalid'); }); });
     ['cfBack', 'cfBack2', 'cfBack3', 'cfBack4', 'cfBack5'].forEach(function (id) { $(id).addEventListener('click', back); });
     $('cxSendBooking').addEventListener('click', submitBooking);
