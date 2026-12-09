@@ -9,7 +9,7 @@
   <meta name="theme-color" content="#7A1F2B" />
   <meta name="tbo-api" content="https://sarvadhara-tbo-uat.sarvadhara.workers.dev/api" />
   <link rel="icon" href="https://sarvadharatravels.in/favicon.ico" />
-  <link rel="stylesheet" href="assets/tbo-uat/tbo-uat.css?v=live4" />
+  <link rel="stylesheet" href="assets/tbo-uat/tbo-uat.css?v=live5" />
 </head>
 <body>
   <a class="skip" href="#main">Skip to booking</a>
@@ -76,7 +76,9 @@
           <label><input type="radio" name="journeyType" value="1" /> One way</label>
           <label><input type="radio" name="journeyType" value="2" checked /> Return</label>
           <label><input type="radio" name="journeyType" value="5" /> Special return</label>
+          <label><input type="radio" name="journeyType" value="3" /> Multi-city</label>
         </div>
+        <p class="eyebrow leg-no" id="flight1Tag" hidden>Flight 1</p>
         <div class="search-grid">
           <label class="wide">From
             <input id="originInput" name="origin" placeholder="City or code" autocomplete="off" required />
@@ -87,6 +89,11 @@
           </label>
           <label>Depart<input id="departInput" name="depart" type="date" required /></label>
           <label id="returnWrap">Return<input id="returnInput" name="returnDate" type="date" /></label>
+        </div>
+        <div class="legs-box" id="legsBox" hidden>
+          <div id="legRows"></div>
+          <button type="button" class="ghost add-leg" id="addLegBtn">+ Add another flight</button>
+          <p class="pax-note">Up to 5 flights on one ticket. Each flight can start from any city.</p>
         </div>
         <div class="search-grid slim">
           <label>Adults <small class="pax-age">12+ yrs</small><select name="adults" id="adultsSel" data-pax="adults"><option value="1" selected>1</option></select></label>
@@ -247,6 +254,6 @@
   </aside>
 
   <div class="exit-veil" id="exitVeil" hidden></div>
-  <script src="assets/tbo-uat/tbo-uat.js?v=live4"></script>
+  <script src="assets/tbo-uat/tbo-uat.js?v=live5"></script>
 </body>
 </html>

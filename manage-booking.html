@@ -6,7 +6,7 @@
   <title>Manage booking · Sarvadhara Travels</title>
   <meta name="description" content="Manage a Sarvadhara Travels booking. Change, modify or cancel your flight booking." />
   <link rel="icon" href="https://sarvadharatravels.in/favicon.ico" />
-  <link rel="stylesheet" href="assets/tbo-uat/tbo-uat.css?v=manage1" />
+  <link rel="stylesheet" href="assets/tbo-uat/tbo-uat.css?v=manage2" />
   <style>
     .mb-wrap{max-width:640px;margin:28px auto 48px;padding:0 16px}
     .mb-card{background:var(--paper);border:1px solid var(--gold);border-radius:16px;padding:26px 22px;box-shadow:0 10px 30px rgba(122,31,43,.07)}
@@ -25,6 +25,13 @@
     .mb-total{display:flex;justify-content:space-between;padding-top:10px;font-weight:700;color:var(--maroon);font-size:1.1em}
     .mb-btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
     .mb-flight{display:flex;justify-content:space-between;align-items:center;gap:10px;border:1px solid var(--gold);border-radius:12px;padding:10px 12px;margin:8px 0;background:#fffdf8}
+    .mb-card [hidden]{display:none!important}
+    .mb-itin{margin-top:14px}
+    .mb-itin table{width:100%;border-collapse:collapse;margin:8px 0 12px;font-size:.92rem}
+    .mb-itin th,.mb-itin td{text-align:left;padding:7px 6px;border-bottom:1px dashed rgba(201,162,77,.55);vertical-align:top}
+    .mb-itin th{color:var(--maroon);font-weight:700}
+    .mb-itin h3{margin:12px 0 4px;color:var(--maroon)}
+    @media print{.top,.mb-actions,#findForm,.mb-back,.mb-btns,#changeBox,#cancelBox,#deskForm,#actErr,#actOk,.no-print{display:none!important}.mb-card{box-shadow:none;border:0}body{background:#fff}}
     .conv-note{display:inline-block;margin:10px 0 2px;padding:6px 12px;border-radius:999px;background:rgba(201,162,77,.18);border:1px solid var(--gold);color:var(--maroon-deep);font-size:.86rem}
   </style>
 </head>
@@ -55,10 +62,14 @@
         <div id="bookingInfo"></div>
         <fieldset class="mb-actions" style="border:0;padding:0;margin:14px 0 0">
           <legend style="font-weight:700;color:var(--maroon);margin-bottom:8px">What would you like to do?</legend>
-          <label><input type="radio" name="act" value="change" /> Change date or flight</label>
+          <label><input type="radio" name="act" value="itinerary" /> View or print my itinerary</label>
+          <label id="actChangeWrap"><input type="radio" name="act" value="change" /> Change date or flight</label>
           <label><input type="radio" name="act" value="cancel" /> Cancel booking</label>
+          <label><input type="radio" name="act" value="extras" /> Add a seat, meal or extra baggage</label>
           <label><input type="radio" name="act" value="desk" /> Modify passenger details or another request</label>
         </fieldset>
+
+        <div id="itinBox" class="mb-step mb-itin" hidden></div>
 
         <div id="changeBox" class="mb-step" hidden>
           <label>New travel date<input type="date" id="newDate" /></label>
@@ -72,8 +83,9 @@
         </div>
 
         <form id="deskForm" class="mb-step" hidden>
-          <label>What do you need?<select name="request"><option>Modify passenger details</option><option>Change date or flight</option><option>Cancel booking</option><option>Special meal</option><option>Wheelchair assistance</option><option>Unaccompanied minor (UMNR)</option><option>Young passenger (YP)</option><option>Pregnancy assistance</option><option>Other special request</option><option>Other</option></select></label>
+          <label>What do you need?<select name="request"><option>Modify passenger details</option><option>Add seat, meal or extra baggage</option><option>Send my e-ticket again</option><option>Change date or flight</option><option>Cancel booking</option><option>Special meal</option><option>Wheelchair assistance</option><option>Unaccompanied minor (UMNR)</option><option>Young passenger (YP)</option><option>Pregnancy assistance</option><option>Other special request</option><option>Other</option></select></label>
           <label>Details<textarea name="details" rows="4" placeholder="Tell us what you need. For a child travelling alone, include age and the guardian at departure and arrival."></textarea></label>
+          <p class="mb-note" id="extrasNote" hidden>Our desk will check with the airline what can be added to your ticket now and confirm the price with you first. Nothing is added or charged until you agree. Some airlines only allow this at the airport.</p>
           <button class="cta" type="submit">Send to our desk</button>
         </form>
         <p class="form-err" id="actErr" aria-live="polite"></p>
@@ -82,7 +94,7 @@
       <a class="mb-back" href="tbo-uat.html">Back to booking</a>
     </section>
   </main>
-  <script src="https://checkout.razorpay.com/v1/checkout.js" defer><\/script>
+  <script src="https://checkout.razorpay.com/v1/checkout.js" defer></script>
   <script>
   (function () {
     const API = "https://sarvadhara-tbo-uat.sarvadhara.workers.dev/api";
@@ -104,6 +116,7 @@
         (b.parts || []).map((p) => 'PNR ' + esc(p.pnr) + ' · ' + esc((p.passengers || []).join(", "))).join('<br>') + '<br>Amount paid: ' + inr(b.bookedAmount != null ? b.bookedAmount : b.paid) +
         (st ? '<br><em>Latest request: ' + esc(st.kind) + ' · ' + esc(String(st.status).replace(/_/g, " ")) + '</em>' : '') + '</div>';
       $("findForm").hidden = true; $("bookingBox").hidden = false;
+      $("actChangeWrap").hidden = !!b.multiCity;
 
     }
     $("findForm").addEventListener("submit", async (e) => {
@@ -117,9 +130,38 @@
       if (e.target.name !== "act") return;
       $("actErr").textContent = ""; $("actOk").style.display = "none";
       const v = e.target.value;
-      $("changeBox").hidden = v !== "change"; $("cancelBox").hidden = v !== "cancel"; $("deskForm").hidden = v !== "desk";
+      $("changeBox").hidden = v !== "change"; $("cancelBox").hidden = v !== "cancel"; $("deskForm").hidden = v !== "desk" && v !== "extras";
+      $("itinBox").hidden = v !== "itinerary"; $("extrasNote").hidden = v !== "extras";
+      if (v === "extras") $("deskForm").elements.request.value = "Add seat, meal or extra baggage";
+      if (v === "desk") $("deskForm").elements.request.selectedIndex = 0;
       if (v === "cancel") cancelQuote();
+      if (v === "itinerary") loadItinerary();
     });
+    // Online check-in pages of airlines we sell most (check-in and boarding passes are issued by the airline, not by us).
+    const CHECKIN = { EK: "https://www.emirates.com/english/manage-booking/check-in-options/", QR: "https://www.qatarairways.com/en/services-checking-in.html", SQ: "https://www.singaporeair.com/en_UK/in/travel-info/check-in/",
+      "6E": "https://www.goindigo.in/web-check-in.html", AI: "https://www.airindia.com/in/en/manage/web-checkin.html", IX: "https://www.airindiaexpress.com/checkin-home", QP: "https://www.akasaair.com/check-in",
+      EY: "https://www.etihad.com/en-us/manage/check-in", FZ: "https://www.flydubai.com/en/flying-with-us/check-in/online-check-in/", MH: "https://www.malaysiaairlines.com/in/en/travel-info/check-in.html" };
+    const tm = (t) => String(t || "").replace("T", " ").slice(0, 16);
+    async function loadItinerary() {
+      $("itinBox").innerHTML = '<p class="lead">Loading your itinerary from the airline…</p>';
+      const r = await api("/manage/itinerary", {});
+      if (!r.ok) { $("itinBox").innerHTML = '<p class="form-err">' + esc(r.error || "The itinerary could not be loaded just now.") + '</p>'; return; }
+      const codes = new Set();
+      const html = (r.itinerary || []).map((it) => {
+        if (it.error) return '<p class="form-err">PNR ' + esc(it.pnr) + ': ' + esc(it.error) + '</p>';
+        (it.segments || []).forEach((g) => g.code && codes.add(g.code));
+        const segs = (it.segments || []).map((g) => '<tr><td><strong>' + esc(g.code + " " + g.flight) + '</strong><br><small>' + esc(g.airline) + '</small></td><td>' + esc(g.from.code) + (g.from.terminal ? ' T' + esc(g.from.terminal) : '') + '<br><small>' + esc(tm(g.dep)) + '</small></td><td>' + esc(g.to.code) + (g.to.terminal ? ' T' + esc(g.to.terminal) : '') + '<br><small>' + esc(tm(g.arr)) + '</small></td><td>' + esc(g.baggage || "") + (g.cabinBaggage ? '<br><small>Cabin ' + esc(g.cabinBaggage) + '</small>' : '') + '</td><td>' + esc(g.airlinePnr || "") + '</td></tr>').join("");
+        const pax = (it.passengers || []).map((p) => '<tr><td>' + esc(p.name) + '</td><td>' + esc(p.type) + '</td><td>' + esc(p.ticket || "Being issued") + '</td><td>' + esc(p.ff || "") + '</td></tr>').join("");
+        return '<h3>PNR ' + esc(it.pnr) + '</h3><table><thead><tr><th>Flight</th><th>From</th><th>To</th><th>Baggage</th><th>Airline PNR</th></tr></thead><tbody>' + segs + '</tbody></table>' +
+          '<table><thead><tr><th>Passenger</th><th>Type</th><th>E-ticket</th><th>Frequent flyer</th></tr></thead><tbody>' + pax + '</tbody></table>';
+      }).join("");
+      const links = Array.from(codes).filter((c) => CHECKIN[c]).map((c) => '<a class="manage-link" target="_blank" rel="noopener" href="' + CHECKIN[c] + '">' + esc(c) + ' online check-in</a>').join(" ");
+      $("itinBox").innerHTML = '<p class="eyebrow">Itinerary · ' + esc(r.route || "") + '</p>' + html +
+        '<p class="mb-note">Online check-in and boarding passes are done on the airline&#39;s own website or app, using your PNR and last name. Check-in usually opens 24 to 48 hours before departure.' + (links ? '<br>' + links : '') + '</p>' +
+        '<div class="mb-btns"><button type="button" class="cta" id="itinPrint">Print or save as PDF</button></div>' +
+        '<p class="lead no-print">Need the e-ticket emailed again? Choose Modify passenger details or another request, then Send my e-ticket again.</p>';
+      $("itinPrint").onclick = () => window.print();
+    }
     async function cancelQuote() {
       $("cancelQuote").innerHTML = '<p class="lead">Checking the airline\'s cancellation charges…</p>';
       const r = await api("/manage/cancel-quote", {});
@@ -180,6 +222,6 @@
       $("actOk").textContent = r.message; $("actOk").style.display = "block"; e.target.reset();
     });
   })();
-  <\/script>
+  </script>
 </body>
 </html>

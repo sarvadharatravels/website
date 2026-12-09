@@ -148,8 +148,10 @@
   }
 
   function fillAirports() {
-    ["originInput", "destInput"].forEach((id) => {
-      const input = $(id);
+    ["originInput", "destInput"].forEach((id) => attachSuggest($(id)));
+  }
+  function attachSuggest(input) {
+    {
       if (!input || input.dataset.suggest === "1") return;
       input.dataset.suggest = "1";
       input.removeAttribute("list");
@@ -185,7 +187,7 @@
         e.preventDefault();
         choose(b.dataset.code, b.dataset.name);
       });
-    });
+    }
   }
 
   function defaultDates() {
@@ -201,10 +203,73 @@
     return Number(document.querySelector('[name="journeyType"]:checked')?.value || 2);
   }
 
+  /* ---------- multi-city: flight 1 uses the main From / To / Depart; flights 2 to 5 are extra rows ---------- */
+  const MAX_LEGS = 5;
+  function legRowHtml(n) {
+    return '<div class="leg-row" data-leg="' + n + '"><p class="eyebrow leg-no">Flight ' + n + '</p>' +
+      '<label class="wide">From<input class="leg-from" placeholder="City or code" autocomplete="off" /></label>' +
+      '<label class="wide">To<input class="leg-to" placeholder="City or code" autocomplete="off" /></label>' +
+      '<label>Depart<input class="leg-date" type="date" /></label>' +
+      '<button type="button" class="ghost leg-remove" aria-label="Remove flight ' + n + '">Remove</button></div>';
+  }
+  function legRows() { return Array.from(document.querySelectorAll("#legRows .leg-row")); }
+  function renumberLegs() {
+    legRows().forEach((row, i) => { const n = i + 2; row.dataset.leg = n; row.querySelector(".leg-no").textContent = "Flight " + n; row.querySelector(".leg-remove").hidden = legRows().length <= 1; });
+    $("addLegBtn").hidden = legRows().length + 1 >= MAX_LEGS;
+  }
+  function addLeg() {
+    if (legRows().length + 1 >= MAX_LEGS) return;
+    const rows = legRows();
+    const prevTo = rows.length ? rows[rows.length - 1].querySelector(".leg-to").value : $("destInput").value;
+    const prevDate = rows.length ? rows[rows.length - 1].querySelector(".leg-date").value : $("departInput").value;
+    const wrap = document.createElement("div");
+    wrap.innerHTML = legRowHtml(rows.length + 2);
+    const row = wrap.firstChild;
+    $("legRows").appendChild(row);
+    row.querySelector(".leg-from").value = prevTo || "";
+    const d = row.querySelector(".leg-date");
+    d.min = new Date().toISOString().slice(0, 10);
+    if (prevDate) { const x = new Date(prevDate + "T00:00:00"); x.setDate(x.getDate() + 3); d.value = x.toISOString().slice(0, 10); }
+    attachSuggest(row.querySelector(".leg-from"));
+    attachSuggest(row.querySelector(".leg-to"));
+    renumberLegs();
+  }
+  function readLegs() {
+    const legs = [{ origin: codeOf($("originInput").value), dest: codeOf($("destInput").value), depart: $("departInput").value }];
+    legRows().forEach((row) => legs.push({ origin: codeOf(row.querySelector(".leg-from").value), dest: codeOf(row.querySelector(".leg-to").value), depart: row.querySelector(".leg-date").value }));
+    return legs;
+  }
+  function legsError(legs) {
+    for (let i = 0; i < legs.length; i++) {
+      const l = legs[i];
+      if (!l.origin || !l.dest) return "Flight " + (i + 1) + ": please choose the From and To airports from the list.";
+      if (l.origin === l.dest) return "Flight " + (i + 1) + ": From and To must be different.";
+      if (!l.depart) return "Flight " + (i + 1) + ": please choose a date.";
+      if (i && l.depart < legs[i - 1].depart) return "Flight " + (i + 1) + " cannot be before flight " + i + ".";
+    }
+    return "";
+  }
+  // Route and dates text for one way, return and multi-city.
+  function routeLabel(s) {
+    s = s || {};
+    if (Array.isArray(s.legs) && s.legs.length) return s.legs.map((l) => l.origin + " → " + l.dest).join(", ");
+    return (s.origin || "") + " → " + (s.dest || "");
+  }
+  function datesLabel(s) {
+    s = s || {};
+    if (Array.isArray(s.legs) && s.legs.length) return s.legs.map((l) => l.depart).join(" · ");
+    return (s.dep || "") + (s.ret ? " · " + s.ret : "");
+  }
+
   function syncTripType() {
     const jt = tripType();
-    $("returnWrap").hidden = jt === 1;
-    $("returnInput").required = jt !== 1;
+    const multi = jt === 3;
+    $("legsBox").hidden = !multi;
+    if (multi && !legRows().length) addLeg();
+    if (multi) $("calStrip").hidden = true;
+    $("flight1Tag").hidden = !multi;
+    $("returnWrap").hidden = jt === 1 || multi;
+    $("returnInput").required = jt !== 1 && !multi;
     $("arcFrom").textContent = codeOf($("originInput").value) || "";
     $("arcTo").textContent = codeOf($("destInput").value) || "";
   }
@@ -396,8 +461,7 @@
             ${r.IsRefundable ? `<span class="pill">Refundable</span>` : `<span class="pill">Non-refundable</span>`}
           </div>
         </div>
-        ${renderLeg(trips[1])}
-        ${trips[2] && trips[2].length ? renderLeg(trips[2]) : ""}
+        ${Object.keys(trips).map(Number).sort((a, b) => a - b).filter((t) => trips[t] && trips[t].length).map((t) => renderLeg(trips[t])).join("")}
         <div class="bags">
           ${bag.Baggage ? `<span>🧳 ${bag.Baggage}</span>` : ""}
           ${bag.CabinBaggage ? `<span>🎒 ${bag.CabinBaggage}</span>` : ""}
@@ -558,7 +622,7 @@
     list = applyFilters(list);
     $("resultsTitle").textContent = `${list.length} flight${list.length === 1 ? "" : "s"} found`;
     const s = state.search || {};
-    $("resultsLead").textContent = `${s.origin || ""} → ${s.dest || ""} · ${s.dep || ""}${s.ret ? " / " + s.ret : ""} · ${paxSummary(s)}`;
+    $("resultsLead").textContent = routeLabel(s) + " · " + (Array.isArray(s.legs) && s.legs.length ? datesLabel(s) : (s.dep || "") + (s.ret ? " / " + s.ret : "")) + " · " + paxSummary(s);
     if (state.returnNote) $("resultsLead").textContent += " — " + state.returnNote;
     $("filters").innerHTML = [
       ["lcc", "LCC only"],
@@ -904,6 +968,13 @@
     return "";
   }
 
+  // Optional frequent-flyer number (full-service airlines). Sent to the airline so it can credit miles to the traveller's own programme.
+  function ffAirline() { const r = state.quote || state.chosen || {}; return r.IsLCC ? "" : String(airlineOf(r) || "").toUpperCase(); }
+  function ffField(p, i) {
+    const air = ffAirline();
+    if (!air || !/^[A-Z0-9]{2}$/.test(air) || p.PaxType === 3) return "";
+    return '<label>Frequent flyer no. <small class="pax-age">optional · ' + esc(air) + '</small><input name="FFNumber_' + i + '" value="' + esc(p.FFNumber || "") + '" maxlength="20" autocomplete="off" placeholder="For miles with ' + esc(airlineName(state.quote || state.chosen || {}) || air) + '" /></label>';
+  }
   function renderPaxForm() {
     const flags = state.flags || {};
     const form = $("paxForm");
@@ -936,6 +1007,7 @@
           <p class="pay-privacy w2">Please type your country code with + (for example +91, +971, +44). Your booking details, WhatsApp updates and a day-before travel reminder go to this number and email.</p>
           ` : ""}
           ${idField(p, i)}
+          ${ffField(p, i)}
           ${flags.panRequired && p.PaxType===1 ? `<label>PAN<input name="PAN_${i}" placeholder="Required for this fare" /></label>` : ""}
           ${flags.passportRequired && p.PaxType===1 ? `
             <label>Passport no.<input name="PassportNo_${i}" /></label>
@@ -985,6 +1057,8 @@
         CellCountryCode: String(fd.get("CellCountryCode_" + i) || fd.get("CellCountryCode_0") || "").replace(/\s/g, ""),
         PAN: fd.get("PAN_" + i) || undefined,
         PassportNo: fd.get("PassportNo_" + i) || undefined,
+        FFNumber: String(fd.get("FFNumber_" + i) || "").toUpperCase().replace(/[^A-Z0-9]/g, "") || undefined,
+        FFAirlineCode: fd.get("FFNumber_" + i) ? ffAirline() : undefined,
         PassportExpiry: fd.get("PassportExpiry_" + i) || undefined,
         DocumentDetails: fd.get("DocNo_" + i) ? [{ DocumentTypeId: specialFare() === "3" ? "StudentId" : "SeniorCitizenId", DocumentNumber: String(fd.get("DocNo_" + i)).trim() }] : undefined,
         ...gst,
@@ -1071,9 +1145,9 @@
     const rows = g.parts.map((p) => "<tr><td>Booking " + p.part + "</td><td>" + (p.ok ? "<strong>" + esc(p.pnr || "pending") + "</strong>" : "—") + "</td><td>" + (p.ok ? esc(String(p.bookingId || "")) : "") + "</td><td>" + p.passengers.length + "</td><td class='" + (p.ok ? "ok" : "bad") + "'>" + (p.ok ? (p.ticketed ? "Ticketed" : "Confirmed · ticket being issued") : (p.notAttempted ? "Not booked (stopped after an earlier failure)" : "Failed: " + esc(p.error || ""))) + "</td></tr>").join("");
     $("boardPass").innerHTML = '<span class="holo-shimmer" aria-hidden="true"></span>' +
       '<span class="stamp">' + (g.ok ? "Group booked" : "Partly booked") + '</span>' +
-      '<p class="eyebrow">Group booking · ' + groupTotal() + ' passengers</p><h3>' + esc((s.origin || "") + " → " + (s.dest || "")) + '</h3>' +
+      '<p class="eyebrow">Group booking · ' + groupTotal() + ' passengers</p><h3>' + esc(routeLabel(s)) + '</h3>' +
       (g.ok ? "" : '<p class="form-err"><strong>Your group is NOT fully booked.</strong> ' + esc(g.error) + ' Please contact us before travelling.</p>') +
-      '<p>Reference: ' + esc(g.reference || "") + ' · ' + esc(s.dep || "") + (s.ret ? " · " + esc(s.ret) : "") + '</p>' +
+      '<p>Reference: ' + esc(g.reference || "") + ' · ' + esc(datesLabel(s)) + '</p>' +
       '<table class="group-table"><thead><tr><th>Booking</th><th>PNR</th><th>Booking ID</th><th>Passengers</th><th>Status</th></tr></thead><tbody>' + rows + '</tbody></table>' +
       amountsHtml(g) +
       (deskRequestLines().length ? '<p class="eyebrow" style="margin-top:12px">Specific request sent to our desk</p><ul class="sr-list">' + deskRequestLines().map((l) => '<li>' + esc(l) + '</li>').join('') + '</ul>' : '') +
@@ -1100,8 +1174,8 @@
       <dl>
         <div><dt>PNR</dt><dd>${pnr}</dd></div>
         <div><dt>Booking ID</dt><dd>${id}</dd></div>
-        <div><dt>Route</dt><dd>${s.origin || ""} → ${s.dest || ""}</dd></div>
-        <div><dt>Dates</dt><dd>${s.dep || ""}${s.ret ? " · " + s.ret : ""}</dd></div>
+        <div><dt>Route</dt><dd>${esc(routeLabel(s))}</dd></div>
+        <div><dt>Dates</dt><dd>${esc(datesLabel(s))}</dd></div>
         <div><dt>Status</dt><dd>${state.ticketed === false ? "Confirmed · ticket being issued" : "Ticket issued"}</dd></div>
         <div><dt>Total Amount paid</dt><dd>${inr(state.paidAmount || 0)}</dd></div>
       </dl>
@@ -1243,6 +1317,12 @@
       sources: fd.get("source") ? [fd.get("source")] : null,
       fareType: fd.get("fareType") || "2",
     };
+    if (payload.journeyType === 3) {
+      payload.legs = readLegs();
+      const le = legsError(payload.legs);
+      if (le) { $("searchErr").textContent = le; return; }
+      payload.returnDate = "";
+    }
     if (!payload.origin || !payload.dest) {
       $("searchErr").textContent = "Please choose the From and To airports from the list.";
       return;
@@ -1264,6 +1344,12 @@
         const retDate = payload.returnDate;
         res = await api("/search", Object.assign({}, payload, { journeyType: 1, returnDate: "" }));
         state.returnNote = "Return trips within India are issued as two separate tickets. Book this onward flight first; after it is confirmed, choose Book another flight to book your return " + payload.dest + " to " + payload.origin + (retDate ? " on " + retDate : "") + ".";
+      }
+      // Multi-city must come back as one ticket for all flights; if the airlines price each flight separately, say so.
+      if (res && res.ok && Number(payload.journeyType) === 3 && Array.isArray(res.results) && res.results.length >= 2 && Array.isArray(res.results[0]) && Array.isArray(res.results[1])) {
+        hideLoading();
+        $("searchErr").textContent = "The airlines price these flights separately, so they cannot be booked as one multi-city ticket. Please book each flight as a one way trip.";
+        return;
       }
       hideLoading();
       if (!res.ok) { $("searchErr").textContent = res.error || "Search failed."; if (res.paxLimit) syncPax(null, res.error); if (res.timeout) sarathiSay("The search timed out. Try a slightly different date."); return; }
@@ -1305,7 +1391,7 @@
     const origin = codeOf($("originInput").value);
     const dest = codeOf($("destInput").value);
     const depart = $("departInput").value;
-    if (!origin || !dest || !depart) return;
+    if (!origin || !dest || !depart || tripType() === 3) return;
     try {
       const res = await api("/calendar", { origin, dest, depart, adults: 1 });
       if (!res.ok || !res.calendar) { $("calStrip").hidden = true; return; }
@@ -1469,7 +1555,7 @@
   }; // approved gateways: Razorpay (live), CCAvenue and PayU (shown, not payable until live keys are connected)
   function serviceText() {
     const s = state.search || {};
-    return (s.origin || "") + " → " + (s.dest || "") + (s.ret ? " (return)" : "") + " · " + (isGroup() ? groupTotal() + " passengers" : paxSummary(s));
+    return routeLabel(s) + (s.ret ? " (return)" : "") + (Array.isArray(s.legs) && s.legs.length ? " (multi-city)" : "") + " · " + (isGroup() ? groupTotal() + " passengers" : paxSummary(s));
   }
   function payPayload() { return { passengers: attachSsrToPax(readPaxForm()) }; }
   async function renderPay() {
@@ -1726,8 +1812,8 @@
       if (step !== "review" && !open.force) return; // only just before the payment page
       sessionStorage.setItem(key, "1");
       const s = state.search || {};
-      const route = `${s.origin || ""} → ${s.dest || ""}`;
-      const date = `${s.dep || ""}${s.ret ? " · " + s.ret : ""}`;
+      const route = routeLabel(s);
+      const date = datesLabel(s);
       const our = inr(offered(state.quote || {}));
       veil.hidden = false;
       veil.innerHTML = `
@@ -1836,6 +1922,8 @@
       if (b) chooseUpsell(Number(b.dataset.up));
     });
     document.querySelectorAll('[name="journeyType"]').forEach((r) => r.addEventListener("change", syncTripType));
+    $("addLegBtn").addEventListener("click", addLeg);
+    $("legRows").addEventListener("click", (e) => { const b = e.target.closest(".leg-remove"); if (!b) return; b.closest(".leg-row").remove(); renumberLegs(); });
     $("originInput").addEventListener("change", () => { syncTripType(); loadCalendar(); });
     $("destInput").addEventListener("change", () => { syncTripType(); loadCalendar(); });
     $("departInput").addEventListener("change", loadCalendar);

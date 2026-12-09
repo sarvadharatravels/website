@@ -387,3 +387,12 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,.s
 .ap-suggest button:hover,.ap-suggest button:focus{background:rgba(166,133,58,.12)}
 .ap-suggest b{min-width:2.4em;font-weight:800}
 .ap-suggest span{font-weight:600;color:var(--ink, #1a1214);text-transform:none;letter-spacing:0}
+
+/* multi-city rows (same maroon / gold style as the main search) */
+.legs-box{margin:0 0 12px}
+.leg-row{display:grid;grid-template-columns:auto 1fr 1fr 1fr auto;gap:12px 10px;align-items:end;margin-bottom:10px;padding-top:10px;border-top:1px dashed rgba(201,162,77,.55)}
+.leg-row .leg-no,#flight1Tag{margin:0 0 6px}
+.leg-row .leg-no{align-self:center}
+.add-leg{margin-top:4px}
+@media (max-width:760px){.leg-row{grid-template-columns:1fr 1fr}.leg-row .leg-no{grid-column:1/-1}}
+#returnWrap[hidden],#legsBox[hidden],#flight1Tag[hidden],.leg-remove[hidden],#addLegBtn[hidden]{display:none!important}
