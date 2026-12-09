@@ -43,7 +43,7 @@
       let data = {};
       try { data = await r.json(); } catch {}
       if (r.status === 401 && path !== "/login") {
-        throw Object.assign(new Error(data.error || "The test desk could not start a session."), { auth: false, data });
+        throw Object.assign(new Error(data.error || "The booking desk could not start just now. Please try again."), { auth: false, data });
       }
       return Object.assign(data, { _http: r.status });
     });
@@ -56,15 +56,28 @@
     if (h < 17) return "Good afternoon";
     return "Good evening";
   }
-  function showLoading(text) {
+  const GUIDE_CLIPS = { search: "sarva-map", pay: "sarva-wave", book: "sarva-wave" };
+  function playGuide(mode) {
+    const sv = $("guideSarva"), dv = $("guideDhara");
+    const clip = GUIDE_CLIPS[mode] || "sarva-map";
+    if (sv && sv.dataset.clip !== clip) {
+      sv.dataset.clip = clip; sv.poster = "assets/guide/" + clip + ".png";
+      sv.src = "assets/guide/" + clip + ".webm";
+    }
+    $("loading").dataset.mode = mode || "search";
+    if (!reduced) [sv, dv].forEach((v) => { if (v) { const p = v.play(); if (p && p.catch) p.catch(() => {}); } });
+  }
+  function showLoading(text, mode) {
     $("loading").hidden = false;
     $("loading").classList.add("scanning");
     $("loadingText").textContent = text || "Sarathi is scanning the skies…";
+    playGuide(mode || (/pay|razorpay|ccavenue/i.test(text || "") ? "pay" : /ticket|hold|book/i.test(text || "") ? "book" : "search"));
     $("sarathi").classList.add("busy");
     $("sxPanel")?.classList.add("think");
   }
   function hideLoading() {
     $("loading").hidden = true;
+    [$("guideSarva"), $("guideDhara")].forEach((v) => { if (v) v.pause(); });
     $("loading").classList.remove("scanning");
     $("sxPanel")?.classList.remove("think");
     $("sarathi").classList.remove("busy");
@@ -86,7 +99,7 @@
   function showStep(name) {
     document.querySelectorAll(".step").forEach((s) => { s.hidden = s.dataset.step !== name; });
     if (name === "login") $("logoutBtn").hidden = true;
-    else $("logoutBtn").hidden = !state.user;
+    else $("logoutBtn").hidden = !state.user || !!state.live;
     renderTimeline(name);
     window.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" });
     sarathiFor(name);
@@ -141,7 +154,8 @@
       const s = await api("/session");
       if (s.ok) {
         state.user = s.user;
-        $("logoutBtn").hidden = false;
+        state.live = s.env === "live";
+        $("logoutBtn").hidden = state.live; // guests on the live site have nothing to sign out of
         if (s.traceAt) startTraceClock(s.traceAt, s.traceTtlMs);
         return true;
       }
@@ -213,106 +227,7 @@
     const s = iterSegs(r.Segments)[0];
     return s?.Airline?.AirlineName || airlineOf(r);
   }
-  function offered(r) {
-    return r?.Fare?.OfferedFare ?? r?.Fare?.PublishedFare ?? 0;
-  }
-
-  /* Customer charge layout, same as our tickets: Fare, K3/GST, Fee & Surcharge, Total Amount.
-     Our commission is added under Fee & Surcharge. No extra 18%. */
-  function fullCounts() { const s = state.search || {}; return { 1: Number(s.adults || 1), 2: Number(s.children || 0), 3: Number(s.infants || 0) }; }
-  function perPaxOffered(r) {
-    const out = { 1: 0, 2: 0, 3: 0 };
-    const total = offered(r);
-    const s = state.search || {};
-    const sc = { 1: Number(s.adults || 1), 2: Number(s.children || 0), 3: Number(s.infants || 0) };
-    let pubSum = 0; const pub = {};
-    (r && r.FareBreakdown || []).forEach((fb) => {
-      const t = Number(fb.PassengerType); const n = Number(fb.PassengerCount || sc[t] || 1) || 1;
-      pub[t] = (Number(fb.BaseFare || 0) + Number(fb.Tax || 0) + Number(fb.OtherCharges || 0)) / n;
-      pubSum += pub[t] * (sc[t] || 0);
-    });
-    if (!pubSum) { const n = sc[1] + sc[2] + sc[3] || 1; out[1] = out[2] = out[3] = total / n; return out; }
-    [1, 2, 3].forEach((t) => { out[t] = pub[t] ? total * pub[t] / pubSum : 0; });
-    return out;
-  }
-  function countriesOf(r) {
-    const set = new Set();
-    iterSegs(r.Segments || []).forEach((x) => {
-      [x.Origin, x.Destination].forEach((n) => { const c = n && (n.Airport ? n.Airport.CountryCode : n.CountryCode); if (c) set.add(String(c).toUpperCase()); });
-    });
-    return set;
-  }
-  function isDomestic(r) { const c = countriesOf(r); return c.size > 0 && [...c].every((x) => x === "IN"); }
-  function cabinOf(r) {
-    const codes = iterSegs(r.Segments || []).map((x) => Number(x.CabinClass || (x.Airline && x.Airline.CabinClass) || 0)).filter(Boolean);
-    const code = codes.length ? Math.max.apply(null, codes) : Number(state.search && state.search.cabin || 2);
-    if (code === 6) return "first";
-    if (code === 4 || code === 5) return "business";
-    if (code === 3) return "premium";
-    return "economy";
-  }
-  function flyingMinutes(r) {
-    const trips = {};
-    iterSegs(r.Segments || []).forEach((x) => { const t = Number(x.TripIndicator || 1); trips[t] = (trips[t] || 0) + (Number(x.Duration || 0) || 0); });
-    const v = Object.values(trips);
-    return v.length ? Math.max.apply(null, v) : 0;
-  }
-  function feeRule(r) {
-    if (isDomestic(r)) return { fixed: 500 };
-    const cabin = cabinOf(r);
-    if (cabin === "first") return { pct: 3, min: 5000, max: 15000 };
-    if (cabin === "business") return { pct: 3, min: 3000, max: 10000 };
-    if (cabin === "premium") return { pct: 5, min: 1500 };
-    const mins = flyingMinutes(r);
-    const pct = mins && mins < 240 ? 5 : 8;
-    return { pct: pct, min: 1000 };
-  }
-  function feeForFare(rule, fare) {
-    if (rule.fixed) return rule.fixed;
-    let v = Math.round(fare * rule.pct / 100);
-    if (rule.min && v < rule.min) v = rule.min;
-    if (rule.max && v > rule.max) v = rule.max;
-    return v;
-  }
-  function custFare(r) { const f = (r && r.Fare) || {}; const pub = Number(f.PublishedFare || 0), sf = Number(f.ServiceFee || 0), off = Number(f.OfferedFare || 0); let v = pub - sf; if (!(v > 0)) v = pub || off; if (off > 0 && v < off) v = off; return v; }
-  function charges() {
-    const r = state.quote || state.chosen || {};
-    const fare = offered(r);
-    const extras = state.extras || 0;
-    const rule = feeRule(r);
-    const per = perPaxOffered(r);
-    const c = fullCounts();
-    let fee = 0;
-    [1, 2, 3].forEach((t) => {
-      if (!c[t]) return;
-      fee += feeForFare(rule, per[t]) * c[t];
-    });
-    return { fare: fare, extras: extras, fee: fee, gst: 0, total: Math.round((fare + extras + fee) * 100) / 100 };
-  }
-  function displayOf(ch) {
-    const r = state.quote || state.chosen || {};
-    const fo = r.Fare || {};
-    const cf = custFare(r) || offered(r) || 1;
-    const ratio = ch.fare / cf;
-    const k3 = (fo.TaxBreakup || []).filter((t) => String(t.key || "").toUpperCase() === "K3").reduce((a, t) => a + Number(t.value || 0), 0) * ratio;
-    const base = Math.round(Number(fo.BaseFare || 0) * ratio * 100) / 100;
-    const k3r = Math.round(k3 * 100) / 100;
-    return { fare: base, k3gst: k3r, feeSurcharge: Math.round((ch.fare - base - k3r + ch.fee) * 100) / 100, extras: ch.extras || 0 };
-  }
-  function chargesHtml(ch) {
-    const row = (a, b) => '<div class="pay-row"><span>' + a + "</span><span>" + b + "</span></div>";
-    const d = displayOf(ch);
-    let h = '<section class="pay-summary" aria-label="Fare breakdown"><p class="eyebrow">Fare breakdown</p>';
-    h += row("Fare", inr(d.fare));
-    h += row("K3/GST", inr(d.k3gst));
-    h += row("Fee &amp; Surcharge", inr(d.feeSurcharge));
-    if (d.extras) h += row("Seat / meal / baggage", inr(d.extras));
-    h += '<div class="pay-total"><span>Total Amount</span><strong>' + inr(ch.total) + "</strong></div>";
-    h += '<p class="conv-note"><strong>*Convenience fees apply</strong></p>';
-    h += "</section>";
-    return h;
-  }
-
+  function offered(r) { return custFare(r); } // customer fare (published, without TBO's own service-fee line)
   function isDirect(r) {
     const segs = iterSegs(r.Segments);
     const trips = {};
@@ -429,8 +344,9 @@
         </div>
       </div>
       <div class="price">
-        <b>${inr(offered(r))}</b>
-        <small>offered fare · UAT</small>
+        <b>${inr(groupFare(r))}</b>
+        <small>${isGroup() ? "for all " + groupTotal() + " passengers (worked out from per-passenger fares)" : "total fare"}</small>
+        ${isGroup() && seatsLeft(r) != null && seatsLeft(r) < groupTotal() ? `<small class="seat-warn">Only ${seatsLeft(r)} seats shown as left</small>` : ""}
         <button type="button" class="cta" data-pick="${pickIndex}">Select</button>
       </div>
     </article>`;
@@ -441,13 +357,149 @@
     return [`${a} adult${a === 1 ? "" : "s"}`, c ? `${c} child${c === 1 ? "" : "ren"}` : "", i ? `${i} infant${i === 1 ? "" : "s"}` : ""].filter(Boolean).join(", ");
   }
 
+  /* ---------- group (10+) and convenience fee ---------- */
+  function isGroup() { const g = state.search && state.search.group; return !!(g && g.parts && g.parts.length > 1); }
+  function fullCounts() { const s = state.search || {}; return { 1: Number(s.adults || 1), 2: Number(s.children || 0), 3: Number(s.infants || 0) }; }
+  function groupTotal() { const c = fullCounts(); return c[1] + c[2] + c[3]; }
+  // Offered fare for ONE passenger of each type. TBO gives the offered fare only as a total, so it is
+  // shared out by each type's published fare (base + tax + other charges) from FareBreakdown.
+  function perPaxOffered(r) {
+    const out = { 1: 0, 2: 0, 3: 0 };
+    const total = offered(r);
+    const s = state.search || {};
+    const g = isGroup() ? state.search.group.searchedWith : { adults: Number(s.adults || 1), children: Number(s.children || 0), infants: Number(s.infants || 0) };
+    const sc = { 1: g.adults, 2: g.children, 3: g.infants };
+    let pubSum = 0; const pub = {};
+    (r && r.FareBreakdown || []).forEach((fb) => {
+      const t = Number(fb.PassengerType); const n = Number(fb.PassengerCount || sc[t] || 1) || 1;
+      pub[t] = (Number(fb.BaseFare || 0) + Number(fb.Tax || 0) + Number(fb.OtherCharges || 0)) / n;
+      pubSum += pub[t] * (sc[t] || 0);
+    });
+    if (!pubSum) { const n = sc[1] + sc[2] + sc[3] || 1; out[1] = out[2] = out[3] = total / n; return out; }
+    [1, 2, 3].forEach((t) => { out[t] = pub[t] ? total * pub[t] / pubSum : 0; });
+    return out;
+  }
+  function groupFare(r) {
+    if (!r) return 0;
+    if (!isGroup()) return offered(r);
+    const per = perPaxOffered(r); const c = fullCounts();
+    return Math.round(per[1] * c[1] + per[2] * c[2] + per[3] * c[3]);
+  }
+  function seatsLeft(r) {
+    const n = iterSegs(r.Segments || []).map((x) => Number(x.NoOfSeatAvailable)).filter((x) => Number.isFinite(x) && x > 0);
+    return n.length ? Math.min.apply(null, n) : null;
+  }
+  // Recorded markup rules: domestic ₹500 per ticket (2 Nov 2026); international commission by cabin (11 Nov 2026).
+  const FEE_GST_RATE = 0; // No extra 18% on our commission. Commission is included in Fee & Surcharge.
+  function countriesOf(r) {
+    const set = new Set();
+    iterSegs(r.Segments || []).forEach((x) => {
+      [x.Origin, x.Destination].forEach((n) => { const c = n && (n.Airport ? n.Airport.CountryCode : n.CountryCode); if (c) set.add(String(c).toUpperCase()); });
+    });
+    return set;
+  }
+  function isDomestic(r) { const c = countriesOf(r); return c.size > 0 && [...c].every((x) => x === "IN"); }
+  function cabinOf(r) {
+    const codes = iterSegs(r.Segments || []).map((x) => Number(x.CabinClass || x.Airline && x.Airline.CabinClass || 0)).filter(Boolean);
+    const code = codes.length ? Math.max.apply(null, codes) : Number(state.search && state.search.cabin || 2);
+    if (code === 6) return "first";
+    if (code === 4 || code === 5) return "business";
+    if (code === 3) return "premium";
+    return "economy";
+  }
+  // Longest one-way flying time (sum of the airline's segment durations, minutes).
+  function flyingMinutes(r) {
+    const trips = {};
+    iterSegs(r.Segments || []).forEach((x) => { const t = Number(x.TripIndicator || 1); trips[t] = (trips[t] || 0) + (Number(x.Duration || 0) || 0); });
+    const v = Object.values(trips);
+    return v.length ? Math.max.apply(null, v) : 0;
+  }
+  const CABIN_NAME = { economy: "Economy", premium: "Premium Economy", business: "Business", first: "First" };
+  function feeRule(r) {
+    if (isDomestic(r)) return { domestic: true, label: "Domestic · ₹500 per ticket", fixed: 500 };
+    const cabin = cabinOf(r);
+    if (cabin === "first") return { label: "International First · 3% (min ₹5,000, max ₹15,000)", pct: 3, min: 5000, max: 15000 };
+    if (cabin === "business") return { label: "International Business · 3% (min ₹3,000, max ₹10,000)", pct: 3, min: 3000, max: 10000 };
+    if (cabin === "premium") return { label: "International Premium Economy · 5% (min ₹1,500)", pct: 5, min: 1500 };
+    const mins = flyingMinutes(r);
+    const pct = mins && mins < 240 ? 5 : 8;
+    return { label: "International Economy · " + pct + "% (" + (pct === 5 ? "under 4 hours" : "4 hours or more") + ", min ₹1,000)", pct: pct, min: 1000 };
+  }
+  function feeForFare(rule, fare) {
+    if (rule.fixed) return rule.fixed;
+    let v = Math.round(fare * rule.pct / 100);
+    if (rule.min && v < rule.min) v = rule.min;
+    if (rule.max && v > rule.max) v = rule.max;
+    return v;
+  }
+  function custFare(r) { const f = (r && r.Fare) || {}; const pub = Number(f.PublishedFare || 0), sf = Number(f.ServiceFee || 0), off = Number(f.OfferedFare || 0); let v = pub - sf; if (!(v > 0)) v = pub || off; if (off > 0 && v < off) v = off; return v; }
+  function charges() {
+    const r = state.quote || state.chosen || {};
+    const fare = groupFare(r);
+    const extras = state.extras || 0;
+    const rule = feeRule(r);
+    const per = perPaxOffered(r);
+    const c = fullCounts();
+    const lines = [];
+    let fee = 0;
+    [[1, "adult"], [2, "child"], [3, "infant"]].forEach(([t, name]) => {
+      if (!c[t]) return;
+      const each = feeForFare(rule, per[t]);
+      fee += each * c[t];
+      lines.push(c[t] + " " + name + (c[t] === 1 ? "" : (name === "child" ? "ren" : "s")) + " × " + inr(each));
+    });
+    const gst = Math.round(fee * FEE_GST_RATE / 100);
+    return { fare: fare, extras: extras, rule: rule, fee: fee, feeLines: lines, gst: gst, total: Math.round((fare + extras + fee + gst) * 100) / 100 };
+  }
+  // Customer layout, same as our tickets/invoices: Fare · K3/GST · Fee & Surcharge · Total Amount.
+  function chargesHtml(ch, opts) {
+    opts = opts || {};
+    const row = (a, b, cls) => '<div class="pay-row' + (cls ? " " + cls : "") + '"><span>' + a + "</span><span>" + b + "</span></div>";
+    const d = ch.display || displayOf(ch);
+    let h = '<section class="pay-summary" aria-label="Fare breakdown"><p class="eyebrow">Fare breakdown</p>';
+    if (opts.service) h += row("Journey", esc(opts.service));
+    h += row("Fare" + (isGroup() ? "<small>" + groupTotal() + " passengers</small>" : ""), inr(d.fare));
+    h += row("K3/GST", inr(d.k3gst));
+    h += row("Fee &amp; Surcharge", inr(d.feeSurcharge));
+    if (d.extras) h += row("Seat / meal / baggage", inr(d.extras));
+    h += '<div class="pay-total"><span>Total Amount</span><strong>' + inr(ch.total) + "</strong></div>";
+    h += '<p class="conv-note"><strong>*Convenience fees apply</strong></p>';
+    h += "</section>";
+    return h;
+  }
+  function displayOf(ch) {
+    const r = state.quote || state.chosen || {};
+    const fo = r.Fare || {};
+    const cf = custFare(r) || 1;
+    const ratio = ch.fare / cf;
+    const k3 = (fo.TaxBreakup || []).filter((t) => String(t.key || "").toUpperCase() === "K3").reduce((a, t) => a + Number(t.value || 0), 0) * ratio;
+    const base = Math.round(Number(fo.BaseFare || 0) * ratio * 100) / 100;
+    const k3r = Math.round(k3 * 100) / 100;
+    return { fare: base, k3gst: k3r, feeSurcharge: Math.round((ch.fare - base - k3r + ch.fee + ch.gst) * 100) / 100, extras: ch.extras || 0 };
+  }
+  function amountsHtml(g) {
+    if (!g || g.paid == null) return "";
+    const row = (a, b) => '<div class="pay-row"><span>' + a + "</span><span>" + b + "</span></div>";
+    if (g.ok) return '<section class="pay-summary">' + row("Total Amount paid", inr(g.paid)) + "</section>";
+    return '<section class="pay-summary">' + row("Amount paid", inr(g.paid)) + row("Amount for the bookings that went through", inr(g.bookedAmount || 0)) +
+      '<div class="pay-total"><span>Refund due to you</span><strong>' + inr(g.refundDue || 0) + '</strong></div><p class="small">The refund goes back to the same payment method. Our team has been told.</p></section>';
+  }
+  function groupPlanHtml() {
+    if (!isGroup()) return "";
+    const parts = state.search.group.parts;
+    return '<div class="group-plan"><p class="eyebrow">Group of ' + groupTotal() + '</p><p>TBO allows up to 9 passengers in one booking, so we will book your group as <strong>' + parts.length + ' linked bookings on the same flight</strong>: ' +
+      parts.map((p, i) => "Booking " + (i + 1) + ": " + paxSummary(p)).join(" · ") + '. Each infant stays in the same booking as an adult. You will get one PNR per booking.</p>' +
+      '<p class="small">The group fare is worked out from the per-passenger fares. The airline confirms each booking\u2019s price just before booking; if the total goes up we ask you first.</p></div>';
+  }
+
   function renderResults() {
     const { combined } = state.lists || { combined: state.results };
     let list = combined && combined.length ? combined : state.results;
     list = applyFilters(list);
-    $("resultsTitle").textContent = `${list.length} test itinerar${list.length === 1 ? "y" : "ies"}`;
+    $("resultsTitle").textContent = `${list.length} flight${list.length === 1 ? "" : "s"} found`;
     const s = state.search || {};
     $("resultsLead").textContent = `${s.origin || ""} → ${s.dest || ""} · ${s.dep || ""}${s.ret ? " / " + s.ret : ""} · ${paxSummary(s)}`;
+    if (state.returnNote) $("resultsLead").textContent += " — " + state.returnNote;
     $("filters").innerHTML = [
       ["lcc", "LCC only"],
       ["gds", "GDS / full service"],
@@ -704,10 +756,9 @@
   function paxTemplate() {
     const s = state.search || { adults: 1, children: 0, infants: 0 };
     const rows = [];
-    for (let i = 0; i < s.adults; i++) rows.push({ PaxType: 1, Title: i ? "Mrs" : "Mr", FirstName: "Test", LastName: "Adult" + (i ? "two" : "one"), Gender: i ? 2 : 1, DateOfBirth: "1988-03-1" + (i % 9), IsLeadPax: i === 0 });
-    for (let i = 0; i < s.children; i++) rows.push({ PaxType: 2, Title: "Mstr", FirstName: "Test", LastName: "Child" + (i + 1), Gender: 1, DateOfBirth: "2018-06-0" + (i + 1), IsLeadPax: false });
-    for (let i = 0; i < s.infants; i++) rows.push({ PaxType: 3, Title: "Mstr", FirstName: "Test", LastName: "Infant" + (i + 1), Gender: 1, DateOfBirth: "2025-08-0" + (i + 1), IsLeadPax: false });
-    // SpiceJet distinct names already unique
+    for (let i = 0; i < s.adults; i++) rows.push({ PaxType: 1, Title: "Mr", FirstName: "", LastName: "", Gender: 1, DateOfBirth: "", IsLeadPax: i === 0 });
+    for (let i = 0; i < s.children; i++) rows.push({ PaxType: 2, Title: "Mstr", FirstName: "", LastName: "", Gender: 1, DateOfBirth: "", IsLeadPax: false });
+    for (let i = 0; i < s.infants; i++) rows.push({ PaxType: 3, Title: "Mstr", FirstName: "", LastName: "", Gender: 1, DateOfBirth: "", IsLeadPax: false });
     return rows;
   }
 
@@ -741,13 +792,16 @@
               <option value="2" ${p.Gender===2?"selected":""}>Female</option>
             </select>
           </label>
-          <label>First name<input name="FirstName_${i}" value="${p.FirstName || ""}" required /></label>
-          <label>Last name<input name="LastName_${i}" value="${p.LastName || ""}" required /></label>
-          <label>Date of birth<input name="DateOfBirth_${i}" type="date" value="${(specialFare()==="5" && p.PaxType===1 ? "1958-04-1" + (i % 9) : (p.DateOfBirth||"")).slice(0,10)}" ${p.PaxType!==1 || specialFare()==="5" ?"required":""} /></label>
+          <label>First name<input name="FirstName_${i}" value="${esc(p.FirstName || "")}" required /></label>
+          <label>Last name<input name="LastName_${i}" value="${esc(p.LastName || "")}" required /></label>
+          <label>Date of birth<input name="DateOfBirth_${i}" type="date" value="${esc((p.DateOfBirth||"").slice(0,10))}" ${p.PaxType!==1 || specialFare()==="5" ?"required":""} /></label>
           ${p.PaxType===1 && i===0 ? `
-          <label>Phone<input name="ContactNo_${i}" value="9940299543" required /></label>
-          <label>Email<input name="Email_${i}" type="email" value="sarvadharatravels@gmail.com" required /></label>
-          <label class="w2">Address<input name="AddressLine1_${i}" value="Test Address, Chennai" /></label>
+          <label>Country code<input name="CellCountryCode_${i}" value="${esc(p.CellCountryCode || "")}" placeholder="+91" inputmode="tel" required autocomplete="tel-country-code" /></label>
+          <label>Mobile number<input name="ContactNo_${i}" value="${esc(p.ContactNo || "")}" inputmode="numeric" required autocomplete="tel-national" /></label>
+          <label class="w2">Email<input name="Email_${i}" type="email" value="${esc(p.Email || "")}" required autocomplete="email" /></label>
+          <label class="w2">Address<input name="AddressLine1_${i}" value="${esc(p.AddressLine1 || "")}" required autocomplete="street-address" /></label>
+          <label>City<input name="City_${i}" value="${esc(p.City || "")}" required autocomplete="address-level2" /></label>
+          <p class="pay-privacy w2">Please type your country code with + (for example +91, +971, +44). Your booking details, WhatsApp updates and a day-before travel reminder go to this number and email.</p>
           ` : ""}
           ${idField(p, i)}
           ${flags.panRequired && p.PaxType===1 ? `<label>PAN<input name="PAN_${i}" placeholder="Required for this fare" /></label>` : ""}
@@ -761,11 +815,11 @@
       <fieldset class="pax-card">
         <h3>GST details (required)</h3>
         <div class="pax-grid">
-          <label>GST number<input name="GSTNumber" value="33ARVPY1906F1ZF" required /></label>
-          <label>Company name<input name="GSTCompanyName" value="SarvadharaSai Enterprises" required /></label>
-          <label class="w2">Company address<input name="GSTCompanyAddress" value="Chennai, Tamil Nadu, India" /></label>
-          <label>GST email<input name="GSTCompanyEmail" value="sarvadharatravels@gmail.com" /></label>
-          <label>GST phone<input name="GSTCompanyContactNumber" value="9940299543" /></label>
+          <label>GST number<input name="GSTNumber" value="" required placeholder="Your company GSTIN" /></label>
+          <label>Company name<input name="GSTCompanyName" value="" required /></label>
+          <label class="w2">Company address<input name="GSTCompanyAddress" value="" /></label>
+          <label>GST email<input name="GSTCompanyEmail" value="" /></label>
+          <label>GST phone<input name="GSTCompanyContactNumber" value="" /></label>
         </div>
       </fieldset>` : "");
   }
@@ -789,14 +843,14 @@
         Gender: Number(fd.get("Gender_" + i)),
         DateOfBirth: fd.get("DateOfBirth_" + i),
         IsLeadPax: i === 0,
-        ContactNo: fd.get("ContactNo_" + i) || fd.get("ContactNo_0") || "9940299543",
-        Email: fd.get("Email_" + i) || fd.get("Email_0") || "sarvadharatravels@gmail.com",
-        AddressLine1: fd.get("AddressLine1_" + i) || fd.get("AddressLine1_0") || "Test Address, Chennai",
-        City: "Chennai",
+        ContactNo: String(fd.get("ContactNo_" + i) || fd.get("ContactNo_0") || "").replace(/[\s()-]/g, ""),
+        Email: String(fd.get("Email_" + i) || fd.get("Email_0") || "").trim(),
+        AddressLine1: String(fd.get("AddressLine1_" + i) || fd.get("AddressLine1_0") || "").trim(),
+        City: String(fd.get("City_" + i) || fd.get("City_0") || "").trim(),
         CountryCode: "IN",
         CountryName: "India",
         Nationality: "IN",
-        CellCountryCode: "+91",
+        CellCountryCode: String(fd.get("CellCountryCode_" + i) || fd.get("CellCountryCode_0") || "").replace(/\s/g, ""),
         PAN: fd.get("PAN_" + i) || undefined,
         PassportNo: fd.get("PassportNo_" + i) || undefined,
         PassportExpiry: fd.get("PassportExpiry_" + i) || undefined,
@@ -835,16 +889,16 @@
     if (f.isPriceChanged) {
       $("priceAlert").hidden = false;
       $("priceAlert").textContent = `The fare has changed${f.previousFare != null ? " from " + inr(f.previousFare) : ""} to ${inr(f.newFare)}. Please review and continue only if you accept the new price.`;
-      sarathiSay("The airline has re-priced this fare since we first listed it. This sometimes happens on UAT. Please look at the new amount; we will only continue if you are comfortable with it.");
+      sarathiSay("The airline has re-priced this fare since we first listed it. Please look at the new amount; we will only continue if you are comfortable with it.");
     }
     if (f.isTimeChanged) {
       $("priceAlert").hidden = false;
       $("priceAlert").textContent = ( $("priceAlert").textContent + " The timings have also changed.").trim();
     }
     $("quoteCard").innerHTML = r ? renderCard(r, 0, -1).replace(/<button[\s\S]*?<\/button>/, "") +
-      `${f.fareFamily ? `<p class="lead" style="margin-top:10px"><strong>Fare:</strong> ${esc(titleCase(f.fareFamily))}${f.upsell ? " (upgraded fare)" : ""}</p>` : ""}<p class="lead" style="margin-top:10px">${f.isLcc ? "This is an LCC fare. After a simulated UAT payment (no money is charged), confirming will ticket it on UAT." : "This is a GDS / non-LCC fare. After a simulated UAT payment (no money is charged), confirming will place a hold (Book), not a live ticket."}
+      `${f.fareFamily ? `<p class="lead" style="margin-top:10px"><strong>Fare:</strong> ${esc(titleCase(f.fareFamily))}${f.upsell ? " (upgraded fare)" : ""}</p>` : ""}<p class="lead" style="margin-top:10px">Your ticket is issued right after your payment is confirmed.
       ${f.panRequired ? " PAN is required." : ""} ${f.passportRequired ? " Passport is required." : ""} ${f.isGstMandatory ? " GST details are required." : ""}</p>` : "";
-    if (r) $("quoteCard").insertAdjacentHTML("beforeend", chargesHtml(charges()));
+    if (r) $("quoteCard").insertAdjacentHTML("beforeend", groupPlanHtml() + chargesHtml(charges()));
   }
 
   function renderReview() {
@@ -856,8 +910,9 @@
         ${state.flags?.fareFamily ? `<p><strong>Fare:</strong> ${esc(titleCase(state.flags.fareFamily))}</p>` : ""}
         <p><strong>Passengers:</strong> ${pax}</p>
         ${ssrSummaryLines().length ? `<p><strong>Special requests (sent with the booking):</strong></p><ul class="sr-list">${ssrSummaryLines().map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : ""}
+        ${groupPlanHtml()}
         ${chargesHtml(charges())}
-        <p class="lead">UAT only. Next is a simulated payment step for TBO — no money will be charged.</p>
+        <p class="lead">Next: secure payment. Your ticket is issued as soon as the payment is confirmed.</p>
       </div>`;
   }
 
@@ -876,7 +931,26 @@
     setTimeout(() => { box.innerHTML = ""; }, 3200);
   }
 
+  function renderGroupPass() {
+    const g = state.group; const s = state.search || {};
+    $("confirmTitle").textContent = g.ok ? "Your group journey is booked!" : "Your group is only partly booked";
+    $("sarathiFarewell").hidden = !g.ok;
+    const rows = g.parts.map((p) => "<tr><td>Booking " + p.part + "</td><td>" + (p.ok ? "<strong>" + esc(p.pnr || "pending") + "</strong>" : "—") + "</td><td>" + (p.ok ? esc(String(p.bookingId || "")) : "") + "</td><td>" + p.passengers.length + "</td><td class='" + (p.ok ? "ok" : "bad") + "'>" + (p.ok ? (p.ticketed ? "Ticketed" : "Confirmed · ticket being issued") : (p.notAttempted ? "Not booked (stopped after an earlier failure)" : "Failed: " + esc(p.error || ""))) + "</td></tr>").join("");
+    $("boardPass").innerHTML = '<span class="holo-shimmer" aria-hidden="true"></span>' +
+      '<span class="stamp">' + (g.ok ? "Group booked" : "Partly booked") + '</span>' +
+      '<p class="eyebrow">Group booking · ' + groupTotal() + ' passengers</p><h3>' + esc((s.origin || "") + " → " + (s.dest || "")) + '</h3>' +
+      (g.ok ? "" : '<p class="form-err"><strong>Your group is NOT fully booked.</strong> ' + esc(g.error) + ' Please contact us before travelling.</p>') +
+      '<p>Reference: ' + esc(g.reference || "") + ' · ' + esc(s.dep || "") + (s.ret ? " · " + esc(s.ret) : "") + '</p>' +
+      '<table class="group-table"><thead><tr><th>Booking</th><th>PNR</th><th>Booking ID</th><th>Passengers</th><th>Status</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+      amountsHtml(g) +
+      '';
+    $("releaseBtn").hidden = true;
+    if (window.__svNotices) window.__svNotices.render(); // LOCAL PREVIEW: shows messages, sends nothing
+  }
   function renderPass() {
+    if (state.group) return renderGroupPass();
+    $("confirmTitle").textContent = "Your journey is confirmed!";
+    $("sarathiFarewell").hidden = false;
     const b = state.booking || {};
     const itin = b.FlightItinerary || b.booking || b;
     const pnr = state.pnr || itin.PNR || b.PNR || "—";
@@ -885,7 +959,7 @@
     $("boardPass").innerHTML = `
       <span class="holo-shimmer" aria-hidden="true"></span>
       ${SEAL("sv-seal--pass")}
-      <span class="stamp">${state.isLcc ? "UAT ticketed" : "UAT hold"}</span>
+      <span class="stamp">${state.ticketed === false ? "Confirmed" : "Ticketed"}</span>
       <p class="eyebrow">The Sarvadhara Path</p>
       <h3>Boarding folio</h3>
       <dl>
@@ -893,26 +967,27 @@
         <div><dt>Booking ID</dt><dd>${id}</dd></div>
         <div><dt>Route</dt><dd>${s.origin || ""} → ${s.dest || ""}</dd></div>
         <div><dt>Dates</dt><dd>${s.dep || ""}${s.ret ? " · " + s.ret : ""}</dd></div>
-        <div><dt>Type</dt><dd>${state.isLcc ? "LCC ticket (UAT)" : "Non-LCC hold (Book)"}</dd></div>
-        <div><dt>Total Amount</dt><dd>${inr(charges().total)}</dd></div>
+        <div><dt>Status</dt><dd>${state.ticketed === false ? "Confirmed · ticket being issued" : "Ticket issued"}</dd></div>
+        <div><dt>Total Amount paid</dt><dd>${inr(state.paidAmount || 0)}</dd></div>
       </dl>
       ${ssrSummaryLines().length ? `<p class="eyebrow" style="margin-top:12px">Special requests on this booking</p><ul class="sr-list">${ssrSummaryLines().map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : ""}
       ${state.ssrDenied ? `<p class="form-err">The airline did not confirm some requests${state.ssrMessage ? ": " + esc(state.ssrMessage) : ""}.</p>` : ""}
-      <p class="lead" style="margin-top:14px">This is a test booking on TBO staging. It is not a live ticket. ${state.payment && state.payment.verified ? "A simulated UAT payment was recorded. No money was charged." : "No money was charged."}</p>
+      <p class="lead" style="margin-top:14px">Your booking details and invoice are sent to your email. Questions? WhatsApp +91 99402 99543.</p>
       <p class="farewell">Go gently. The path is yours — Sarathi, for Sarvadhara.</p>`;
-    $("releaseBtn").hidden = !!state.isLcc;
+    $("releaseBtn").hidden = true;
+    if (window.__svNotices) window.__svNotices.render(); // LOCAL PREVIEW: shows messages, sends nothing
   }
 
   /* ---------- Sarathi ---------- */
   const SX = {
-    login: `${greeting()}. I am Sarathi. Welcome to our TBO test desk — no live tickets, and no real money is ever charged.`,
+    login: `${greeting()}. I am Sarathi. Welcome to Sarvadhara Travels.`,
     search: `${greeting()}. Watch the seal open into the gold arc — that is the Sarvadhara Path. Choose one way, return, or special return, then airports and dates.`,
-    results: "These cards are live UAT inventory. LCC fares ticket directly. GDS fares are held with Book. Use the gold chips to filter.",
+    results: "These are live fares. Use the gold chips to filter, then pick the flight that suits you.",
     quote: "I have re-priced this fare. If the price changed, please read the amber note before you continue.",
     ssr: "If TBO offers a seat map, start with a seat near the front or over the wing for an easier walk. Aisle seats are kind if you may need to move. Some special fares require a free meal or seat.",
     pax: "Enter passenger details carefully. Children and infants need a date of birth. SpiceJet needs distinct names. I will check the rules before we book.",
-    review: "One last look. Next is a Razorpay test payment — never a live charge. Then I will Ticket an LCC, or Book (hold) a non-LCC flight.",
-    pay: "This payment step is simulated for TBO UAT. No money will be charged. It only shows how checkout will feel, so the certification desk can follow the path.",
+    review: "One last look at your journey. Next is the secure payment page.",
+    pay: "Here is your fare breakdown. Pay securely with Razorpay; your ticket is issued once the payment is confirmed.",
     confirm: "Your journey is confirmed! Wishing you a wonderful trip. Go gently — Sarathi, for Sarvadhara.",
   };
   function sarathiSay(text) {
@@ -924,12 +999,34 @@
     log.scrollTop = log.scrollHeight;
   }
   function sarathiFor(step) {
+    if (step === "confirm" && state.group && !state.group.ok) { sarathiSay(state.group.error); return; }
     if (SX[step]) sarathiSay(SX[step]);
   }
 
   /* ---------- passenger limit (TBO: max 9 per journey, infants included) ---------- */
-  const MAX_PAX = 9;
-  const PAX_HELP = "Maximum 9 passengers per booking. For groups of 10 or more, please contact us.";
+  const MAX_PAX = 9;          // TBO limit for one booking
+  const MAX_GROUP = 36;       // bigger groups are split automatically into bookings of up to 9
+  function splitGroup(adults, children, infants) {
+    const total = adults + children + infants;
+    if (total <= MAX_PAX) return [{ adults: adults, children: children, infants: infants }];
+    const even = (n, k) => Array.from({ length: k }, (_, i) => Math.floor(n / k) + (i < n % k ? 1 : 0));
+    for (let k = Math.ceil(total / MAX_PAX); k <= adults; k++) {
+      const A = even(adults, k), I = even(infants, k);
+      if (I.some((x, i) => x > A[i])) continue;
+      const cap = A.map((a, i) => MAX_PAX - a - I[i]);
+      const C = new Array(k).fill(0);
+      let left = children;
+      while (left > 0) {
+        let best = -1;
+        for (let i = 0; i < k; i++) if (C[i] < cap[i] && (best < 0 || C[i] < C[best])) best = i;
+        if (best < 0) break;
+        C[best]++; left--;
+      }
+      if (left > 0) continue;
+      return A.map((a, i) => ({ adults: a, children: C[i], infants: I[i] }));
+    }
+    return null;
+  }
   function paxCounts() {
     return {
       adults: Number($("adultsSel").value || 1),
@@ -940,7 +1037,8 @@
   function paxError(c) {
     if (c.adults < 1) return "At least one adult is required.";
     if (c.infants > c.adults) return "Each infant must travel with an adult (no more infants than adults).";
-    if (c.adults + c.children + c.infants > MAX_PAX) return `A booking can have at most ${MAX_PAX} passengers in total (adults, children and infants). ${PAX_HELP}`;
+    if (c.adults + c.children + c.infants > MAX_GROUP) return "A group can have at most " + MAX_GROUP + " passengers (adults, children and infants). For bigger groups, please contact us.";
+    if (!splitGroup(c.adults, c.children, c.infants)) return "Groups of 10 or more are booked as linked bookings of up to 9, and each booking needs at least one adult. Please add adults.";
     return "";
   }
   function fillSel(sel, min, max, value) {
@@ -957,22 +1055,20 @@
   function syncPax(changed, msg) {
     const c = paxCounts();
     c.infants = Math.min(c.infants, c.adults);
-    // Options are limited so the total (adults + children + infants) never exceeds 9
-    // and infants never exceed adults.
-    c.adults = fillSel($("adultsSel"), 1, Math.max(1, MAX_PAX - c.children - c.infants), c.adults);
-    c.children = fillSel($("childrenSel"), 0, Math.max(0, MAX_PAX - c.adults - c.infants), c.children);
-    c.infants = fillSel($("infantsSel"), 0, Math.max(0, Math.min(c.adults, MAX_PAX - c.adults - c.children)), c.infants);
-    c.adults = fillSel($("adultsSel"), 1, Math.max(1, MAX_PAX - c.children - c.infants), c.adults);
-    c.children = fillSel($("childrenSel"), 0, Math.max(0, MAX_PAX - c.adults - c.infants), c.children);
+    c.adults = fillSel($("adultsSel"), 1, Math.max(1, MAX_GROUP - c.children - c.infants), c.adults);
+    c.children = fillSel($("childrenSel"), 0, Math.max(0, MAX_GROUP - c.adults - c.infants), c.children);
+    c.infants = fillSel($("infantsSel"), 0, Math.max(0, Math.min(c.adults, MAX_GROUP - c.adults - c.children)), c.infants);
+    c.adults = fillSel($("adultsSel"), 1, Math.max(1, MAX_GROUP - c.children - c.infants), c.adults);
+    c.children = fillSel($("childrenSel"), 0, Math.max(0, MAX_GROUP - c.adults - c.infants), c.children);
     const total = c.adults + c.children + c.infants;
+    const parts = splitGroup(c.adults, c.children, c.infants);
     const count = $("paxCount");
-    count.textContent = total >= MAX_PAX
-      ? `${total} of ${MAX_PAX} passengers — the maximum for one booking`
-      : `${total} of ${MAX_PAX} passengers`;
-    count.classList.toggle("full", total >= MAX_PAX);
+    count.textContent = total <= MAX_PAX
+      ? total + " passenger" + (total === 1 ? "" : "s") + " · one booking"
+      : (parts ? total + " passengers · booked for you as " + parts.length + " linked bookings (" + parts.map((p) => p.adults + p.children + p.infants).join(" + ") + ") on the same flight" : total + " passengers");
+    count.classList.toggle("full", total > MAX_PAX);
     const warn = $("paxWarn");
-    let text = msg || "";
-    if (!text && total >= MAX_PAX && changed) text = "You have reached 9 passengers. For groups of 10 or more, please contact us.";
+    let text = msg || (parts ? "" : paxError(c));
     warn.textContent = text;
     warn.hidden = !text;
     return c;
@@ -1016,16 +1112,25 @@
       syncPax(null, paxMsg);
       return;
     }
-    showLoading("Sarathi is scanning the skies…");
+    showLoading("Sarathi is scanning the skies…", "search");
     sarathiSay("Sarathi is scanning the skies for this route. A moment, please.");
     try {
-      const res = await api("/search", payload);
+      let res = await api("/search", payload);
+      state.returnNote = "";
+      // Live: when airlines price each way separately (domestic return), one card would buy only one way.
+      // Search the onward flight as one-way and ask the customer to book the return as a second booking.
+      if (state.live && res && res.ok && Number(payload.journeyType) === 2 && Array.isArray(res.results) && res.results.length >= 2 && Array.isArray(res.results[0]) && Array.isArray(res.results[1])) {
+        const retDate = payload.returnDate;
+        res = await api("/search", Object.assign({}, payload, { journeyType: 1, returnDate: "" }));
+        state.returnNote = "Return trips within India are issued as two separate tickets. Book this onward flight first; after it is confirmed, choose Book another flight to book your return " + payload.dest + " to " + payload.origin + (retDate ? " on " + retDate : "") + ".";
+      }
       hideLoading();
       if (!res.ok) { $("searchErr").textContent = res.error || "Search failed."; if (res.paxLimit) syncPax(null, res.error); if (res.timeout) sarathiSay("The search timed out. Try a slightly different date."); return; }
       state.search = res.search || payload;
       if (state.search.fareType == null) state.search.fareType = payload.fareType;
       state.filters.corporate = String(payload.fareType) === "corporate";
       state.pax = [];
+      state.group = null; state.payRef = null;
       state.lists = combinedOrSeparate(res.results);
       state.results = state.lists.combined.length ? state.lists.combined : [...(state.lists.ob||[]), ...(state.lists.ib||[])];
       if (res.traceAt) startTraceClock(res.traceAt, res.traceTtlMs);
@@ -1039,12 +1144,12 @@
             next.push(n.toISOString().slice(0, 10));
           }
         }
-        $("searchErr").innerHTML = `I could not find test inventory for that search.${next.length ? " You could try <button type=\"button\" class=\"text-btn alt-date\" data-date=\"${next[0]}\">${next[0]}</button>, <button type=\"button\" class=\"text-btn alt-date\" data-date=\"${next[1]}\">${next[1]}</button> or <button type=\"button\" class=\"text-btn alt-date\" data-date=\"${next[2]}\">${next[2]}</button>." : " Try another date, airline source, or special return."}`;
+        $("searchErr").innerHTML = `I could not find flights for that search.${next.length ? " You could try <button type=\"button\" class=\"text-btn alt-date\" data-date=\"${next[0]}\">${next[0]}</button>, <button type=\"button\" class=\"text-btn alt-date\" data-date=\"${next[1]}\">${next[1]}</button> or <button type=\"button\" class=\"text-btn alt-date\" data-date=\"${next[2]}\">${next[2]}</button>." : " Try another date, airline source, or special return."}`;
         $("searchErr").querySelectorAll(".alt-date").forEach((b) => b.addEventListener("click", () => {
           $("departInput").value = b.dataset.date;
           $("searchForm").requestSubmit();
         }));
-        sarathiSay("I am sorry — the UAT sky was empty for that combination. A day or two later often helps, or a different airline source. I am here when you are ready.");
+        sarathiSay("I am sorry — I could not find flights for that combination. A day or two later often helps, or a different airline source. I am here when you are ready.");
         return;
       }
       renderResults();
@@ -1194,6 +1299,12 @@
   }
 
   async function afterFareAccepted() {
+    if (isGroup()) {
+      state.ssr = null; state.ssrModel = null; state.ssrSel = []; state.extras = 0;
+      renderPaxForm(); showStep("pax");
+      sarathiSay("For a group, seats, meals and bags are added after booking, because each linked booking gets its own seat map.");
+      return;
+    }
     showLoading("Checking bags, meals and seats…");
     try {
       const ssr = await api("/ssr", { resultIndex: state.quote?.ResultIndex || state.chosen?.ResultIndex });
@@ -1210,66 +1321,82 @@
   }
 
 
+  const GATEWAYS = {
+    razorpay: { name: "Razorpay", note: "Cards, UPI, netbanking and wallets", available: true },
+    ccavenue: { name: "CCAvenue", note: "Coming soon", available: false },
+  }; // approved gateways only: Razorpay and CCAvenue
+  function serviceText() {
+    const s = state.search || {};
+    return (s.origin || "") + " → " + (s.dest || "") + (s.ret ? " (return)" : "") + " · " + (isGroup() ? groupTotal() + " passengers" : paxSummary(s));
+  }
+  function payPayload() { return { passengers: attachSsrToPax(readPaxForm()) }; }
   async function renderPay() {
     const panel = $("payPanel");
-    const bookBtn = $("payBookBtn");
     $("payErr").textContent = "";
     if ($("payCare")) $("payCare").innerHTML = "";
-    bookBtn.hidden = true;
-    const ch = charges();
-    const total = ch.total;
-    panel.innerHTML = `<div class="pay-step">
-      <p class="pay-sim-banner">Payment (simulated for TBO UAT) — no money will be charged</p>
-      ${SEAL("sv-seal--apex")}
-      <p class="eyebrow">The Sarvadhara Path</p>
-      <p class="lead">This step imitates a checkout so TBO can follow the booking path. It is not connected to live Razorpay or to any card network.</p>
-      ${chargesHtml(ch)}
-      <div class="rzp-sim" id="rzpSim">
-        <header>
-          <div><strong>Sarvadhara Travels</strong><small>Simulated checkout</small></div>
-          <div class="rzp-amt">${inr(total)}</div>
-        </header>
-        <div class="rzp-body">
-          <p class="eyebrow">Choose a method (demo)</p>
-          <div class="rzp-methods" role="tablist">
-            <button type="button" class="on" data-m="card">Card</button>
-            <button type="button" data-m="upi">UPI</button>
-            <button type="button" data-m="nb">Netbanking</button>
-          </div>
-          <button type="button" class="cta" id="rzpPayBtn">Pay ${inr(total)} (simulated)</button>
-          <p class="pay-privacy">No card details are collected. No charge will be made. A live Razorpay integration can be plugged in after TBO production approval, on a production worker — never on this UAT desk.</p>
-          <p class="pay-status" id="payStatus" role="status"></p>
-        </div>
-      </div>
-    </div>
-    <div id="payCare"></div>`;
-    panel.querySelectorAll(".rzp-methods button").forEach((b) => b.addEventListener("click", () => {
-      panel.querySelectorAll(".rzp-methods button").forEach((x) => x.classList.toggle("on", x === b));
-    }));
-    $("rzpPayBtn").addEventListener("click", startSimulatedPay);
+    $("payBookBtn").hidden = true;
+    state.gateway = "razorpay";
+    state.payQuote = null;
+    panel.innerHTML = '<p class="lead">Confirming the latest fare with the airline…</p>';
+    showLoading(isGroup() ? "Checking seats and fares for your whole group…" : "Confirming your fare…", "pay");
+    let q;
+    try { q = await api("/pay/quote", payPayload()); } catch (err) { q = { ok: false, error: err.message }; }
+    hideLoading();
+    if (!q.ok) { panel.innerHTML = ""; $("payErr").textContent = q.error || "We could not confirm the fare. Please go back and try again."; return; }
+    const b = q.breakdown;
+    state.payQuote = b;
+    const ch = { total: b.total, display: b.display, fare: b.airFare, extras: b.extras };
+    panel.innerHTML = '<div class="pay-step">' +
+      (b.timeChanged ? '<p class="form-err">The airline has changed the flight timings. Please check them before paying.</p>' : "") +
+      chargesHtml(ch, { service: serviceText() }) +
+      '<fieldset class="gw-pick"><legend>Pay with</legend>' +
+      Object.keys(GATEWAYS).map((k) => '<label class="gw' + (k === "razorpay" ? " on" : "") + (GATEWAYS[k].available ? "" : " off") + '"><input type="radio" name="gw" value="' + k + '"' + (k === "razorpay" ? " checked" : "") + (GATEWAYS[k].available ? "" : " disabled") + '/><strong>' + GATEWAYS[k].name + '</strong><small>' + GATEWAYS[k].note + '</small></label>').join("") +
+      '</fieldset>' +
+      '<button type="button" class="pay-btn cta" id="rzpPayBtn">Pay ' + inr(b.total) + '</button>' +
+      '<p class="pay-privacy">Secure payment by Razorpay. We never see or store your card details.</p>' +
+      '<p class="pay-status" id="payStatus" role="status"></p>' +
+      '</div><div id="payCare"></div>';
+    $("rzpPayBtn").addEventListener("click", startLivePay);
   }
-
-  async function startSimulatedPay() {
+  function loadRazorpay() {
+    if (window.Razorpay) return Promise.resolve();
+    return new Promise((res, rej) => { const sc = document.createElement("script"); sc.src = "https://checkout.razorpay.com/v1/checkout.js"; sc.onload = res; sc.onerror = () => rej(new Error("The payment window could not load. Please check your connection.")); document.head.appendChild(sc); });
+  }
+  async function startLivePay() {
     $("payErr").textContent = "";
-    const status = $("payStatus");
     const btn = $("rzpPayBtn");
     if (btn) btn.disabled = true;
-    if (status) status.textContent = "Securing this simulated payment…";
-    sarathiSay("I am recording a simulated payment. No money is being taken.");
     try {
-      const order = await api("/pay/order", { service: "TBO UAT flight", ref: "SVTUAT", amount: offered(state.quote || {}), extras: state.extras || 0 });
-      if (!order.ok) throw new Error(order.error || "Could not start the simulated payment.");
-      if (order.mode !== "simulated") throw new Error("Refusing a non-simulated payment mode on this UAT desk.");
-      const v = await api("/pay/verify", { order_id: order.order_id, simulated: true, mode: "simulated" });
-      if (!v.ok) throw new Error(v.error || "The simulated payment could not be recorded.");
-      state.payment = { verified: true, simulated: true, paymentId: v.payment_id, orderId: v.order_id };
-      if (status) status.textContent = "Simulated payment recorded. No money was taken. You may place the UAT booking.";
-      $("payBookBtn").hidden = false;
-      $("payBookBtn").textContent = "Place UAT booking";
-      sarathiSay("The simulated payment is in place. When you are ready, I will hold or ticket this folio on UAT.");
+      await loadRazorpay();
+      showLoading("Opening secure payment…", "pay");
+      const order = await api("/pay/order", Object.assign(payPayload(), { gateway: "razorpay", expectedTotal: state.payQuote && state.payQuote.total }));
+      hideLoading();
+      if (order.priceChanged) { $("payErr").textContent = order.error; await renderPay(); return; }
+      if (!order.ok) throw new Error(order.error || "The payment page could not be opened. Nothing has been charged.");
+      await new Promise((resolve, reject) => {
+        const rz = new window.Razorpay({
+          key: order.key_id, order_id: order.order_id, amount: order.amount, currency: "INR", name: "Sarvadhara Travels", description: order.description,
+          prefill: order.prefill || {}, theme: { color: "#7A1F2B" },
+          handler: async (resp) => {
+            showLoading("Confirming your payment…", "pay");
+            try {
+              const v = await api("/pay/verify", resp);
+              if (!v.ok) throw new Error(v.error || "We could not confirm the payment.");
+              state.payment = { verified: true, amount: v.amount, orderId: order.order_id };
+              resolve();
+            } catch (e) { hideLoading(); reject(e); }
+          },
+          modal: { ondismiss: () => reject(Object.assign(new Error("Payment was not completed. Nothing has been charged."), { dismissed: true })) },
+        });
+        rz.on("payment.failed", () => {});
+        rz.open();
+      });
+      hideLoading();
+      await placeBooking(false, false);
     } catch (err) {
-      showCare("payCare", "Don't worry, no money was taken; let's try again together.", startSimulatedPay);
-      $("payErr").textContent = err.message || "The simulated payment did not complete.";
+      hideLoading();
+      $("payErr").textContent = err.message || "The payment did not complete.";
+      if (err.dismissed) askWhyCancel("payment");
     } finally {
       if (btn) btn.disabled = false;
     }
@@ -1288,10 +1415,12 @@
       airline: airlineOf(state.quote || state.chosen || {}),
       isPriceChangeAccepted: !!acceptPrice,
       acceptDuplicate: !!acceptDup,
+      shownGroupFare: isGroup() ? groupFare(state.quote || {}) : undefined,
     };
-    showLoading(isLcc ? "Ticketing this LCC booking on UAT…" : "Placing a UAT hold (Book)…");
+    showLoading(isGroup() ? "Booking your group of " + groupTotal() + " as " + state.search.group.parts.length + " linked bookings…" : "Issuing your ticket…", "book");
     try {
-      const res = await api(isLcc ? "/ticket" : "/book", payload);
+      const res = await api("/ticket", payload);
+      state.paidAmount = res.paid;
       hideLoading();
       if (res.priceChanged) {
         $("reviewErr").textContent = res.error;
@@ -1304,11 +1433,23 @@
         $("reviewErr").textContent = res.error;
         return;
       }
-      if (!res.ok) {
-        $("reviewErr").textContent = res.error || "Booking failed.";
-        showCare("bookCare", "Don't worry, no money was taken; let's try again together.", () => placeBooking(!!acceptPrice, !!acceptDup));
+      if (res.paymentRequired) { $("reviewErr").textContent = res.error; showStep("pay"); renderPay(); return; }
+      if (res.group && !res.nothingBooked) {
+        state.group = res;
+        state.isLcc = isLcc;
+        renderPass();
+        showStep("confirm");
+        if (res.ok) { $("boardPass")?.classList.add("is-reveal"); celebrate(); }
+        sarathiSay(res.ok ? "Your group is booked. PNRs: " + res.pnrs.join(", ") + "." : res.error);
         return;
       }
+      if (!res.ok) {
+        showStep("pay");
+        $("payPanel").innerHTML = '<div class="pay-step"><p class="form-err"><strong>' + esc(res.error || "The booking could not be completed.") + '</strong></p>' + amountsHtml(res) + '<p class="lead">Our team has been told and will contact you. WhatsApp +91 99402 99543 or email info@sarvadharatravels.in.</p></div>';
+        sarathiSay("I am sorry, the airline did not confirm this booking. Your payment will be refunded in full; our team will contact you.");
+        return;
+      }
+      state.ticketed = res.ticketed;
       state.booking = res.booking || res.raw;
       state.pnr = res.pnr;
       state.bookingId = res.bookingId;
@@ -1323,7 +1464,8 @@
     } catch (err) {
       hideLoading();
       $("reviewErr").textContent = err.message || "Booking failed.";
-      showCare("bookCare", "Don't worry, no money was taken; let's try again together.", () => placeBooking(!!acceptPrice, !!acceptDup));
+      showStep("pay");
+      $("payErr").textContent = "We lost the connection while confirming your booking. Please do not pay again. Our team will check and contact you: WhatsApp +91 99402 99543.";
     }
   }
 
@@ -1377,15 +1519,17 @@
     bump();
   }
 
+  let askWhyCancel = () => {};
   function bindExitIntent() {
     const key = "sv_exit_intent_shown";
     const veil = $("exitVeil");
     if (!veil) return;
-    const open = () => {
+    askWhyCancel = () => open(true);
+    const open = (force) => {
+      open.force = force === true;
       if (sessionStorage.getItem(key) === "1") return;
-      if (!state.sawFare) return;
       const step = document.querySelector(".step:not([hidden])")?.dataset.step;
-      if (!step || step === "login" || step === "confirm") return;
+      if (step !== "review" && !open.force) return; // only just before the payment page
       sessionStorage.setItem(key, "1");
       const s = state.search || {};
       const route = `${s.origin || ""} → ${s.dest || ""}`;
@@ -1397,14 +1541,16 @@
           <button type="button" class="exit-x" id="exitClose" aria-label="Continue browsing">×</button>
           ${SEAL("sv-seal--apex")}
           <p class="eyebrow">Sarathi</p>
-          <h2 id="exitTitle">Leaving so soon? What happened?</h2>
-          <p class="lead">Our rates are the best market rates, and you get personalised service.</p>
+          <h2 id="exitTitle">Why are you cancelling?</h2>
+          <p class="lead">You are one step away from payment. Tell me what stopped you, and our team will help.</p>
           <form id="exitForm">
             <p class="eyebrow">A quick reason helps the desk</p>
             <div class="exit-reasons">
               <label><input type="radio" name="reason" value="price" /> Price</label>
               <label><input type="radio" name="reason" value="timing" /> Timing</label>
               <label><input type="radio" name="reason" value="browsing" /> Just browsing</label>
+              <label><input type="radio" name="reason" value="payment" /> Payment issue</label>
+              <label><input type="radio" name="reason" value="details" /> Changing travel details</label>
               <label><input type="radio" name="reason" value="other" /> Other</label>
             </div>
             <div id="fareCheck" hidden>
@@ -1416,22 +1562,23 @@
             </div>
             <label>A note, if you wish<textarea name="comment" rows="2"></textarea></label>
             <div class="exit-grid two">
-              <label>Name<input name="name" required autocomplete="name" /></label>
-              <label>Phone<input name="phone" type="tel" required autocomplete="tel" /></label>
+              <label>Name (optional)<input name="name" autocomplete="name" /></label>
+              <label>Phone with country code (optional)<input name="phone" type="tel" autocomplete="tel" placeholder="+91…" /></label>
             </div>
-            <label>Email<input name="email" type="email" required autocomplete="email" /></label>
+            <label>Email (optional)<input name="email" type="email" autocomplete="email" /></label>
             <input type="hidden" name="route" value="${route}" />
             <input type="hidden" name="travel_date" value="${date}" />
             <input type="hidden" name="our_fare" value="${our}" />
             <p class="pay-privacy">We will send this only to the desk. You will not get an automatic email.</p>
             <p class="form-err" id="exitErr"></p>
             <div class="actions">
-              <button type="button" class="ghost" id="exitStay">Continue browsing</button>
-              <button type="submit" class="cta">Send to the desk</button>
+              <button type="button" class="ghost" id="exitStay">Continue booking</button>
+              <button type="submit" class="cta">Send reason</button>
             </div>
           </form>
         </div>`;
-      sarathiSay("Leaving so soon? What happened? Our rates are the best market rates, and you get personalised service. If a fare elsewhere is on your mind, our team will check and call you back.");
+      if ($("sxPanel")) { $("sxPanel").hidden = false; $("sxToggle")?.setAttribute("aria-expanded", "true"); }
+      sarathiSay("Before you go — why are you cancelling? Just pick a reason. If a fare elsewhere is on your mind, our team will check and call you back.");
       const close = () => { veil.hidden = true; };
       $("exitClose").onclick = close;
       $("exitStay").onclick = close;
@@ -1451,8 +1598,8 @@
         fd.set("_subject", "Fare check / exit note — Sarvadhara Travels");
         fd.set("_captcha", "false");
         fd.set("_template", "table");
-        fd.set("enquiry_type", "UAT fare check / exit intent");
-        fd.set("service", "Flights UAT");
+        fd.set("enquiry_type", "Cancelled just before payment - reason");
+        fd.set("service", "Flights");
         fd.set("_honey", "");
         try {
           const res = await fetch("https://formsubmit.co/ajax/info@sarvadharatravels.in", {
@@ -1511,7 +1658,7 @@
       e.preventDefault();
       $("loginErr").textContent = "";
       const fd = new FormData($("loginForm"));
-      showLoading("Opening the test desk…");
+      showLoading("Opening the booking desk…");
       try {
         const res = await api("/login", { username: fd.get("username"), password: fd.get("password") });
         hideLoading();
@@ -1550,6 +1697,13 @@
     $("paxNextBtn").addEventListener("click", () => {
       $("paxErr").textContent = "";
       readPaxForm();
+      const lead = state.pax[0] || {};
+      const missing = state.pax.findIndex((p) => !String(p.FirstName || "").trim() || !String(p.LastName || "").trim() || (p.PaxType !== 1 && !p.DateOfBirth));
+      if (missing >= 0) { $("paxErr").textContent = "Passenger " + (missing + 1) + ": please enter the name" + (state.pax[missing].PaxType !== 1 ? " and date of birth" : "") + " as on the ID."; return; }
+      if (!/^\+[1-9]\d{0,3}$/.test(lead.CellCountryCode || "")) { $("paxErr").textContent = "Please type your international country code with + before the mobile number (for example +91, +971, +44)."; return; }
+      if (!/^\d{5,14}$/.test(lead.ContactNo || "")) { $("paxErr").textContent = "Please enter a valid mobile number (digits only, without the country code)."; return; }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(lead.Email || "")) { $("paxErr").textContent = "Please enter a valid email address."; return; }
+      if (!lead.AddressLine1 || !lead.City) { $("paxErr").textContent = "Please enter your address and city."; return; }
       renderReview();
       showStep("review");
     });
@@ -1565,6 +1719,8 @@
       const go = e.target.closest("[data-go]");
       if (!go) return;
       const step = go.dataset.go;
+      const from = document.querySelector(".step:not([hidden])")?.dataset.step;
+      if (from === "review" && step !== "pay") askWhyCancel("back"); // cancelling just before payment
       if (step === "pax") renderPaxForm();
       if (step === "review") renderReview();
       if (step === "pay") renderPay();
@@ -1610,5 +1766,8 @@
     // Keep Sign out hidden while the desk is temporarily open without login.
     $("logoutBtn").hidden = true;
   }
+  // LOCAL PREVIEW ONLY: hooks for the demo/screenshot script (preview-demo.js).
+  window.__svDisplay = (ch) => displayOf(ch);
+  window.__svPreview = { state, splitGroup, charges, feeRule, renderPay, renderReview, renderPass, showStep, showLoading, hideLoading, paxTemplate };
   boot();
 })();

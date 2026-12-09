@@ -3,22 +3,21 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>TBO UAT test booking · Sarvadhara Travels</title>
-  <meta name="description" content="TBO UAT test booking for Sarvadhara Travels. No live tickets. Razorpay test mode only — no live charges." />
+  <title>Book flights · Sarvadhara Travels</title>
+  <meta name="description" content="Book domestic and international flights with Sarvadhara Travels — Economy, Premium Economy, Business and First. Secure payment by Razorpay." />
   <meta name="robots" content="noindex, nofollow, noarchive" />
   <meta name="theme-color" content="#7A1F2B" />
   <meta name="tbo-api" content="https://sarvadhara-tbo-uat.sarvadhara.workers.dev/api" />
   <link rel="icon" href="https://sarvadharatravels.in/favicon.ico" />
-  <link rel="stylesheet" href="assets/tbo-uat/tbo-uat.css?v=fees1" />
+  <link rel="stylesheet" href="assets/tbo-uat/tbo-uat.css?v=live1" />
 </head>
 <body>
   <a class="skip" href="#main">Skip to booking</a>
-  <div class="uat-banner" role="status">TBO UAT test desk — no live tickets. Payment is simulated for TBO UAT; no money is charged.</div>
 
   <header class="top">
     <a class="brand" href="#search" data-go="search">
       <span class="sv-seal sv-seal--nav" aria-hidden="true"><img src="assets/tbo-uat/emblem.png" width="46" height="46" alt="" /></span>
-      <span>Sarvadhara <small>Travels · UAT desk</small></span>
+      <span>Sarvadhara <small>Travels · Flights</small></span>
     </a>
     <ol class="timeline" id="timeline" aria-label="Booking steps"></ol>
     <div class="top-actions">
@@ -31,12 +30,12 @@
   <main id="main">
     <section class="step" id="step-login" data-step="login" hidden>
       <div class="login-card">
-        <p class="eyebrow">Certification desk</p>
-        <h1>Sign in to the <em>test booking</em> folio.</h1>
-        <p class="lead">This page talks to TBO’s staging API only. Nothing here issues a live ticket. If payment is collected, it is Razorpay test mode only — never a live charge.</p>
+        <p class="eyebrow">Booking desk</p>
+        <h1>Welcome to <em>Sarvadhara</em> flights.</h1>
+        <p class="lead">Please wait while the booking desk opens.</p>
         <form id="loginForm" autocomplete="on">
-          <label>Test username<input name="username" required autocomplete="username" /></label>
-          <label>Test password<input name="password" type="password" required autocomplete="current-password" /></label>
+          <label>Username<input name="username" required autocomplete="username" /></label>
+          <label>Password<input name="password" type="password" required autocomplete="current-password" /></label>
           <button class="cta" type="submit">Enter the desk</button>
           <p class="form-err" id="loginErr" aria-live="polite"></p>
         </form>
@@ -69,7 +68,7 @@
             <text class="arc-code" id="arcTo" x="1120" y="214" text-anchor="middle">DEL</text>
           </svg>
         </div>
-        <p class="eyebrow">The Sarvadhara Path · UAT</p>
+        <p class="eyebrow">The Sarvadhara Path</p>
         <h1>The seal opens the sky. <em>We will hold the path with care.</em></h1>
       </div>
       <form class="folio search-folio" id="searchForm">
@@ -132,7 +131,7 @@
           <p class="eyebrow">Fare calendar</p>
           <div class="cal-row" id="calRow" role="list"></div>
         </div>
-        <button class="cta" type="submit" id="searchBtn">Search test flights</button>
+        <button class="cta" type="submit" id="searchBtn">Search flights</button>
         <p class="form-err" id="searchErr" aria-live="polite"></p>
       </form>
       <datalist id="airportList"></datalist>
@@ -180,7 +179,7 @@
 
     <section class="step" id="step-pax" data-step="pax" hidden>
       <h2>Passenger details</h2>
-      <p class="lead">Use test names. Names should look like a real ticket — letters only, and distinct for SpiceJet.</p>
+      <p class="lead">Enter each name exactly as on the passport or government ID — letters only.</p>
       <form id="paxForm"></form>
       <p class="form-err" id="paxErr" aria-live="polite"></p>
       <div class="actions">
@@ -190,25 +189,25 @@
     </section>
 
     <section class="step" id="step-review" data-step="review" hidden>
-      <h2>Confirm this UAT booking</h2>
-      <p class="lead">An LCC flight will be ticketed on UAT. A GDS / non-LCC flight will be held (Book) without ticketing. The next step is a simulated payment for TBO UAT. No money will be charged.</p>
+      <h2>Review your booking</h2>
+      <p class="lead">Please check your flight, passengers and fare. The next step is the secure payment page.</p>
       <div id="reviewBox"></div>
       <p class="form-err" id="reviewErr" aria-live="polite"></p>
       <div id="bookCare"></div>
       <div class="actions">
         <button type="button" class="ghost" data-go="pax">Back</button>
-        <button type="button" class="cta" id="confirmBtn">Continue to test payment</button>
+        <button type="button" class="cta" id="confirmBtn">Continue to payment</button>
       </div>
     </section>
 
     <section class="step" id="step-pay" data-step="pay" hidden>
-      <h2>Test payment</h2>
-      <p class="lead">Payment (simulated for TBO UAT). No money will be charged. This only shows the checkout path for certification.</p>
+      <h2>Payment</h2>
+      <p class="lead">Check the fare breakdown, then pay securely. Your ticket is issued as soon as the payment is confirmed.</p>
       <div id="payPanel"></div>
       <p class="form-err" id="payErr" aria-live="polite"></p>
       <div class="actions">
         <button type="button" class="ghost" data-go="review">Back</button>
-        <button type="button" class="cta" id="payBookBtn" hidden>Place UAT booking</button>
+        <button type="button" class="cta" id="payBookBtn" hidden>Complete booking</button>
       </div>
     </section>
 
@@ -220,8 +219,8 @@
       <div class="actions">
         <a class="ghost" href="manage-booking.html" style="display:inline-flex;align-items:center;text-decoration:none">Manage booking</a>
         <button type="button" class="ghost" id="detailsBtn">Refresh booking details</button>
-        <button type="button" class="ghost" id="releaseBtn">Release hold / cancel</button>
-        <button type="button" class="cta" data-go="search">New test search</button>
+        <button type="button" class="ghost" id="releaseBtn" hidden>Release hold / cancel</button>
+        <button type="button" class="cta" data-go="search">Book another flight</button>
       </div>
       <p class="form-err" id="confirmErr" aria-live="polite"></p>
     </section>
@@ -229,7 +228,7 @@
 
   <div class="loading" id="loading" hidden>
     <div class="radar" aria-hidden="true"></div>
-    <p id="loadingText">Searching the UAT sky…</p>
+    <p id="loadingText">Sarathi is scanning the skies…</p>
   </div>
 
   <aside class="sarathi" id="sarathi">
@@ -248,6 +247,6 @@
   </aside>
 
   <div class="exit-veil" id="exitVeil" hidden></div>
-  <script src="assets/tbo-uat/tbo-uat.js?v=fees1"></script>
+  <script src="assets/tbo-uat/tbo-uat.js?v=live1"></script>
 </body>
 </html>

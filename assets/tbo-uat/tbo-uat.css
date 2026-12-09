@@ -322,10 +322,60 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,.s
 .sr-total span{font-size:.84rem;color:var(--ink-soft)}
 .sr-list{list-style:none;font-size:.86rem;color:var(--ink-soft);display:grid;gap:3px;margin:4px 0 8px}
 
-/* Booking charge layout only: Fare, K3/GST, Fee & Surcharge, Total Amount */
-.pay-summary{border:1px solid var(--gold);border-radius:14px;padding:14px 16px;margin:14px 0;background:#fffdf8}
+/* ---- local preview: animated Sarva & Dhara guide, group plan, payment summary ---- */
+.guide-loading,.loading{background:rgba(250,247,242,.94)}
+.guide-stage{display:flex;gap:18px;align-items:flex-end;justify-content:center}
+.guide{margin:0;text-align:center;animation:svGuideBob 3.2s ease-in-out infinite}
+.guide.g-dhara{animation-delay:.6s}
+.guide video{width:min(34vw,190px);height:min(34vw,190px);object-fit:cover;border-radius:50%;border:3px solid var(--gold);background:#fff;box-shadow:0 14px 34px rgba(122,31,43,.22)}
+.guide figcaption{font-weight:700;color:var(--maroon);margin-top:6px;letter-spacing:.04em}
+.guide-bar{width:min(70vw,320px);height:5px;border-radius:5px;background:rgba(201,162,77,.25);overflow:hidden}
+.guide-bar span{display:block;height:100%;width:40%;background:linear-gradient(90deg,var(--gold),var(--maroon));animation:svGuideBar 1.4s ease-in-out infinite}
+#loadingText{font-weight:600;color:var(--maroon);text-align:center;max-width:90vw}
+@keyframes svGuideBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+@keyframes svGuideBar{0%{transform:translateX(-100%)}100%{transform:translateX(260%)}}
+@media (prefers-reduced-motion: reduce){.guide,.guide-bar span{animation:none}}
+.sx-face img{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block}
+.sx-orb{overflow:hidden;padding:0}
+.pay-summary{border:1px solid var(--gold);border-radius:14px;padding:14px 16px;margin:14px 0;background:#fff}
+.pay-row{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px dashed rgba(201,162,77,.45)}
+.pay-row small{display:block;font-size:.78em;opacity:.75;font-weight:400}
+.pay-row.conv span:first-child{font-weight:600}
+.pay-total{display:flex;justify-content:space-between;padding-top:10px;font-size:1.12em}
+.pay-total strong{color:var(--maroon)}
+.gw-pick{border:0;padding:0;margin:10px 0;display:grid;gap:8px}
+.gw-pick legend{font-weight:700;margin-bottom:6px}
+.gw{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;align-items:center;border:1px solid rgba(201,162,77,.6);border-radius:12px;padding:10px 12px;cursor:pointer;background:#fff}
+.gw.on{border-color:var(--maroon);box-shadow:0 0 0 2px rgba(122,31,43,.15)}
+.gw input{grid-row:span 2}
+.gw small{opacity:.75}
+.pay-btn{width:100%;margin-top:8px}
+.group-plan{border-left:4px solid var(--gold);background:#fffaf0;padding:10px 14px;margin:12px 0;border-radius:8px}
+.group-plan .small{font-size:.85em;opacity:.8}
+.seat-warn{color:#a4441c;display:block}
+.group-table{width:100%;border-collapse:collapse;margin:12px 0;font-size:.92em}
+.group-table th,.group-table td{border-bottom:1px solid rgba(201,162,77,.4);padding:6px 4px;text-align:left}
+.group-table td.ok{color:#0c7a50;font-weight:600}.group-table td.bad{color:#a4141c;font-weight:600}
+
+/* ---- Live booking: premium finish (booking page only; brand maroon, gold, cream) ---- */
+.step{max-width:1040px;margin-left:auto;margin-right:auto}
+.step > h2{font-family:Georgia,"Times New Roman",serif;font-weight:600;font-size:clamp(1.6rem,2.6vw,2.2rem);letter-spacing:.01em;color:var(--maroon);margin-bottom:6px}
+.step > .lead{color:var(--ink-soft);max-width:62ch;margin-bottom:18px}
+.pax-card,.quote-card,.pay-step{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 10px 30px rgba(122,31,43,.07);padding:20px 22px}
+.pax-card{margin-bottom:16px}
+.pax-card h3{font-family:Georgia,serif;font-weight:600;color:var(--maroon);border-bottom:1px solid var(--line);padding-bottom:8px;margin-bottom:12px}
+.pay-summary{border-top:2px solid var(--gold);margin:14px 0 6px;padding-top:10px}
 .pay-summary .eyebrow{letter-spacing:.16em;text-transform:uppercase;font-size:.72rem;color:var(--gold-deep);margin-bottom:6px}
-.pay-row{display:flex;justify-content:space-between;gap:12px;padding:6px 0;font-size:.98rem}
+.pay-row{font-size:.98rem}
 .pay-row span:last-child{font-variant-numeric:tabular-nums;font-weight:600}
-.pay-total{border-top:1px solid var(--gold);padding-top:12px;margin-top:8px;display:flex;justify-content:space-between;align-items:baseline;color:var(--maroon);font-weight:700}
-.conv-note{display:inline-block;margin:10px 0 2px;padding:6px 12px;border-radius:999px;background:rgba(201,162,77,.18);border:1px solid var(--gold);color:var(--maroon-deep);font-size:.86rem}
+.pay-total{border-top:1px solid var(--gold);padding-top:12px;margin-top:8px;display:flex;justify-content:space-between;align-items:baseline;font-family:Georgia,serif;font-size:1.25rem;color:var(--maroon)}
+.pay-total strong{font-size:1.5rem;font-variant-numeric:tabular-nums}
+.conv-note{display:inline-block;margin:10px 0 2px;padding:6px 12px;border-radius:999px;background:rgba(201,162,77,.18);border:1px solid var(--gold);color:var(--maroon-deep);font-size:.86rem;letter-spacing:.02em}
+.gw.off{opacity:.55;cursor:not-allowed}
+.pay-btn.cta{width:100%;padding:16px 20px;font-size:1.08rem;letter-spacing:.04em;margin-top:14px}
+.actions .cta{min-width:200px}
+
+
+/* results: keep the price clear of the small seal on each flight card */
+.fcard .price{padding-right:40px}
+@media (max-width:720px){.fcard .price{padding-right:0;padding-top:30px}}
