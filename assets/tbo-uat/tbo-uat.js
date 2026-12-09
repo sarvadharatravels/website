@@ -1735,8 +1735,8 @@
       '<fieldset class="gw-pick"><legend>Pay with</legend>' +
       Object.keys(GATEWAYS).map((k) => '<label class="gw' + (k === "razorpay" ? " on" : "") + (GATEWAYS[k].available ? "" : " off") + '"><input type="radio" name="gw" value="' + k + '"' + (k === "razorpay" ? " checked" : "") + (GATEWAYS[k].available ? "" : " disabled") + '/><strong>' + GATEWAYS[k].name + '</strong><small>' + GATEWAYS[k].note + '</small></label>').join("") +
       '</fieldset>' +
+      '<p class="pay-secure" role="note"><svg class="lock" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>Payments are processed securely by our PCI DSS compliant payment partner. We do not store your card details.</span></p>' +
       '<button type="button" class="pay-btn cta" id="rzpPayBtn">Pay ' + inr(b.total + Number(b.convenienceFee || 0)) + '</button>' +
-      '<p class="pay-privacy">Payments follow PCI DSS security regulations through the payment gateway. We never see or store your card details.</p>' +
       '<p class="pay-status" id="payStatus" role="status"></p>' +
       '</div><div id="payCare"></div>';
     $("rzpPayBtn").addEventListener("click", startLivePay);

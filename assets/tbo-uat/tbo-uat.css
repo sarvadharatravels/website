@@ -408,3 +408,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,.s
 .req-note{margin:10px 0 0;font-size:.82rem;color:var(--maroon)}
 .pax-grid label.invalid input,.pax-grid label.invalid select{border-color:var(--err);box-shadow:0 0 0 2px rgba(179,38,30,.18)}
 .field-err{display:block;color:var(--err);font-size:.78rem;font-weight:700;margin-top:3px}
+
+/* payment page: clear security note next to the Pay button */
+.pay-secure{display:flex;gap:8px;align-items:flex-start;margin:14px 0 10px;padding:10px 12px;border:1px solid var(--gold);border-radius:12px;background:rgba(201,162,77,.12);color:var(--maroon-deep);font-size:.9rem;line-height:1.4}
+.pay-secure .lock{flex:0 0 18px;margin-top:2px;color:var(--maroon)}
