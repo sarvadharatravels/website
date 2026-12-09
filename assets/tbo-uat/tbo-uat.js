@@ -1401,15 +1401,19 @@
     state.sawFare = true;
     const r = state.quote;
     const f = state.flags || {};
-    $("priceAlert").hidden = !f.isPriceChanged && !f.isTimeChanged;
-    if (f.isPriceChanged) {
+    // Only announce a change when the customer-facing inclusive price really moved (more than Rs 1).
+    const prevShown = f.previousFare != null ? shownTotal(r, f.previousFare) : null;
+    const newShown = shownTotal(r, f.newFare != null ? f.newFare : offered(r));
+    const priceMoved = !!f.isPriceChanged && (prevShown == null || Math.abs(newShown - prevShown) > 1);
+    $("priceAlert").hidden = !priceMoved && !f.isTimeChanged;
+    if (priceMoved) {
       $("priceAlert").hidden = false;
       $("priceAlert").textContent = `The fare has changed${f.previousFare != null ? " from " + inr(shownTotal(r, f.previousFare)) : ""} to ${inr(shownTotal(r, f.newFare))}. Please review and continue only if you accept the new price.`;
       sarathiSay("The airline has re-priced this fare since we first listed it. Please look at the new amount; we will only continue if you are comfortable with it.");
     }
     if (f.isTimeChanged) {
       $("priceAlert").hidden = false;
-      $("priceAlert").textContent = ( $("priceAlert").textContent + " The timings have also changed.").trim();
+      $("priceAlert").textContent = ((priceMoved ? $("priceAlert").textContent : "") + " The timings have also changed.").trim();
     }
     const quoteCharges = r ? charges() : null;
     $("quoteCard").innerHTML = r ? renderCard(r, 0, -1, { total: quoteCharges.total }).replace(/<button[\s\S]*?<\/button>/, "") +
@@ -1838,7 +1842,7 @@
       if (!quote || !quote.ok) { await expiredPickAgain(); return false; }
       const now = offered(quote.quote);
       const oldTotal = shownTotal(oldQuote, was), newTotal = shownTotal(quote.quote, now);
-      const changed = Math.abs(newTotal - oldTotal) >= 1;
+      const changed = Math.abs(newTotal - oldTotal) > 1;
       state.chosen = r2;
       state.quote = quote.quote;
       state.flags = Object.assign({}, quote.flags || {}, { isPriceChanged: changed, previousFare: was, newFare: now });
@@ -1999,7 +2003,7 @@
     }
     showLoading(`Re-pricing ${titleCase(o.fareFamily)}…`);
     try {
-      const quote = await api("/fare-quote", { resultIndex: o.resultIndex, previousFare: o.offeredFare, fareFamily: o.fareFamily, upsell: !!o.fromUpsell });
+      const quote = await api("/fare-quote", { resultIndex: o.resultIndex, previousFare: o.customerFare != null ? o.customerFare : o.offeredFare, fareFamily: o.fareFamily, upsell: !!o.fromUpsell });
       hideLoading();
       if (quote.traceExpired) return refreshExpiredSearch();
       if (!quote.ok) { $("upsellErr").textContent = quote.error || "Could not price this fare option. Your earlier fare is kept."; return; }
@@ -2568,11 +2572,15 @@
     window.addEventListener("popstate", () => {
       // Back button on the phone / browser: step back inside the booking flow instead of leaving to the homepage.
       const cur = document.querySelector(".step:not([hidden])")?.dataset.step;
-      const prev = { results: "search", quote: "results" }[cur];
-      if (prev) showStep(prev);
-      else open();
+      if (!veil.hidden) veil.hidden = true;
+      const prev = { results: "search", quote: "results", pax: "quote", ssr: "pax", review: "ssr", pay: "review" }[cur];
+      if (prev) {
+        const back = document.querySelector('.step[data-step="' + cur + '"] .actions [data-go]');
+        if (back) back.click(); else showStep(prev);
+      }
       history.pushState({ sv: 1 }, "");
     });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !veil.hidden) veil.hidden = true; });
     history.pushState({ sv: 1 }, "");
   }
 

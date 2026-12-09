@@ -544,3 +544,6 @@ body.has-cart{padding-bottom:64px}
 .hold-card{padding:20px;border:1px solid var(--gold);border-radius:14px;background:var(--paper);text-align:center}
 .hold-card h3{font:600 1.3rem var(--display);color:var(--maroon);margin:4px 0 10px}
 .hold-pnr b,.hold-deadline b{color:var(--maroon)}
+
+/* ===== live16: clear close button on the exit popup ===== */
+.exit-card .exit-x{top:8px;right:8px;width:40px;height:40px;border-radius:50%;border:1px solid var(--gold);background:#fff;color:var(--maroon);font-size:1.6rem;line-height:1;display:grid;place-items:center;z-index:2}
