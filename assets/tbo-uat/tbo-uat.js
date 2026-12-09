@@ -2421,7 +2421,7 @@
       if (!order.ok) throw new Error(order.error || "The payment page could not be opened. Nothing has been charged.");
       await new Promise((resolve, reject) => {
         const rz = new window.Razorpay({
-          key: order.key_id, order_id: order.order_id, amount: order.amount, currency: "INR", name: "Sarvadhara Travels", description: order.description,
+          key: order.key_id, order_id: order.order_id, amount: order.amount, currency: "INR", name: "Sarvadhara Travels", image: "https://sarvadharatravels.in/assets/img/logo-emblem-pay.png", description: order.description,
           prefill: { name: (order.prefill || {}).name || "", email: (order.prefill || {}).email || "", contact: (order.prefill || {}).contact || "" }, readonly: { email: !!(order.prefill || {}).email, contact: !!(order.prefill || {}).contact }, remember_customer: false, theme: { color: "#7A1F2B" },
           config: { display: { blocks: { all: { name: "Pay with", instruments: [{ method: "upi" }, { method: "card" }, { method: "netbanking" }, { method: "wallet" }] } }, sequence: ["block.all"], preferences: { show_default_blocks: false } } },
           handler: async (resp) => {
