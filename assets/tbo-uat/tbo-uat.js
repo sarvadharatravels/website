@@ -1033,8 +1033,6 @@
           <label>Country code<input name="CellCountryCode_${i}" value="${esc(p.CellCountryCode || "")}" placeholder="+91" inputmode="tel" required autocomplete="tel-country-code" /></label>
           <label>Mobile number<input name="ContactNo_${i}" value="${esc(p.ContactNo || "")}" inputmode="numeric" required autocomplete="tel-national" /></label>
           <label class="w2">Email<input name="Email_${i}" type="email" value="${esc(p.Email || "")}" required autocomplete="email" /></label>
-          <label class="w2">Address<input name="AddressLine1_${i}" value="${esc(p.AddressLine1 || "")}" required autocomplete="street-address" /></label>
-          <label>City<input name="City_${i}" value="${esc(p.City || "")}" required autocomplete="address-level2" /></label>
           <p class="pay-privacy w2">Please type your country code with + (for example +91, +971, +44). Your booking details, WhatsApp updates and a day-before travel reminder go to this number and email.</p>
           ` : ""}
           ${idField(p, i)}
@@ -1080,8 +1078,9 @@
         IsLeadPax: i === 0,
         ContactNo: String(fd.get("ContactNo_" + i) || fd.get("ContactNo_0") || "").replace(/[\s()-]/g, ""),
         Email: String(fd.get("Email_" + i) || fd.get("Email_0") || "").trim(),
-        AddressLine1: String(fd.get("AddressLine1_" + i) || fd.get("AddressLine1_0") || "").trim(),
-        City: String(fd.get("City_" + i) || fd.get("City_0") || "").trim(),
+        // No address is asked of customers; the airline system gets our Chennai business location in the background.
+        AddressLine1: "Chennai",
+        City: "Chennai",
         CountryCode: "IN",
         CountryName: "India",
         Nationality: "IN",
