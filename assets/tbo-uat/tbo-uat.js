@@ -115,17 +115,77 @@
     }).join("");
   }
 
+  function airportMatches(text) {
+    const q = String(text || "").trim().toLowerCase();
+    if (!q) return [];
+    const hits = AIRPORTS.filter(([c, n]) => {
+      const code = c.toLowerCase();
+      const city = n.toLowerCase();
+      const words = city.split(/[\s-]+/);
+      return code.startsWith(q) || city.startsWith(q) || words.some((w) => w.startsWith(q));
+    });
+    hits.sort((a, b) => {
+      const ap = a[0].toLowerCase().startsWith(q) ? 0 : 1;
+      const bp = b[0].toLowerCase().startsWith(q) ? 0 : 1;
+      return ap - bp || a[1].localeCompare(b[1]);
+    });
+    return hits;
+  }
+
   function codeOf(v) {
     if (!v) return "";
-    v = String(v).trim().toUpperCase();
-    const m = v.match(/\b([A-Z]{3})\b/);
+    const raw = String(v).trim();
+    const upper = raw.toUpperCase();
+    const m = upper.match(/\b([A-Z]{3})\b/);
+    if (m && AIRPORTS.some((a) => a[0] === m[1])) return m[1];
+    const q = raw.toLowerCase();
+    const exact = AIRPORTS.find((a) => a[1].toLowerCase() === q || a[0].toLowerCase() === q);
+    if (exact) return exact[0];
+    const hits = airportMatches(raw);
+    if (hits.length === 1) return hits[0][0];
     if (m) return m[1];
-    const hit = AIRPORTS.find((a) => a[1].toLowerCase() === v.toLowerCase() || a[0] === v);
-    return hit ? hit[0] : v.slice(0, 3);
+    return "";
   }
 
   function fillAirports() {
-    $("airportList").innerHTML = AIRPORTS.map(([c, n]) => `<option value="${c} — ${n}"></option>`).join("");
+    ["originInput", "destInput"].forEach((id) => {
+      const input = $(id);
+      if (!input || input.dataset.suggest === "1") return;
+      input.dataset.suggest = "1";
+      input.removeAttribute("list");
+      input.setAttribute("autocomplete", "off");
+      input.setAttribute("role", "combobox");
+      input.setAttribute("aria-autocomplete", "list");
+      const label = input.closest("label") || input.parentElement;
+      label.style.position = "relative";
+      const box = document.createElement("div");
+      box.className = "ap-suggest";
+      box.hidden = true;
+      box.setAttribute("role", "listbox");
+      label.appendChild(box);
+
+      const close = () => { box.hidden = true; box.innerHTML = ""; };
+      const choose = (code, name) => {
+        input.value = code + " — " + name;
+        close();
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+      };
+      const show = () => {
+        const hits = airportMatches(input.value).slice(0, 8);
+        if (!hits.length) { close(); return; }
+        box.innerHTML = hits.map(([c, n]) => `<button type="button" role="option" data-code="${c}" data-name="${n}"><b>${c}</b><span>${n}</span></button>`).join("");
+        box.hidden = false;
+      };
+      input.addEventListener("input", show);
+      input.addEventListener("focus", () => { if (input.value.trim()) show(); });
+      input.addEventListener("blur", () => { setTimeout(close, 150); });
+      box.addEventListener("mousedown", (e) => {
+        const b = e.target.closest("button");
+        if (!b) return;
+        e.preventDefault();
+        choose(b.dataset.code, b.dataset.name);
+      });
+    });
   }
 
   function defaultDates() {
@@ -145,8 +205,8 @@
     const jt = tripType();
     $("returnWrap").hidden = jt === 1;
     $("returnInput").required = jt !== 1;
-    $("arcFrom").textContent = codeOf($("originInput").value) || "MAA";
-    $("arcTo").textContent = codeOf($("destInput").value) || "DEL";
+    $("arcFrom").textContent = codeOf($("originInput").value) || "";
+    $("arcTo").textContent = codeOf($("destInput").value) || "";
   }
 
   async function ensureSession() {
@@ -1183,6 +1243,10 @@
       sources: fd.get("source") ? [fd.get("source")] : null,
       fareType: fd.get("fareType") || "2",
     };
+    if (!payload.origin || !payload.dest) {
+      $("searchErr").textContent = "Please choose the From and To airports from the list.";
+      return;
+    }
     const paxMsg = paxError(payload);
     if (paxMsg) {
       $("searchErr").textContent = paxMsg;
@@ -1760,8 +1824,8 @@
   function bind() {
     fillAirports();
     defaultDates();
-    $("originInput").value = "MAA — Chennai";
-    $("destInput").value = "DEL — Delhi";
+    $("originInput").value = "";
+    $("destInput").value = "";
     syncTripType();
     syncPax();
     $("fareTypeSel").addEventListener("change", syncFareType);

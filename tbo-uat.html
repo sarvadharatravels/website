@@ -9,7 +9,7 @@
   <meta name="theme-color" content="#7A1F2B" />
   <meta name="tbo-api" content="https://sarvadhara-tbo-uat.sarvadhara.workers.dev/api" />
   <link rel="icon" href="https://sarvadharatravels.in/favicon.ico" />
-  <link rel="stylesheet" href="assets/tbo-uat/tbo-uat.css?v=live3" />
+  <link rel="stylesheet" href="assets/tbo-uat/tbo-uat.css?v=live4" />
 </head>
 <body>
   <a class="skip" href="#main">Skip to booking</a>
@@ -64,8 +64,8 @@
             <g class="plane-wrap">
               <path class="plane" d="M0 0 l18 6 -18 6 4-6 z" />
             </g>
-            <text class="arc-code" id="arcFrom" x="80" y="214" text-anchor="middle">MAA</text>
-            <text class="arc-code" id="arcTo" x="1120" y="214" text-anchor="middle">DEL</text>
+            <text class="arc-code" id="arcFrom" x="80" y="214" text-anchor="middle"></text>
+            <text class="arc-code" id="arcTo" x="1120" y="214" text-anchor="middle"></text>
           </svg>
         </div>
         <p class="eyebrow">The Sarvadhara Path</p>
@@ -79,11 +79,11 @@
         </div>
         <div class="search-grid">
           <label class="wide">From
-            <input id="originInput" name="origin" list="airportList" placeholder="City or code" autocomplete="off" required />
+            <input id="originInput" name="origin" placeholder="City or code" autocomplete="off" required />
           </label>
           <button type="button" class="swap" id="swapBtn" aria-label="Swap origin and destination">⇄</button>
           <label class="wide">To
-            <input id="destInput" name="dest" list="airportList" placeholder="City or code" autocomplete="off" required />
+            <input id="destInput" name="dest" placeholder="City or code" autocomplete="off" required />
           </label>
           <label>Depart<input id="departInput" name="depart" type="date" required /></label>
           <label id="returnWrap">Return<input id="returnInput" name="returnDate" type="date" /></label>
@@ -247,6 +247,6 @@
   </aside>
 
   <div class="exit-veil" id="exitVeil" hidden></div>
-  <script src="assets/tbo-uat/tbo-uat.js?v=live3"></script>
+  <script src="assets/tbo-uat/tbo-uat.js?v=live4"></script>
 </body>
 </html>
