@@ -321,3 +321,11 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,.s
 .sr-total b{font:800 1.05rem var(--font);color:var(--maroon)}
 .sr-total span{font-size:.84rem;color:var(--ink-soft)}
 .sr-list{list-style:none;font-size:.86rem;color:var(--ink-soft);display:grid;gap:3px;margin:4px 0 8px}
+
+/* Booking charge layout only: Fare, K3/GST, Fee & Surcharge, Total Amount */
+.pay-summary{border:1px solid var(--gold);border-radius:14px;padding:14px 16px;margin:14px 0;background:#fffdf8}
+.pay-summary .eyebrow{letter-spacing:.16em;text-transform:uppercase;font-size:.72rem;color:var(--gold-deep);margin-bottom:6px}
+.pay-row{display:flex;justify-content:space-between;gap:12px;padding:6px 0;font-size:.98rem}
+.pay-row span:last-child{font-variant-numeric:tabular-nums;font-weight:600}
+.pay-total{border-top:1px solid var(--gold);padding-top:12px;margin-top:8px;display:flex;justify-content:space-between;align-items:baseline;color:var(--maroon);font-weight:700}
+.conv-note{display:inline-block;margin:10px 0 2px;padding:6px 12px;border-radius:999px;background:rgba(201,162,77,.18);border:1px solid var(--gold);color:var(--maroon-deep);font-size:.86rem}

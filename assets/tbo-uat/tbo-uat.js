@@ -216,6 +216,103 @@
   function offered(r) {
     return r?.Fare?.OfferedFare ?? r?.Fare?.PublishedFare ?? 0;
   }
+
+  /* Customer charge layout, same as our tickets: Fare, K3/GST, Fee & Surcharge, Total Amount.
+     Our commission is added under Fee & Surcharge. No extra 18%. */
+  function fullCounts() { const s = state.search || {}; return { 1: Number(s.adults || 1), 2: Number(s.children || 0), 3: Number(s.infants || 0) }; }
+  function perPaxOffered(r) {
+    const out = { 1: 0, 2: 0, 3: 0 };
+    const total = offered(r);
+    const s = state.search || {};
+    const sc = { 1: Number(s.adults || 1), 2: Number(s.children || 0), 3: Number(s.infants || 0) };
+    let pubSum = 0; const pub = {};
+    (r && r.FareBreakdown || []).forEach((fb) => {
+      const t = Number(fb.PassengerType); const n = Number(fb.PassengerCount || sc[t] || 1) || 1;
+      pub[t] = (Number(fb.BaseFare || 0) + Number(fb.Tax || 0) + Number(fb.OtherCharges || 0)) / n;
+      pubSum += pub[t] * (sc[t] || 0);
+    });
+    if (!pubSum) { const n = sc[1] + sc[2] + sc[3] || 1; out[1] = out[2] = out[3] = total / n; return out; }
+    [1, 2, 3].forEach((t) => { out[t] = pub[t] ? total * pub[t] / pubSum : 0; });
+    return out;
+  }
+  function countriesOf(r) {
+    const set = new Set();
+    iterSegs(r.Segments || []).forEach((x) => {
+      [x.Origin, x.Destination].forEach((n) => { const c = n && (n.Airport ? n.Airport.CountryCode : n.CountryCode); if (c) set.add(String(c).toUpperCase()); });
+    });
+    return set;
+  }
+  function isDomestic(r) { const c = countriesOf(r); return c.size > 0 && [...c].every((x) => x === "IN"); }
+  function cabinOf(r) {
+    const codes = iterSegs(r.Segments || []).map((x) => Number(x.CabinClass || (x.Airline && x.Airline.CabinClass) || 0)).filter(Boolean);
+    const code = codes.length ? Math.max.apply(null, codes) : Number(state.search && state.search.cabin || 2);
+    if (code === 6) return "first";
+    if (code === 4 || code === 5) return "business";
+    if (code === 3) return "premium";
+    return "economy";
+  }
+  function flyingMinutes(r) {
+    const trips = {};
+    iterSegs(r.Segments || []).forEach((x) => { const t = Number(x.TripIndicator || 1); trips[t] = (trips[t] || 0) + (Number(x.Duration || 0) || 0); });
+    const v = Object.values(trips);
+    return v.length ? Math.max.apply(null, v) : 0;
+  }
+  function feeRule(r) {
+    if (isDomestic(r)) return { fixed: 500 };
+    const cabin = cabinOf(r);
+    if (cabin === "first") return { pct: 3, min: 5000, max: 15000 };
+    if (cabin === "business") return { pct: 3, min: 3000, max: 10000 };
+    if (cabin === "premium") return { pct: 5, min: 1500 };
+    const mins = flyingMinutes(r);
+    const pct = mins && mins < 240 ? 5 : 8;
+    return { pct: pct, min: 1000 };
+  }
+  function feeForFare(rule, fare) {
+    if (rule.fixed) return rule.fixed;
+    let v = Math.round(fare * rule.pct / 100);
+    if (rule.min && v < rule.min) v = rule.min;
+    if (rule.max && v > rule.max) v = rule.max;
+    return v;
+  }
+  function custFare(r) { const f = (r && r.Fare) || {}; const pub = Number(f.PublishedFare || 0), sf = Number(f.ServiceFee || 0), off = Number(f.OfferedFare || 0); let v = pub - sf; if (!(v > 0)) v = pub || off; if (off > 0 && v < off) v = off; return v; }
+  function charges() {
+    const r = state.quote || state.chosen || {};
+    const fare = offered(r);
+    const extras = state.extras || 0;
+    const rule = feeRule(r);
+    const per = perPaxOffered(r);
+    const c = fullCounts();
+    let fee = 0;
+    [1, 2, 3].forEach((t) => {
+      if (!c[t]) return;
+      fee += feeForFare(rule, per[t]) * c[t];
+    });
+    return { fare: fare, extras: extras, fee: fee, gst: 0, total: Math.round((fare + extras + fee) * 100) / 100 };
+  }
+  function displayOf(ch) {
+    const r = state.quote || state.chosen || {};
+    const fo = r.Fare || {};
+    const cf = custFare(r) || offered(r) || 1;
+    const ratio = ch.fare / cf;
+    const k3 = (fo.TaxBreakup || []).filter((t) => String(t.key || "").toUpperCase() === "K3").reduce((a, t) => a + Number(t.value || 0), 0) * ratio;
+    const base = Math.round(Number(fo.BaseFare || 0) * ratio * 100) / 100;
+    const k3r = Math.round(k3 * 100) / 100;
+    return { fare: base, k3gst: k3r, feeSurcharge: Math.round((ch.fare - base - k3r + ch.fee) * 100) / 100, extras: ch.extras || 0 };
+  }
+  function chargesHtml(ch) {
+    const row = (a, b) => '<div class="pay-row"><span>' + a + "</span><span>" + b + "</span></div>";
+    const d = displayOf(ch);
+    let h = '<section class="pay-summary" aria-label="Fare breakdown"><p class="eyebrow">Fare breakdown</p>';
+    h += row("Fare", inr(d.fare));
+    h += row("K3/GST", inr(d.k3gst));
+    h += row("Fee &amp; Surcharge", inr(d.feeSurcharge));
+    if (d.extras) h += row("Seat / meal / baggage", inr(d.extras));
+    h += '<div class="pay-total"><span>Total Amount</span><strong>' + inr(ch.total) + "</strong></div>";
+    h += '<p class="conv-note"><strong>*Convenience fees apply</strong></p>';
+    h += "</section>";
+    return h;
+  }
+
   function isDirect(r) {
     const segs = iterSegs(r.Segments);
     const trips = {};
@@ -747,6 +844,7 @@
     $("quoteCard").innerHTML = r ? renderCard(r, 0, -1).replace(/<button[\s\S]*?<\/button>/, "") +
       `${f.fareFamily ? `<p class="lead" style="margin-top:10px"><strong>Fare:</strong> ${esc(titleCase(f.fareFamily))}${f.upsell ? " (upgraded fare)" : ""}</p>` : ""}<p class="lead" style="margin-top:10px">${f.isLcc ? "This is an LCC fare. After a simulated UAT payment (no money is charged), confirming will ticket it on UAT." : "This is a GDS / non-LCC fare. After a simulated UAT payment (no money is charged), confirming will place a hold (Book), not a live ticket."}
       ${f.panRequired ? " PAN is required." : ""} ${f.passportRequired ? " Passport is required." : ""} ${f.isGstMandatory ? " GST details are required." : ""}</p>` : "";
+    if (r) $("quoteCard").insertAdjacentHTML("beforeend", chargesHtml(charges()));
   }
 
   function renderReview() {
@@ -758,8 +856,7 @@
         ${state.flags?.fareFamily ? `<p><strong>Fare:</strong> ${esc(titleCase(state.flags.fareFamily))}</p>` : ""}
         <p><strong>Passengers:</strong> ${pax}</p>
         ${ssrSummaryLines().length ? `<p><strong>Special requests (sent with the booking):</strong></p><ul class="sr-list">${ssrSummaryLines().map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : ""}
-        <p><strong>Fare:</strong> ${inr(offered(r))}${state.extras ? ` · <strong>Special requests:</strong> ${inr(state.extras)}` : ""}</p>
-        <p><strong>Total:</strong> ${inr(offered(r) + (state.extras || 0))}</p>
+        ${chargesHtml(charges())}
         <p class="lead">UAT only. Next is a simulated payment step for TBO — no money will be charged.</p>
       </div>`;
   }
@@ -797,7 +894,7 @@
         <div><dt>Route</dt><dd>${s.origin || ""} → ${s.dest || ""}</dd></div>
         <div><dt>Dates</dt><dd>${s.dep || ""}${s.ret ? " · " + s.ret : ""}</dd></div>
         <div><dt>Type</dt><dd>${state.isLcc ? "LCC ticket (UAT)" : "Non-LCC hold (Book)"}</dd></div>
-        <div><dt>Fare</dt><dd>${inr(offered(state.quote || {}) + (state.extras || 0))}</dd></div>
+        <div><dt>Total Amount</dt><dd>${inr(charges().total)}</dd></div>
       </dl>
       ${ssrSummaryLines().length ? `<p class="eyebrow" style="margin-top:12px">Special requests on this booking</p><ul class="sr-list">${ssrSummaryLines().map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : ""}
       ${state.ssrDenied ? `<p class="form-err">The airline did not confirm some requests${state.ssrMessage ? ": " + esc(state.ssrMessage) : ""}.</p>` : ""}
@@ -1119,12 +1216,14 @@
     $("payErr").textContent = "";
     if ($("payCare")) $("payCare").innerHTML = "";
     bookBtn.hidden = true;
-    const total = offered(state.quote || {}) + (state.extras || 0);
+    const ch = charges();
+    const total = ch.total;
     panel.innerHTML = `<div class="pay-step">
       <p class="pay-sim-banner">Payment (simulated for TBO UAT) — no money will be charged</p>
       ${SEAL("sv-seal--apex")}
       <p class="eyebrow">The Sarvadhara Path</p>
       <p class="lead">This step imitates a checkout so TBO can follow the booking path. It is not connected to live Razorpay or to any card network.</p>
+      ${chargesHtml(ch)}
       <div class="rzp-sim" id="rzpSim">
         <header>
           <div><strong>Sarvadhara Travels</strong><small>Simulated checkout</small></div>
