@@ -125,8 +125,8 @@
       const r = await api("/manage/cancel-quote", {});
       if (!r.ok) { $("cancelQuote").innerHTML = '<p class="form-err">' + esc(r.error) + '</p>'; return; }
       const q = r.quote;
-      $("cancelQuote").innerHTML = '<div class="pay-summary"><p class="eyebrow">Cancellation</p>' + row("Amount paid", inr(q.paid)) + row("Airline cancellation charges", "− " + inr(q.airlineCharges)) +
-        row("Fee & Surcharge (not refundable)", "− " + inr(q.feeSurcharge)) + (q.extras > 0 ? row("Seat / meal / baggage (not refundable)", "− " + inr(q.extras)) : "") +
+      const otherCancel = Number(q.airlineCharges || 0) + Number(q.feeSurcharge || 0) + Number(q.extras || 0);
+      $("cancelQuote").innerHTML = '<div class="pay-summary"><p class="eyebrow">Cancellation</p>' + row("Amount paid", inr(q.paid)) + row("Other charges for cancellation", "− " + inr(otherCancel)) +
         '<div class="mb-total"><span>Refund to you</span><span>' + inr(q.refund) + '</span></div></div>' +
         '<p class="lead">The refund goes to your original payment method once the airline confirms the cancellation. The airline confirms its final charge.</p>' +
         '<label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="cxAgree" /> I want to cancel this booking</label>' +
