@@ -200,7 +200,7 @@
       if (!r.ok) { $("changeQuote").innerHTML = '<p class="form-err">' + esc(r.error) + '</p>';  return; }
       const q = r.quote;
       $("changeQuote").innerHTML = '<div class="pay-summary"><p class="eyebrow">Change to ' + esc(q.newFlight) + '</p>' + row("Airline change fee", inr(q.changeFee)) + row("Fare difference", inr(q.fareDiff)) + row("Fee & Surcharge", inr(q.feeSurcharge)) +
-        '<div class="mb-total"><span>Total Amount</span><span>' + inr(q.total) + '</span></div><span class="conv-note">*Convenience fees apply</span></div>' +
+        '<div class="mb-total"><span>Total Amount</span><span>' + inr(q.total) + '</span></div><span class="conv-note">*Convenience fee may apply</span></div>' +
         (q.cheaperFare ? '<p class="lead">The new fare is lower; airlines do not refund the difference on a change.</p>' : '') +
         '<p class="pay-privacy">Payments follow PCI DSS security regulations through the payment gateway. We never see or store your card details.</p>' +
         '<div class="mb-btns"><button type="button" class="cta" id="chgPay">Pay ' + inr(q.total) + ' and change</button></div>';

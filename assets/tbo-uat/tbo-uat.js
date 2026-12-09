@@ -617,7 +617,7 @@
       h += '<div class="pay-total"><span>Amount payable</span><strong>' + inr(ch.total + conv) + "</strong></div>";
     } else {
       h += '<div class="pay-total"><span>Total Amount</span><strong>' + inr(ch.total) + "</strong></div>";
-      h += '<p class="conv-note"><strong>*Convenience fees apply</strong></p>';
+      h += '<p class="conv-note"><strong>*Convenience fee may apply</strong></p>';
     }
     h += "</section>";
     return h;
