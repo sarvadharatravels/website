@@ -1324,7 +1324,8 @@
   const GATEWAYS = {
     razorpay: { name: "Razorpay", note: "Cards, UPI, netbanking and wallets", available: true },
     ccavenue: { name: "CCAvenue", note: "Coming soon", available: false },
-  }; // approved gateways only: Razorpay and CCAvenue
+    payu: { name: "PayU", note: "Coming soon", available: false },
+  }; // approved gateways: Razorpay (live), CCAvenue and PayU (shown, not payable until live keys are connected)
   function serviceText() {
     const s = state.search || {};
     return (s.origin || "") + " → " + (s.dest || "") + (s.ret ? " (return)" : "") + " · " + (isGroup() ? groupTotal() + " passengers" : paxSummary(s));
@@ -1353,7 +1354,7 @@
       Object.keys(GATEWAYS).map((k) => '<label class="gw' + (k === "razorpay" ? " on" : "") + (GATEWAYS[k].available ? "" : " off") + '"><input type="radio" name="gw" value="' + k + '"' + (k === "razorpay" ? " checked" : "") + (GATEWAYS[k].available ? "" : " disabled") + '/><strong>' + GATEWAYS[k].name + '</strong><small>' + GATEWAYS[k].note + '</small></label>').join("") +
       '</fieldset>' +
       '<button type="button" class="pay-btn cta" id="rzpPayBtn">Pay ' + inr(b.total) + '</button>' +
-      '<p class="pay-privacy">Secure payment by Razorpay. We never see or store your card details.</p>' +
+      '<p class="pay-privacy">Payments follow PCI DSS security regulations through the payment gateway. We never see or store your card details.</p>' +
       '<p class="pay-status" id="payStatus" role="status"></p>' +
       '</div><div id="payCare"></div>';
     $("rzpPayBtn").addEventListener("click", startLivePay);
