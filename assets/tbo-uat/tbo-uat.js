@@ -1557,41 +1557,59 @@
     return String(s || "").toLowerCase().replace(/\b([a-z])/g, (m) => m.toUpperCase());
   }
 
+  // Fare comparison: one column per fare type the airline returns, with benefits underneath (only what the airline returns).
+  function fareBenefits(o) {
+    const key = (s) => String((s && s.text) || "").split(/[|\-]/)[0].trim();
+    const svc = (re) => (o.services || []).find((s) => re.test(key(s)));
+    const say = (s, yes, fee, no) => (!s ? null : s.included ? yes : s.chargeable ? fee : no);
+    const refund = svc(/refund|cancel/i);
+    return {
+      cabin: o.cabinBaggage || "Not included",
+      check: o.baggage || "Not included",
+      meal: say(svc(/meal/i), "Included", "Charges apply", "Not included"),
+      seat: say(svc(/seat/i), "Included", "Charges apply", "Not included"),
+      change: say(svc(/rebook|change|reschedul/i), "Free", "Charges apply", "Not allowed"),
+      refund: refund ? say(refund, "Refundable", "Charges apply", "Non-refundable") : (o.isRefundable === false ? "Non-refundable" : "Refundable"),
+    };
+  }
+  function fareName(o) {
+    const n = String(o.fareFamily || "").trim();
+    if (!n || /^(publish|published|regular|retail|fare)$/i.test(n)) return "Your fare";
+    return titleCase(n.replace(/[._]+/g, " "));
+  }
   function renderUpsell() {
     const box = $("upsellBox");
     const u = state.upsell || { options: [] };
     const qr = state.quote || state.chosen || {};
-    const optTotal = (o) => shownTotal(qr, o.offeredFare);
-    const baseOpt = (u.options || []).find((x) => x.isBase);
-    const optDiff = (o) => (baseOpt ? optTotal(o) - optTotal(baseOpt) : 0);
     box.hidden = false;
     $("upsellErr").textContent = "";
-    if (!u.available || u.options.length < 2) {
-      $("upsellLead").textContent = "";
-      $("upsellList").innerHTML = `<p class="up-none">${esc(u.message || "The airline has not offered any upgrade fares for this flight. You can continue with the selected fare.")}</p>`;
-      return;
+    const list = $("upsellList");
+    list.className = "upsell-list fc-list";
+    let opts = u.available && u.options.length >= 1 ? u.options : null;
+    const single = !opts;
+    if (single) {
+      const sg = iterSegs(qr.Segments || [])[0] || {};
+      const base = (u.options || []).find((x) => x.isBase) || (u.options || [])[0] || {};
+      opts = [Object.assign({}, base, { fareFamily: (state.flags && state.flags.fareFamily) || base.fareFamily || "", baggage: base.baggage || sg.Baggage || "", cabinBaggage: base.cabinBaggage || sg.CabinBaggage || "", isRefundable: qr.IsRefundable !== false, services: base.services || [] })];
     }
-    $("upsellLead").textContent = "Keep the fare you chose, or pick a higher fare with more included. The price shown is for all passengers.";
-    $("upsellList").innerHTML = u.options.map((o, i) => {
-      const on = i === state.upsellPick;
-      const items = [];
-      if (o.baggage) items.push(`<li class="yes"><i>🧳</i>Check-in baggage ${esc(o.baggage)}</li>`);
-      if (o.cabinBaggage) items.push(`<li class="yes"><i>🎒</i>Cabin baggage ${esc(o.cabinBaggage)}</li>`);
-      (o.services || []).slice(0, 6).forEach((s) => {
-        items.push(s.included
-          ? `<li class="yes"><i>✓</i>${esc(titleCase(s.text))}</li>`
-          : `<li class="no"><i>₹</i>${esc(titleCase(s.text))}${s.chargeable ? " (for a fee)" : ""}</li>`);
-      });
-      if (!(o.services || []).some((s) => /refund/i.test(s.text))) {
-        items.push(o.isRefundable ? `<li class="yes"><i>✓</i>Refundable (airline charges apply)</li>` : `<li class="no"><i>✕</i>Non-refundable</li>`);
-      }
-      return `<button type="button" class="up-opt ${on ? "on" : ""}" role="radio" aria-checked="${on}" data-up="${i}">
-        ${o.isBase ? `<span class="up-tag">Your fare</span>` : ""}
-        <span class="up-name">${esc(titleCase(o.fareFamily))}</span>
-        <span class="up-price">${inr(optTotal(o))}</span>
-        <span class="up-extra">${o.isBase ? "Selected fare" : (optDiff(o) > 0 ? "+ " + inr(optDiff(o)) + " more" : (optDiff(o) < 0 ? inr(-optDiff(o)) + " less" : "Same price"))}</span>
-        <ul>${items.join("")}</ul>
-        <span class="up-pick">${on ? "✓ Selected" : "Choose this fare"}</span>
+    const pick = single ? 0 : state.upsellPick;
+    $("upsellLead").textContent = single ? "" : "Swipe to compare. Prices include all taxes and fees for all passengers.";
+    const ben = opts.map(fareBenefits);
+    const rows = [["cabin", "🎒", "Cabin bag"], ["check", "🧳", "Check-in bag"], ["meal", "🍽", "Meal"], ["seat", "💺", "Seat"], ["change", "🔁", "Change fee"], ["refund", "↩", "Cancellation"]]
+      .filter(([k]) => k === "cabin" || k === "check" || k === "refund" || ben.some((b) => b[k]));
+    list.innerHTML = opts.map((o, i) => {
+      const on = i === pick;
+      const price = on ? shownTotal(qr, offered(qr)) : shownTotal(qr, o.customerFare != null ? o.customerFare : o.offeredFare);
+      const li = rows.map(([k, ic, label]) => {
+        const v = ben[i][k] || "Not included";
+        const bad = /^(not included|not allowed|non-refundable)$/i.test(v);
+        return `<li class="${bad ? "no" : ""}"><i>${ic}</i><span>${label}<b>${esc(v)}</b></span></li>`;
+      }).join("");
+      return `<button type="button" class="fc-col ${on ? "on" : ""}" role="radio" aria-checked="${on}" data-up="${i}">
+        <span class="fc-name">${esc(fareName(o))}</span>
+        <span class="fc-price">${inr(price)}</span>
+        <span class="fc-tag">${on ? "Selected" : "Select"}</span>
+        <ul>${li}</ul>
       </button>`;
     }).join("");
   }
