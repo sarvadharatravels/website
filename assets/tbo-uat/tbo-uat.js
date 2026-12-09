@@ -1307,7 +1307,7 @@
       origin: codeOf(fd.get("origin")),
       dest: codeOf(fd.get("dest")),
       depart: fd.get("depart"),
-      returnDate: fd.get("returnDate"),
+      returnDate: [2, 5].includes(tripType()) ? fd.get("returnDate") : "",
       journeyType: tripType(),
       adults: Number(fd.get("adults") || 1),
       children: Number(fd.get("children") || 0),
