@@ -71,7 +71,7 @@
         try { sessionStorage.setItem("sv_partner_gate", "1"); sessionStorage.setItem("sv_partner_user", u); } catch (x) {}
         btn.textContent = "Welcome! Opening the test desk…";
         if (sar) { sar.act("thumbs"); sar.smile(true); } setSay("Welcome! Opening the test desk…");
-        setTimeout(function () { location.href = "/tbo-uat.html"; }, 500);
+        setTimeout(function () { location.href = "/flights"; }, 500);
         return;
       }
       fails++;

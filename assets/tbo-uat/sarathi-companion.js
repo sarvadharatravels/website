@@ -6,7 +6,7 @@
   if (document.getElementById("sarathi")) return; // booking desk has its own companion
   var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var opt = window.SV_SARATHI || {};
-  var bookHref = opt.bookHref || "/tbo-uat.html";
+  var bookHref = opt.bookHref || "/flights";
   var hiddenKey = "sv_sarathi_hidden";
   if (sessionStorage.getItem(hiddenKey) === "1") return;
 
