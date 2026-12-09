@@ -450,7 +450,8 @@
     return map[t.toLowerCase()] || (t + " fare");
   }
 
-  function renderCard(r, i, pickIndex) {
+  function renderCard(r, i, pickIndex, opts) {
+    opts = opts || {};
     const code = airlineOf(r);
     const trips = legsByTrip(r);
     const bag = iterSegs(r.Segments)[0] || {};
@@ -476,7 +477,7 @@
         </div>
       </div>
       <div class="price">
-        <b>${inr(groupFare(r))}</b>
+        <b>${inr(opts.total != null ? opts.total : groupFare(r))}</b>
         <small>${isGroup() ? "for all " + groupTotal() + " passengers (worked out from per-passenger fares)" : "total fare"}</small>
         ${isGroup() && seatsLeft(r) != null && seatsLeft(r) < groupTotal() ? `<small class="seat-warn">Only ${seatsLeft(r)} seats shown as left</small>` : ""}
         <button type="button" class="cta" data-pick="${pickIndex}">Select</button>
@@ -564,6 +565,21 @@
     if (rule.max && v > rule.max) v = rule.max;
     return v;
   }
+  // Our markup on a given fare total (same rules as charges()), so every amount from the fare page onwards includes it.
+  function markupFor(r, total) {
+    const base = offered(r) || 1;
+    const scale = Number(total || 0) / base;
+    const rule = feeRule(r); const per = perPaxOffered(r); const c = fullCounts();
+    let fee = 0;
+    [1, 2, 3].forEach((t) => { if (c[t]) fee += feeForFare(rule, per[t] * scale) * c[t]; });
+    return fee;
+  }
+  // Customer total for a fare amount the airline quoted (scaled to the whole group when it is a group).
+  function shownTotal(r, amount) {
+    const base = offered(r) || 1;
+    const fare = isGroup() ? Math.round(groupFare(r) * Number(amount || 0) / base) : Number(amount || 0);
+    return Math.round(fare + markupFor(r, amount));
+  }
   function custFare(r) { const f = (r && r.Fare) || {}; const pub = Number(f.PublishedFare || 0), sf = Number(f.ServiceFee || 0), off = Number(f.OfferedFare || 0); let v = pub - sf; if (!(v > 0)) v = pub || off; if (off > 0 && v < off) v = off; return v; }
   function charges() {
     const r = state.quote || state.chosen || {};
@@ -594,8 +610,15 @@
     h += row("K3/GST", inr(d.k3gst));
     h += row("Fee &amp; Surcharge", inr(d.feeSurcharge));
     if (d.extras) h += row("Seat / meal / baggage", inr(d.extras));
-    h += '<div class="pay-total"><span>Total Amount</span><strong>' + inr(ch.total) + "</strong></div>";
-    h += '<p class="conv-note"><strong>*Convenience fees apply</strong></p>';
+    if (opts.payPage) {
+      const conv = Number(opts.convenienceFee || 0);
+      h += row("Fare total", inr(ch.total), "fare-total");
+      h += row("Convenience fee", inr(conv), "conv");
+      h += '<div class="pay-total"><span>Amount payable</span><strong>' + inr(ch.total + conv) + "</strong></div>";
+    } else {
+      h += '<div class="pay-total"><span>Total Amount</span><strong>' + inr(ch.total) + "</strong></div>";
+      h += '<p class="conv-note"><strong>*Convenience fees apply</strong></p>';
+    }
     h += "</section>";
     return h;
   }
@@ -1102,17 +1125,18 @@
     $("priceAlert").hidden = !f.isPriceChanged && !f.isTimeChanged;
     if (f.isPriceChanged) {
       $("priceAlert").hidden = false;
-      $("priceAlert").textContent = `The fare has changed${f.previousFare != null ? " from " + inr(f.previousFare) : ""} to ${inr(f.newFare)}. Please review and continue only if you accept the new price.`;
+      $("priceAlert").textContent = `The fare has changed${f.previousFare != null ? " from " + inr(shownTotal(r, f.previousFare)) : ""} to ${inr(shownTotal(r, f.newFare))}. Please review and continue only if you accept the new price.`;
       sarathiSay("The airline has re-priced this fare since we first listed it. Please look at the new amount; we will only continue if you are comfortable with it.");
     }
     if (f.isTimeChanged) {
       $("priceAlert").hidden = false;
       $("priceAlert").textContent = ( $("priceAlert").textContent + " The timings have also changed.").trim();
     }
-    $("quoteCard").innerHTML = r ? renderCard(r, 0, -1).replace(/<button[\s\S]*?<\/button>/, "") +
+    const quoteCharges = r ? charges() : null;
+    $("quoteCard").innerHTML = r ? renderCard(r, 0, -1, { total: quoteCharges.total }).replace(/<button[\s\S]*?<\/button>/, "") +
       `${f.fareFamily ? `<p class="lead" style="margin-top:10px"><strong>Fare:</strong> ${esc(titleCase(f.fareFamily))}${f.upsell ? " (upgraded fare)" : ""}</p>` : ""}<p class="lead" style="margin-top:10px">Your ticket is issued right after your payment is confirmed.
       ${f.panRequired ? " PAN is required." : ""} ${f.passportRequired ? " Passport is required." : ""} ${f.isGstMandatory ? " GST details are required." : ""}</p>` : "";
-    if (r) $("quoteCard").insertAdjacentHTML("beforeend", groupPlanHtml() + chargesHtml(charges()));
+    if (r) $("quoteCard").insertAdjacentHTML("beforeend", groupPlanHtml() + chargesHtml(quoteCharges));
   }
 
   function renderReview() {
@@ -1120,7 +1144,7 @@
     const pax = state.pax.map((p) => `${p.Title} ${p.FirstName} ${p.LastName}`).join(", ");
     $("reviewBox").innerHTML = `
       <div class="quote-card">
-        ${r.ResultIndex ? renderCard(r, 0, -1).replace(/<button[\s\S]*?<\/button>/, "") : ""}
+        ${r.ResultIndex ? renderCard(r, 0, -1, { total: charges().total }).replace(/<button[\s\S]*?<\/button>/, "") : ""}
         ${state.flags?.fareFamily ? `<p><strong>Fare:</strong> ${esc(titleCase(state.flags.fareFamily))}</p>` : ""}
         <p><strong>Passengers:</strong> ${pax}</p>
         ${ssrSummaryLines().length ? `<p><strong>Special requests (sent with the booking):</strong></p><ul class="sr-list">${ssrSummaryLines().map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : ""}
@@ -1490,6 +1514,10 @@
   function renderUpsell() {
     const box = $("upsellBox");
     const u = state.upsell || { options: [] };
+    const qr = state.quote || state.chosen || {};
+    const optTotal = (o) => shownTotal(qr, o.offeredFare);
+    const baseOpt = (u.options || []).find((x) => x.isBase);
+    const optDiff = (o) => (baseOpt ? optTotal(o) - optTotal(baseOpt) : 0);
     box.hidden = false;
     $("upsellErr").textContent = "";
     if (!u.available || u.options.length < 2) {
@@ -1514,8 +1542,8 @@
       return `<button type="button" class="up-opt ${on ? "on" : ""}" role="radio" aria-checked="${on}" data-up="${i}">
         ${o.isBase ? `<span class="up-tag">Your fare</span>` : ""}
         <span class="up-name">${esc(titleCase(o.fareFamily))}</span>
-        <span class="up-price">${inr(o.offeredFare)}</span>
-        <span class="up-extra">${o.isBase ? "Selected fare" : (o.extra > 0 ? "+ " + inr(o.extra) + " more" : (o.extra < 0 ? inr(-o.extra) + " less" : "Same price"))}</span>
+        <span class="up-price">${inr(optTotal(o))}</span>
+        <span class="up-extra">${o.isBase ? "Selected fare" : (optDiff(o) > 0 ? "+ " + inr(optDiff(o)) + " more" : (optDiff(o) < 0 ? inr(-optDiff(o)) + " less" : "Same price"))}</span>
         <ul>${items.join("")}</ul>
         <span class="up-pick">${on ? "✓ Selected" : "Choose this fare"}</span>
       </button>`;
@@ -1545,20 +1573,65 @@
     }
   }
 
+  // Fare rules come from the airline as raw HTML, often repeated and with a row for every currency.
+  // Show each rule once, as plain text, and only the rupee amounts.
   function formatRules(fr) {
     if (!fr) return "";
-    const parts = [];
+    const raw = [];
     const walk = (n) => {
       if (!n) return;
-      if (typeof n === "string" && n.includes("<")) { parts.push(n); return; }
+      if (typeof n === "string") { if (n.includes("<")) raw.push(n); return; }
       if (Array.isArray(n)) return n.forEach(walk);
       if (typeof n === "object") {
-        if (n.FareRuleDetail) parts.push(n.FareRuleDetail);
-        Object.values(n).forEach(walk);
+        if (n.FareRuleDetail) raw.push(String(n.FareRuleDetail));
+        Object.values(n).forEach((v) => { if (typeof v !== "string") walk(v); });
       }
     };
     walk(fr);
-    return parts.join("") || "";
+    const norm = (t) => String(t || "").replace(/\s+/g, " ").trim().toLowerCase();
+    const seen = new Set();
+    const out = [];
+    const keep = (node, text) => {
+      const k = norm(text);
+      if (!k || seen.has(k)) return;
+      seen.add(k);
+      out.push(node);
+    };
+    raw.forEach((html) => {
+      const doc = new DOMParser().parseFromString("<body>" + html + "</body>", "text/html");
+      doc.querySelectorAll("script,style,img,link,iframe").forEach((e) => e.remove());
+      doc.body.querySelectorAll("*").forEach((e) => {
+        const keepAttr = ["colspan", "rowspan"];
+        Array.from(e.attributes).forEach((a) => { if (!keepAttr.includes(a.name)) e.removeAttribute(a.name); });
+      });
+      doc.body.querySelectorAll("h1,h2,h3,h4,h5,h6").forEach((h) => {
+        const p = doc.createElement("p"); const b = doc.createElement("strong"); b.textContent = h.textContent; p.appendChild(b); h.replaceWith(p);
+      });
+      // the airline lists the same amounts in many currencies: keep rupees only (when rupees are there)
+      doc.body.querySelectorAll("table").forEach((t) => {
+        const rows = Array.from(t.querySelectorAll("tr"));
+        const code = (tr) => { const c = tr.querySelector("td,th"); const x = c ? c.textContent.trim() : ""; return /^[A-Z]{3}$/.test(x) ? x : ""; };
+        if (rows.some((tr) => code(tr) === "INR")) rows.forEach((tr) => { const c = code(tr); if (c && c !== "INR") tr.remove(); });
+      });
+      let run = [];
+      const flush = () => {
+        const text = run.map((n) => n.textContent).join(" ");
+        if (norm(text)) {
+          const p = doc.createElement("p");
+          run.forEach((n) => { if (n.nodeName !== "BR") p.appendChild(n.cloneNode(true)); else p.appendChild(doc.createTextNode(" ")); });
+          keep(p, text);
+        }
+        run = [];
+      };
+      Array.from(doc.body.childNodes).forEach((n) => {
+        if (n.nodeName === "TABLE") { flush(); keep(n, n.textContent); }
+        else if (n.nodeName === "P" || n.nodeName === "DIV") { flush(); keep(n, n.textContent); }
+        else if (n.nodeName === "BR") { if (run.length && norm(run.map((x) => x.textContent).join(""))) flush(); run = []; }
+        else run.push(n);
+      });
+      flush();
+    });
+    return out.map((n) => n.outerHTML).join("");
   }
 
   async function afterFareAccepted() {
@@ -1612,11 +1685,11 @@
     const ch = { total: b.total, display: b.display, fare: b.airFare, extras: b.extras };
     panel.innerHTML = '<div class="pay-step">' +
       (b.timeChanged ? '<p class="form-err">The airline has changed the flight timings. Please check them before paying.</p>' : "") +
-      chargesHtml(ch, { service: serviceText() }) +
+      chargesHtml(ch, { service: serviceText(), payPage: true, convenienceFee: b.convenienceFee }) +
       '<fieldset class="gw-pick"><legend>Pay with</legend>' +
       Object.keys(GATEWAYS).map((k) => '<label class="gw' + (k === "razorpay" ? " on" : "") + (GATEWAYS[k].available ? "" : " off") + '"><input type="radio" name="gw" value="' + k + '"' + (k === "razorpay" ? " checked" : "") + (GATEWAYS[k].available ? "" : " disabled") + '/><strong>' + GATEWAYS[k].name + '</strong><small>' + GATEWAYS[k].note + '</small></label>').join("") +
       '</fieldset>' +
-      '<button type="button" class="pay-btn cta" id="rzpPayBtn">Pay ' + inr(b.total) + '</button>' +
+      '<button type="button" class="pay-btn cta" id="rzpPayBtn">Pay ' + inr(b.total + Number(b.convenienceFee || 0)) + '</button>' +
       '<p class="pay-privacy">Payments follow PCI DSS security regulations through the payment gateway. We never see or store your card details.</p>' +
       '<p class="pay-status" id="payStatus" role="status"></p>' +
       '</div><div id="payCare"></div>';
