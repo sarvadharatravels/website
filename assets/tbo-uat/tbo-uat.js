@@ -36,12 +36,20 @@
     booking: null,
   };
 
+  // Phones block cookies from another domain, so the booking desk session is also carried by the page itself.
+  let deskSession = "";
+  try { deskSession = sessionStorage.getItem("svDeskSession") || ""; } catch {}
+  const REFRESH_MSG = "Fares have been refreshed, please pick your flight again.";
   function api(path, body, method) {
     const opt = { method: method || (body ? "POST" : "GET"), credentials: "include", headers: { Accept: "application/json" } };
+    if (deskSession) opt.headers["X-SV-Session"] = deskSession;
     if (body) { opt.headers["Content-Type"] = "application/json"; opt.body = JSON.stringify(body); }
     return fetch(API + path, opt).then(async (r) => {
       let data = {};
       try { data = await r.json(); } catch {}
+      const sv = r.headers.get("x-sv-session");
+      if (sv) { deskSession = sv; try { sessionStorage.setItem("svDeskSession", sv); } catch {} }
+      if (data && typeof data.error === "string" && /trace\s*id|session id/i.test(data.error)) { data.error = REFRESH_MSG; data.traceExpired = true; }
       if (r.status === 401 && path !== "/login") {
         throw Object.assign(new Error(data.error || "The booking desk could not start just now. Please try again."), { auth: false, data });
       }
@@ -1337,12 +1345,14 @@
     sarathiSay("Sarathi is scanning the skies for this route. A moment, please.");
     try {
       let res = await api("/search", payload);
+      let usedPayload = payload;
       state.returnNote = "";
       // Live: when airlines price each way separately (domestic return), one card would buy only one way.
       // Search the onward flight as one-way and ask the customer to book the return as a second booking.
       if (state.live && res && res.ok && Number(payload.journeyType) === 2 && Array.isArray(res.results) && res.results.length >= 2 && Array.isArray(res.results[0]) && Array.isArray(res.results[1])) {
         const retDate = payload.returnDate;
-        res = await api("/search", Object.assign({}, payload, { journeyType: 1, returnDate: "" }));
+        usedPayload = Object.assign({}, payload, { journeyType: 1, returnDate: "" });
+        res = await api("/search", usedPayload);
         state.returnNote = "Return trips within India are issued as two separate tickets. Book this onward flight first; after it is confirmed, choose Book another flight to book your return " + payload.dest + " to " + payload.origin + (retDate ? " on " + retDate : "") + ".";
       }
       // Multi-city must come back as one ticket for all flights; if the airlines price each flight separately, say so.
@@ -1353,6 +1363,7 @@
       }
       hideLoading();
       if (!res.ok) { $("searchErr").textContent = res.error || "Search failed."; if (res.paxLimit) syncPax(null, res.error); if (res.timeout) sarathiSay("The search timed out. Try a slightly different date."); return; }
+      state.lastSearchPayload = usedPayload;
       state.search = res.search || payload;
       if (state.search.fareType == null) state.search.fareType = payload.fareType;
       state.filters.corporate = String(payload.fareType) === "corporate";
@@ -1408,6 +1419,31 @@
     } catch { $("calStrip").hidden = true; }
   }
 
+  // The airline search can really run out of time. Run the same search again and ask the customer to pick again.
+  async function refreshExpiredSearch() {
+    const p = state.lastSearchPayload;
+    if (!p) { showStep("search"); $("searchErr").textContent = REFRESH_MSG; return; }
+    showLoading("Refreshing your fares…", "search");
+    try {
+      const res = await api("/search", p);
+      hideLoading();
+      if (!res.ok || !Array.isArray(res.results)) { $("searchErr").textContent = "Please search again to see fresh fares."; showStep("search"); return; }
+      state.search = res.search || state.search;
+      if (state.search && state.search.fareType == null) state.search.fareType = p.fareType;
+      state.lists = combinedOrSeparate(res.results);
+      state.results = state.lists.combined.length ? state.lists.combined : [...(state.lists.ob || []), ...(state.lists.ib || [])];
+      if (res.traceAt) startTraceClock(res.traceAt, res.traceTtlMs);
+      if (!state.results.length) { $("searchErr").textContent = "Please search again to see fresh fares."; showStep("search"); return; }
+      renderResults();
+      showStep("results");
+      $("resultsErr").textContent = REFRESH_MSG;
+    } catch (err) {
+      hideLoading();
+      $("searchErr").textContent = "Please search again to see fresh fares.";
+      showStep("search");
+    }
+  }
+
   async function pickFlight(r) {
     showLoading("Checking fare options for this flight…");
     $("resultsErr").textContent = "";
@@ -1421,12 +1457,12 @@
         baseFareType: r.FareClassification?.Type || "",
       }).catch(() => ({ ok: false }));
       const [rule, up] = await Promise.all([ruleP, upP]);
-      if (up.traceExpired || rule.traceExpired) { hideLoading(); $("searchErr").textContent = up.error || rule.error; showStep("search"); return; }
+      if (up.traceExpired || rule.traceExpired) { hideLoading(); return refreshExpiredSearch(); }
       showLoading("Re-pricing this fare…");
       const baseOpt = (up.ok && Array.isArray(up.options)) ? up.options.find((o) => o.isBase) : null;
       const quote = await api("/fare-quote", { resultIndex: r.ResultIndex, previousFare: offered(r), fareFamily: (baseOpt && baseOpt.fareFamilyCode && baseOpt.fareFamily) || r.FareClassification?.Type || "" });
       hideLoading();
-      if (quote.traceExpired) { $("searchErr").textContent = quote.error; showStep("search"); return; }
+      if (quote.traceExpired) return refreshExpiredSearch();
       if (!quote.ok) { $("resultsErr").textContent = quote.error || "Fare quote failed."; return; }
       state.chosen = r;
       state.quote = quote.quote;
@@ -1494,7 +1530,7 @@
     try {
       const quote = await api("/fare-quote", { resultIndex: o.resultIndex, previousFare: o.offeredFare, fareFamily: o.fareFamily, upsell: !o.isBase });
       hideLoading();
-      if (quote.traceExpired) { $("searchErr").textContent = quote.error; showStep("search"); return; }
+      if (quote.traceExpired) return refreshExpiredSearch();
       if (!quote.ok) { $("upsellErr").textContent = quote.error || "Could not price this fare option. Your earlier fare is kept."; return; }
       state.upsellPick = i;
       state.quote = quote.quote;
