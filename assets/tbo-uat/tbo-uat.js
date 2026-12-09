@@ -570,10 +570,7 @@
     };
     walk(ssr.SpecialServices);
     m.dynamic = !!(m.bagWays.length || m.mealSegs.length || m.seatSegs.length || m.services.length);
-    // Full-service fare with no airline meal list: offer the standard IATA special meals (sent as Meal {Code, Description}).
-    if (!m.mealSegs.length && !m.staticMeals.length && !(state.flags?.isLcc)) {
-      m.staticMeals = IATA_MEALS.map(([Code, Description]) => ({ Code, Description, _iata: true }));
-    }
+    // Show only the meals and services this airline returned for this flight. Each airline differs.
     return m;
   }
 
@@ -586,6 +583,62 @@
     const m = state.ssrModel || {};
     return (m.services || []).find((s) => String(s.Code).toUpperCase() === code && (seg == null || routeOf(s) === seg)) || null;
   }
+  function isWheelchairService(s) {
+    const code = String(s?.Code || "").toUpperCase();
+    const text = String(s?.Text || s?.Description || "").toLowerCase();
+    return /^WCH/.test(code) || text.includes("wheelchair");
+  }
+  function serviceName(s) {
+    const code = String(s?.Code || "").toUpperCase();
+    const text = titleCase(s?.Text || s?.Description || s?.Code || "Service");
+    if (code === "UMNR" || /unaccompanied/.test(text.toLowerCase())) return text + " (unaccompanied minor)";
+    if (code === "YP" || /young passenger/.test(text.toLowerCase())) return text + " (young passenger)";
+    return text;
+  }
+  const DESK_KINDS = [
+    ["", "No specific request"],
+    ["Special meal", "Special meal"],
+    ["Wheelchair assistance", "Wheelchair assistance"],
+    ["Unaccompanied minor (UMNR)", "Unaccompanied minor (UMNR)"],
+    ["Young passenger (YP)", "Young passenger (YP)"],
+    ["Pregnancy assistance", "Pregnancy assistance"],
+    ["Other specific request", "Other specific request"],
+  ];
+  function deskFields(i, saved) {
+    const kind = saved?.kind || "";
+    const details = saved?.details || "";
+    return `<div class="sr-sec"><h4>Specific request</h4>
+      <p class="sr-na">If this airline offers the service online, choose it above. If it is not listed, tell us here. Our desk will confirm it with the airline, and any airline charge, before it is added. Nothing is charged for this request now.</p>
+      <div class="sr-grid">
+        <label>Request
+          <select data-desk="kind" data-p="${i}">
+            ${DESK_KINDS.map(([v, t]) => `<option value="${esc(v)}"${v === kind ? " selected" : ""}>${esc(t)}</option>`).join("")}
+          </select></label>
+        <label>Details
+          <textarea data-desk="details" data-p="${i}" rows="2" placeholder="For a child travelling alone, include age and the guardian at departure and arrival">${esc(details)}</textarea></label>
+      </div></div>`;
+  }
+  function readDeskRequests() {
+    const pax = ssrTravellers();
+    const prev = state.deskReq || [];
+    const next = pax.map((_, i) => prev[i] || { kind: "", details: "" });
+    document.querySelectorAll("[data-desk]").forEach((el) => {
+      const i = Number(el.dataset.p);
+      if (!next[i]) next[i] = { kind: "", details: "" };
+      if (el.dataset.desk === "kind") next[i].kind = el.value;
+      if (el.dataset.desk === "details") next[i].details = String(el.value || "").trim();
+    });
+    state.deskReq = next;
+    return next;
+  }
+  function deskRequestLines() {
+    const pax = ssrTravellers();
+    return (state.deskReq || []).map((d, i) => {
+      if (!d || (!d.kind && !d.details)) return "";
+      const who = pax[i]?.label || ("Traveller " + (i + 1));
+      return `${who}: ${d.kind || "Specific request"}${d.details ? " — " + d.details : ""}`;
+    }).filter(Boolean);
+  }
 
   function mealLabel(o) {
     const name = (o.AirlineDescription && String(o.AirlineDescription).trim()) || MEAL_NAMES[o.Code] || o.Description || o.Code;
@@ -597,18 +650,22 @@
     const m = state.ssrModel = buildSsrModel(state.ssr);
     const pax = ssrTravellers();
     state.ssrSel = [];
-    const hasWheel = WHEELCHAIR.some(([c]) => wheelchairService(c));
-    const otherServices = m.services.filter((s) => !/^WCH/i.test(String(s.Code)));
+    const wheelServices = (m.services || []).filter(isWheelchairService);
+    const hasWheel = wheelServices.length > 0;
+    const otherServices = m.services.filter((s) => !isWheelchairService(s));
+    const savedDesk = state.deskReq || [];
     const cards = pax.map((p, i) => {
       const infant = p.PaxType === 3;
       const secs = [];
       // Meals
       const mealBits = [];
-      if (!infant) m.mealSegs.forEach((list, si) => {
+      m.mealSegs.forEach((list, si) => {
+        const choices = list.map((o, oi) => ({ o, oi })).filter(({ o }) => !isNone(o) && (!infant || /BBML/i.test(String(o.Code)) || /baby|infant/i.test(String(o.AirlineDescription || o.Description || ""))));
+        if (infant && !choices.length) return;
         mealBits.push(`<label>Meal · ${esc(routeOf(list.find((o) => !isNone(o)) || list[0]))}
           <select data-sr="meal" data-p="${i}" data-s="${si}">
             <option value="">No meal request</option>
-            ${list.map((o, oi) => isNone(o) ? "" : `<option value="${oi}">${esc(mealLabel(o))}${priceOf(o) ? " · " + inr(priceOf(o)) : " · included"}</option>`).join("")}
+            ${choices.map(({ o, oi }) => `<option value="${oi}">${esc(mealLabel(o))}${priceOf(o) ? " · " + inr(priceOf(o)) : " · included"}</option>`).join("")}
           </select></label>`);
       });
       if (m.staticMeals.length && (!m.mealSegs.length || infant)) {
@@ -645,21 +702,34 @@
         secs.push(`<div class="sr-sec"><h4>Extra baggage</h4>${bagBits.length ? `<div class="sr-grid">${bagBits.join("")}</div>` : `<p class="sr-na">Extra baggage is not sold online for this flight.</p>`}</div>`);
       }
       // Assistance
-      const wheel = `<label>Wheelchair assistance
-          <select data-sr="wch" data-p="${i}" ${hasWheel ? "" : "disabled"}>
+      const wheelOpts = [];
+      const seenWheel = new Set();
+      wheelServices.forEach((svc) => {
+        const code = String(svc.Code || "").toUpperCase();
+        if (!code || seenWheel.has(code)) return;
+        seenWheel.add(code);
+        const known = (WHEELCHAIR.find(([c]) => c === code) || [])[1];
+        const label = svc.Text || svc.Description || known || code;
+        wheelOpts.push(`<option value="${esc(code)}">${esc(code)} · ${esc(label)}${priceOf(svc) ? " · " + inr(priceOf(svc)) : ""}</option>`);
+      });
+      const wheel = hasWheel ? `<label>Wheelchair assistance
+          <select data-sr="wch" data-p="${i}">
             <option value="">Not needed</option>
-            ${WHEELCHAIR.map(([c, t]) => wheelchairService(c) ? `<option value="${c}">${c} · ${esc(t)}${priceOf(wheelchairService(c)) ? " · " + inr(priceOf(wheelchairService(c))) : ""}</option>` : "").join("")}
-          </select>${hasWheel ? "" : `<small>The airline has not offered wheelchair requests through the booking system for this flight.</small>`}</label>`;
-      const others = !infant && otherServices.length ? `<div class="sr-checks">${otherServices.map((s, k) => `<label><input type="checkbox" data-sr="svc" data-p="${i}" data-k="${m.services.indexOf(s)}" /> ${esc(titleCase(s.Text || s.Code))} (${esc(s.Code)}) · ${esc(routeOf(s))} · ${priceOf(s) ? inr(priceOf(s)) : "free"}</label>`).join("")}</div>` : "";
+            ${wheelOpts.join("")}
+          </select></label>` : `<p class="sr-na">This airline has not offered wheelchair assistance online for this flight. You can ask our desk below.</p>`;
+      const others = !infant && otherServices.length ? `<div class="sr-checks">${otherServices.map((s) => `<label><input type="checkbox" data-sr="svc" data-p="${i}" data-k="${m.services.indexOf(s)}" /> ${esc(serviceName(s))} (${esc(s.Code)}) · ${esc(routeOf(s))} · ${priceOf(s) ? inr(priceOf(s)) : "free"}</label>`).join("")}</div>` : "";
       secs.push(`<div class="sr-sec"><h4>Assistance and other services</h4><div class="sr-grid">${infant ? `<p class="sr-na">Infants share the accompanying adult's assistance.</p>` : wheel}</div>${others}</div>`);
+      secs.push(deskFields(i, savedDesk[i]));
       return `<details class="sr-pax" ${i === 0 ? "open" : ""}><summary><b>${esc(p.label)}</b><span id="srSum${i}">No requests yet</span></summary><div class="sr-body">${secs.join("")}</div></details>`;
     }).join("");
     box.innerHTML = cards + `<div class="sr-total" id="srTotal"><span>Special requests total (added to the fare)</span><b id="srTotalAmt">${inr(0)}</b></div>`;
     state.extras = 0;
-    box.onchange = (e) => { if (e.target.closest("[data-sr]")) readSsr(); };
+    box.onchange = (e) => { if (e.target.closest("[data-sr], [data-desk]")) readSsr(); };
+    box.oninput = (e) => { if (e.target.closest("[data-desk]")) readDeskRequests(); };
   }
 
   function readSsr() {
+    readDeskRequests();
     const m = state.ssrModel || {};
     const pax = ssrTravellers();
     state.ssrSel = pax.map(() => ({ bags: {}, meals: {}, seats: {}, staticMeal: "", seatPref: "", services: [], wheelchair: "" }));
@@ -692,6 +762,8 @@
       if (sel.staticMeal) bits.push(sel.staticMeal);
       if (sel.seatPref) bits.push(sel.seatPref);
       if (sel.wheelchair) { const w = m.services.filter((x) => String(x.Code).toUpperCase() === sel.wheelchair); w.forEach((x) => { sum += priceOf(x); }); bits.push(sel.wheelchair); }
+      const desk = (state.deskReq || [])[i];
+      if (desk && (desk.kind || desk.details)) bits.push(desk.kind || "Specific request");
       sel.services.forEach((k) => { sum += priceOf(m.services[k]); bits.push(m.services[k].Code); });
       total += sum;
       const el = $("srSum" + i);
@@ -713,7 +785,7 @@
       if (sel.seatPref) bits.push(`Seat preference ${sel.seatPref}`);
       Object.entries(sel.bags || {}).forEach(([s, oi]) => bits.push(`+${m.bagWays[s][oi].Weight} kg baggage`));
       if (sel.wheelchair) bits.push(`Wheelchair ${sel.wheelchair}`);
-      (sel.services || []).forEach((k) => bits.push(titleCase(m.services[k].Text || m.services[k].Code)));
+      (sel.services || []).forEach((k) => bits.push(serviceName(m.services[k])));
       return bits.length ? `${pax[i]?.label || "Traveller " + (i + 1)}: ${bits.join(", ")}` : "";
     }).filter(Boolean);
   }
@@ -738,7 +810,7 @@
         p.SeatDynamic = m.seatSegs.map((seg, s) => seats[s] ? seg.seats.find((x) => x.Code === seats[s]) : seg.none).filter(Boolean).map(strip);
       }
       const svc = [...(sel.services || []).map((k) => m.services[k])];
-      if (sel.wheelchair) svc.push(...m.services.filter((x) => String(x.Code).toUpperCase() === sel.wheelchair));
+      if (sel.wheelchair) svc.push(...m.services.filter((x) => String(x.Code).toUpperCase() === String(sel.wheelchair).toUpperCase()));
       if (svc.length) p.SpecialServices = svc.map(strip);
       if (sel.staticMeal) {
         const o = m.staticMeals.find((x) => x.Code === sel.staticMeal);
@@ -910,6 +982,7 @@
         ${state.flags?.fareFamily ? `<p><strong>Fare:</strong> ${esc(titleCase(state.flags.fareFamily))}</p>` : ""}
         <p><strong>Passengers:</strong> ${pax}</p>
         ${ssrSummaryLines().length ? `<p><strong>Special requests (sent with the booking):</strong></p><ul class="sr-list">${ssrSummaryLines().map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : ""}
+        ${deskRequestLines().length ? `<p><strong>Specific request for our desk:</strong></p><ul class="sr-list">${deskRequestLines().map((l) => `<li>${esc(l)}</li>`).join("")}</ul><p class="lead">Our desk will confirm this with the airline before anything is added. No charge is taken for it now.</p>` : ""}
         ${groupPlanHtml()}
         ${chargesHtml(charges())}
         <p class="lead">Next: secure payment. Your ticket is issued as soon as the payment is confirmed.</p>
@@ -943,6 +1016,8 @@
       '<p>Reference: ' + esc(g.reference || "") + ' · ' + esc(s.dep || "") + (s.ret ? " · " + esc(s.ret) : "") + '</p>' +
       '<table class="group-table"><thead><tr><th>Booking</th><th>PNR</th><th>Booking ID</th><th>Passengers</th><th>Status</th></tr></thead><tbody>' + rows + '</tbody></table>' +
       amountsHtml(g) +
+      (deskRequestLines().length ? '<p class="eyebrow" style="margin-top:12px">Specific request sent to our desk</p><ul class="sr-list">' + deskRequestLines().map((l) => '<li>' + esc(l) + '</li>').join('') + '</ul>' : '') +
+      (state.deskSend ? '<p class="lead">' + esc(state.deskSend) + '</p>' : '') +
       '';
     $("releaseBtn").hidden = true;
     if (window.__svNotices) window.__svNotices.render(); // LOCAL PREVIEW: shows messages, sends nothing
@@ -971,6 +1046,8 @@
         <div><dt>Total Amount paid</dt><dd>${inr(state.paidAmount || 0)}</dd></div>
       </dl>
       ${ssrSummaryLines().length ? `<p class="eyebrow" style="margin-top:12px">Special requests on this booking</p><ul class="sr-list">${ssrSummaryLines().map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : ""}
+      ${deskRequestLines().length ? `<p class="eyebrow" style="margin-top:12px">Specific request sent to our desk</p><ul class="sr-list">${deskRequestLines().map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : ""}
+      ${state.deskSend ? `<p class="lead">${esc(state.deskSend)}</p>` : ""}
       ${state.ssrDenied ? `<p class="form-err">The airline did not confirm some requests${state.ssrMessage ? ": " + esc(state.ssrMessage) : ""}.</p>` : ""}
       <p class="lead" style="margin-top:14px">Your booking details and invoice are sent to your email. Questions? WhatsApp +91 99402 99543.</p>
       <p class="farewell">Go gently. The path is yours — Sarathi, for Sarvadhara.</p>`;
@@ -1301,7 +1378,7 @@
   async function afterFareAccepted() {
     if (isGroup()) {
       state.ssr = null; state.ssrModel = null; state.ssrSel = []; state.extras = 0;
-      renderPaxForm(); showStep("pax");
+      renderPaxForm(); renderGroupDeskBox(); showStep("pax");
       sarathiSay("For a group, seats, meals and bags are added after booking, because each linked booking gets its own seat map.");
       return;
     }
@@ -1403,6 +1480,56 @@
     }
   }
 
+
+  async function sendDeskSpecialRequests(pnrs) {
+    readDeskRequests();
+    const lines = deskRequestLines();
+    state.deskSend = "";
+    if (!lines.length) return;
+    const lead = (state.pax || [])[0] || {};
+    const list = (pnrs || []).filter(Boolean);
+    const pnr = list[0];
+    if (!pnr || !lead.LastName) {
+      state.deskSend = "Your booking is confirmed. Please send this specific request from Manage booking.";
+      return;
+    }
+    try {
+      const look = await api("/manage/lookup", { pnr, lastName: lead.LastName, contact: lead.Email || lead.ContactNo });
+      if (!look.ok) {
+        state.deskSend = "Your booking is confirmed. Please send this specific request from Manage booking.";
+        return;
+      }
+      const details = (("PNR: " + list.join(", ") + ". ") + lines.join(" | ")).slice(0, 800);
+      const r = await api("/manage/desk", { request: "Special request", details });
+      state.deskSend = r.ok
+        ? "Your specific request has been sent to our desk. We will confirm it with the airline, and any airline charge, before it is added."
+        : "Your booking is confirmed. Please send this specific request from Manage booking.";
+    } catch (err) {
+      state.deskSend = "Your booking is confirmed. Please send this specific request from Manage booking.";
+    }
+  }
+
+  function renderGroupDeskBox() {
+    if (!isGroup()) {
+      const old = document.getElementById("groupDeskBox");
+      if (old) old.remove();
+      return;
+    }
+    let box = document.getElementById("groupDeskBox");
+    if (!box) {
+      box = document.createElement("div");
+      box.id = "groupDeskBox";
+      $("paxForm").insertAdjacentElement("afterend", box);
+    }
+    const saved = state.deskReq || [];
+    const pax = ssrTravellers();
+    box.innerHTML = `<p class="eyebrow" style="margin-top:16px">Specific requests</p>
+      <p class="lead">For a group, meals, seats and assistance are added after booking. If you need a meal, wheelchair, unaccompanied minor, young passenger service or anything else, tell us here. Our desk will confirm it with the airline.</p>` +
+      pax.map((p, i) => `<details class="sr-pax" ${i === 0 ? "open" : ""}><summary><b>${esc(p.label)}</b></summary><div class="sr-body">${deskFields(i, saved[i])}</div></details>`).join("");
+    box.onchange = () => readDeskRequests();
+    box.oninput = () => readDeskRequests();
+  }
+
   async function placeBooking(acceptPrice, acceptDup) {
     $("reviewErr").textContent = "";
     const pax = attachSsrToPax(readPaxForm());
@@ -1438,6 +1565,7 @@
       if (res.group && !res.nothingBooked) {
         state.group = res;
         state.isLcc = isLcc;
+        if (res.ok || (res.pnrs || []).length) await sendDeskSpecialRequests(res.pnrs || (res.parts || []).map((p) => p.pnr));
         renderPass();
         showStep("confirm");
         if (res.ok) { $("boardPass")?.classList.add("is-reveal"); celebrate(); }
@@ -1457,6 +1585,7 @@
       state.ssrDenied = !!res.ssrDenied;
       state.ssrMessage = res.ssrMessage || "";
       state.isLcc = isLcc;
+      await sendDeskSpecialRequests([state.pnr]);
       renderPass();
       showStep("confirm");
       $("boardPass")?.classList.add("is-reveal");
@@ -1687,6 +1816,7 @@
     $("ssrNextBtn").addEventListener("click", () => {
       $("ssrErr").textContent = "";
       if (state.ssrModel) readSsr();
+      else readDeskRequests();
       const sels = state.ssrSel || [];
       if (state.flags?.seatMandatory && !sels.some((s) => Object.keys(s.seats || {}).length || s.seatPref)) { $("ssrErr").textContent = "This fare requires a seat. Please choose a seat for at least one traveller."; return; }
       const segCount = (state.ssrModel?.seatSegs || []).length;
@@ -1698,6 +1828,7 @@
     $("paxNextBtn").addEventListener("click", () => {
       $("paxErr").textContent = "";
       readPaxForm();
+      if (isGroup()) readDeskRequests();
       const lead = state.pax[0] || {};
       const missing = state.pax.findIndex((p) => !String(p.FirstName || "").trim() || !String(p.LastName || "").trim() || (p.PaxType !== 1 && !p.DateOfBirth));
       if (missing >= 0) { $("paxErr").textContent = "Passenger " + (missing + 1) + ": please enter the name" + (state.pax[missing].PaxType !== 1 ? " and date of birth" : "") + " as on the ID."; return; }
@@ -1722,7 +1853,7 @@
       const step = go.dataset.go;
       const from = document.querySelector(".step:not([hidden])")?.dataset.step;
       if (from === "review" && step !== "pay") askWhyCancel("back"); // cancelling just before payment
-      if (step === "pax") renderPaxForm();
+      if (step === "pax") { renderPaxForm(); renderGroupDeskBox(); }
       if (step === "review") renderReview();
       if (step === "pay") renderPay();
       showStep(step);
