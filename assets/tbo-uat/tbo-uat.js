@@ -2141,12 +2141,74 @@
       '<p class="pay-status" id="payStatus" role="status"></p>' +
       '</div><div id="payCare"></div>';
     $("rzpPayBtn").addEventListener("click", startLivePay);
+    setupQrOption(b);
+  }
+  // UPI QR (lower fee): shown only when the server says the QR feature is available.
+  function setupQrOption(b) {
+    if (!b || !b.upiQrAvailable) return;
+    const fs = document.querySelector("#payPanel .gw-pick");
+    if (!fs || fs.querySelector('[value="upi_qr"]')) return;
+    const lab = document.createElement("label");
+    lab.className = "gw";
+    lab.innerHTML = '<input type="radio" name="gw" value="upi_qr" /><strong>UPI QR (lower fee)</strong><small>Scan with any UPI app</small>';
+    fs.appendChild(lab);
+    fs.addEventListener("change", (e) => {
+      if (!e.target || e.target.name !== "gw") return;
+      state.payMethod = e.target.value;
+      fs.querySelectorAll(".gw").forEach((l) => l.classList.toggle("on", l.contains(e.target)));
+      const fee = state.payMethod === "upi_qr" ? Number(b.upiQrFee || 0) : Number(b.convenienceFee || 0);
+      const conv = document.querySelector("#payPanel .pay-row.conv span:last-child");
+      const tot = document.querySelector("#payPanel .pay-total strong");
+      if (conv) conv.textContent = inr(fee);
+      if (tot) tot.textContent = inr(Number(b.total) + fee);
+      const btn = $("rzpPayBtn");
+      if (btn) btn.textContent = (state.payMethod === "upi_qr" ? "Show UPI QR · " : "Pay ") + inr(Number(b.total) + fee);
+    });
+  }
+  function stopQrPoll() { if (state.qrTimer) { clearInterval(state.qrTimer); state.qrTimer = null; } }
+  async function startQrPay() {
+    const btn = $("rzpPayBtn");
+    if (btn) btn.disabled = true;
+    state.payBusy = true;
+    stopQrPoll();
+    try {
+      showLoading("Preparing your UPI QR…", "pay");
+      const q = await api("/pay/order", Object.assign(payPayload(), { gateway: "upi_qr", expectedTotal: state.payQuote && state.payQuote.total }));
+      hideLoading();
+      if (q.balanceBlocked) { $("payErr").textContent = q.error; return; }
+      if (q.priceChanged) { $("payErr").textContent = q.error; await renderPay(); return; }
+      if (!q.ok) { state.payMethod = "razorpay"; await renderPay(); $("payErr").textContent = q.error || "The UPI QR could not be created. Please pay with Razorpay."; return; }
+      const panel = $("payPanel");
+      const box = document.createElement("div");
+      box.className = "qr-box";
+      box.id = "qrBox";
+      box.innerHTML = '<p class="eyebrow">Scan and pay with any UPI app</p><img alt="UPI QR code" src="' + esc(q.image_url || "") + '" /><p class="qr-amt"><b>' + inr(Number(q.amount || 0) / 100) + '</b></p><p class="qr-wait" id="qrWait">Waiting for your payment…</p><p class="qr-note">This QR is valid for 15 minutes. Please keep this page open.</p>';
+      panel.appendChild(box);
+      const started = Date.now();
+      state.qrTimer = setInterval(async () => {
+        if (Date.now() - started > 16 * 60000) { stopQrPoll(); const w = $("qrWait"); if (w) w.textContent = "This QR has expired. Please choose a payment option again."; return; }
+        let st;
+        try { st = await api("/pay/qr-status", { qr_id: q.qr_id }); } catch (_) { return; }
+        if (st && st.paid && st.verified) {
+          stopQrPoll();
+          state.payment = { verified: true, amount: st.amount };
+          await placeBooking(false, false);
+        }
+      }, 3000);
+    } catch (err) {
+      hideLoading();
+      $("payErr").textContent = err.message || "The UPI QR could not be created.";
+    } finally {
+      state.payBusy = false;
+      if (btn) btn.disabled = false;
+    }
   }
   function loadRazorpay() {
     if (window.Razorpay) return Promise.resolve();
     return new Promise((res, rej) => { const sc = document.createElement("script"); sc.src = "https://checkout.razorpay.com/v1/checkout.js"; sc.onload = res; sc.onerror = () => rej(new Error("The payment window could not load. Please check your connection.")); document.head.appendChild(sc); });
   }
   async function startLivePay() {
+    if (state.payMethod === "upi_qr") return startQrPay();
     $("payErr").textContent = "";
     const btn = $("rzpPayBtn");
     if (btn) btn.disabled = true;
@@ -2156,6 +2218,7 @@
       showLoading("Opening secure payment…", "pay");
       const order = await api("/pay/order", Object.assign(payPayload(), { gateway: "razorpay", expectedTotal: state.payQuote && state.payQuote.total }));
       hideLoading();
+      if (order.balanceBlocked) { $("payErr").textContent = order.error; return; }
       if (order.priceChanged) { $("payErr").textContent = order.error; await renderPay(); return; }
       if (!order.ok) throw new Error(order.error || "The payment page could not be opened. Nothing has been charged.");
       await new Promise((resolve, reject) => {
