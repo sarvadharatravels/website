@@ -803,22 +803,111 @@
 
   // "More fares": side-by-side comparison of every fare type for one flight.
   const FM_LABELS = ["Baggage · Cabin", "Baggage · Check-in", "Cancellation (per pax)", "Date change (per pax)", "Seat", "Meal"];
+  const FM_NA = "As per airline rules";
+  const fmRuleCache = {};   // ResultIndex -> Promise of compact rules (null when unavailable)
+  const fmUpsellCache = {}; // flight key -> Promise of upsell options
+  function fmIsoHours(d) { const m = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?$/.exec(String(d || "")); if (!m) return null; return Number(m[1] || 0) * 24 + Number(m[2] || 0) + Number(m[3] || 0) / 60; }
+  function fmCompactRules(body) {
+    const out = [];
+    ((body && body.FareRules) || []).forEach((fr) => ((fr.MiniFareRules && fr.MiniFareRules.Rules) || []).forEach((r) => {
+      if (!/BEFORE/i.test(String(r.DepartureType || ""))) return;
+      const fees = {}; (r.PaxPenalties || []).forEach((p) => { fees[Number(p.PassengerType)] = Number(p.AirlineFee); });
+      out.push({ t: Number(r.Type), from: fmIsoHours(r.FromDuration), to: r.ToDuration ? fmIsoHours(r.ToDuration) : null, fees });
+    }));
+    return out;
+  }
+  // Airline date-change fee for one adult, from the mini fare rules (Type 1 = reissue / date change). null = not given.
+  function fmChangeFee(rules, f) {
+    if (!Array.isArray(rules)) return null;
+    const list = rules.filter((r) => r.t === 1);
+    if (!list.length) return null;
+    const seg = iterSegs(f.Segments)[0] || {};
+    const dep = Date.parse(String(seg.DepTime || (seg.Origin && seg.Origin.DepTime) || "").slice(0, 19) + "+05:30");
+    let pick = list[0];
+    if (dep > 0) {
+      const h = (dep - Date.now()) / 3600000;
+      const m = list.find((x) => x.from != null && h >= x.from && (x.to == null || h < x.to));
+      if (m) pick = m;
+    }
+    const fee = pick.fees[1];
+    return fee == null || !Number.isFinite(fee) ? null : fee;
+  }
+  // Our date-change service charge for one passenger (same rules as Manage booking: domestic flat; international % of the fare).
+  function fmOurCharge(f) {
+    const rule = feeRule(f);
+    if (rule.fixed) return rule.fixed;
+    return feeForFare(rule, offered(f));
+  }
+  function fmRulesFor(f) {
+    const k = String(f.ResultIndex || "");
+    if (!fmRuleCache[k]) fmRuleCache[k] = api("/fare-rule", { resultIndex: k }).then((r) => (r && r.ok ? fmCompactRules(r.fareRule) : null)).catch(() => null);
+    return fmRuleCache[k];
+  }
+  function fmUpsellFor(f) {
+    const k = flightKey(f);
+    if (!fmUpsellCache[k]) fmUpsellCache[k] = api("/fare-upsell", { resultIndex: f.ResultIndex, baseFare: offered(f), baseFareType: (f.FareClassification && f.FareClassification.Type) || "" }).then((r) => (r && r.ok && Array.isArray(r.options) ? r.options : [])).catch(() => []);
+    return fmUpsellCache[k];
+  }
+  function fmBenefit(services, re) {
+    const key = (x) => String((x && x.text) || "").split(/[|\-]/)[0].trim();
+    return (services || []).find((x) => re.test(key(x))) || null;
+  }
+  function fmSeatText(svcs) {
+    const s = fmBenefit(svcs, /seat/i);
+    if (!s) return FM_NA;
+    if (s.included) return /standard/i.test(String(s.text)) ? "Free standard seat" : /\ball\b/i.test(String(s.text)) ? "Free seat (all)" : "Free seat";
+    return "Paid";
+  }
+  function fmMealText(f, svcs) {
+    const s = fmBenefit(svcs, /meal/i);
+    if (s) return s.included ? "Included" : "Not included";
+    if (f.IsFreeMealAvailable === true) return "Included";
+    if (f.IsFreeMealAvailable === false) return "Not included";
+    return FM_NA;
+  }
+  function fmChangeText(f, rules, svcs) {
+    const airline = fmChangeFee(rules, f);
+    if (airline != null) {
+      const total = Math.round(airline + fmOurCharge(f));
+      return total > 0 ? inr(total) + " + fare difference" : "Free (fare difference applies)";
+    }
+    const s = fmBenefit(svcs, /rebook|change|reschedul/i);
+    if (s && s.included) return "Free (fare difference applies)";
+    if (s && !s.included && !s.chargeable) return "Not allowed";
+    return FM_NA;
+  }
   function fmValues(f) {
     const sg = iterSegs(f.Segments)[0] || {};
-    return [sg.CabinBaggage || "0 KG", sg.Baggage || "0 KG", f.IsRefundable === false ? "Non-refundable" : "Refundable", "See next page", "See next page",
-      f.IsFreeMealAvailable === true ? "Included" : f.IsFreeMealAvailable === false ? "Not included" : "See next page"];
+    return [sg.CabinBaggage || "0 KG", sg.Baggage || "0 KG", f.IsRefundable === false ? "Non-refundable" : "Refundable", "loading\u2026", "loading\u2026", "loading\u2026"];
+  }
+  async function fmFillDetails(g) {
+    const upsellP = fmUpsellFor(g[0]);
+    await Promise.all(g.map(async (f, k) => {
+      const [rules, ups] = await Promise.all([fmRulesFor(f), upsellP]);
+      if (state.fmOpenGroup !== g) return;
+      const norm = (x) => String(x || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+      const opt = (ups || []).find((u) => String(u.resultIndex) === String(f.ResultIndex)) || (ups || []).find((u) => norm(u.fareFamily) === norm(resFareName(f)));
+      const svcs = (opt && opt.services) || [];
+      const col = $("fmCols").children[k];
+      if (!col) return;
+      const rows = col.querySelectorAll(".fm-row");
+      const vals = [fmChangeText(f, rules, svcs), fmSeatText(svcs), fmMealText(f, svcs)];
+      [3, 4, 5].forEach((i, n) => { if (rows[i]) rows[i].textContent = vals[n]; });
+    }));
   }
   function openFareModal(i) {
     const g = (state.viewGroups || [])[i];
     if (!g) return;
     state.fmGroup = i;
     const sel = (state.selIdx || [])[i] || 0;
+    state.fmOpenGroup = g;
     $("fmTitle").textContent = airlineName(g[0]) + " " + flightNos(g[0]);
     $("fmLabels").innerHTML = '<div class="fm-hd"></div>' + FM_LABELS.map((l) => '<div class="fm-row">' + l + "</div>").join("") + '<div class="fm-foot"></div>';
     $("fmCols").innerHTML = g.map((f, k) => '<div class="fm-col' + (k === sel ? " on" : "") + '"><div class="fm-hd"><span class="fr-tag">' + esc(resFareName(f)) + "</span><b>" + inr(resTotal(f)) + "</b></div>" +
       fmValues(f).map((v) => '<div class="fm-row">' + esc(v) + "</div>").join("") +
       '<div class="fm-foot"><button type="button" class="cta" data-fmpick="' + k + '">Book now</button></div></div>').join("");
     $("fareModal").hidden = false;
+    fmFillDetails(g);
     const col = $("fmCols").children[sel];
     if (col) $("fmCols").scrollLeft = col.offsetLeft - $("fmCols").offsetLeft;
   }
