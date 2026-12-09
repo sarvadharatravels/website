@@ -194,6 +194,14 @@
     if ($("paxNextBtn")) $("paxNextBtn").textContent = isGroup() ? "Continue to review" : "Continue to extras";
     updateCart();
     queueSave();
+    if (name === "results") syncResCal();
+  }
+  function syncResCal() {
+    const rc = $("resCal");
+    if (!rc) return;
+    const show = !!state.calLoaded && tripType() !== 3;
+    rc.hidden = !show;
+    if (show) $("resRow").innerHTML = state.calHtml || "";
   }
 
   function renderTimeline(current) {
@@ -358,7 +366,6 @@
     const multi = jt === 3;
     $("legsBox").hidden = !multi;
     if (multi && !legRows().length) addLeg();
-    if (multi) $("calStrip").hidden = true;
     $("flight1Tag").hidden = !multi;
     $("returnWrap").hidden = jt === 1 || multi;
     $("returnInput").required = jt !== 1 && !multi;
@@ -1718,11 +1725,7 @@
   }
   async function loadCalendar() {
     await loadCalendarBase();
-    const rc = $("resCal");
-    if (!rc) return;
-    const show = !$("calStrip").hidden && tripType() !== 3;
-    rc.hidden = !show;
-    if (show) $("resRow").innerHTML = $("calRow").innerHTML;
+    syncResCal();
   }
   async function loadCalendarBase() {
     const origin = codeOf($("originInput").value);
@@ -1731,18 +1734,26 @@
     if (!origin || !dest || !depart || tripType() === 3) return;
     try {
       const res = await api("/calendar", { origin, dest, depart, adults: 1 });
-      if (!res.ok || !res.calendar) { $("calStrip").hidden = true; return; }
+      if (!res.ok || !res.calendar) { state.calLoaded = false; return; }
       const days = res.calendar.SearchResults || res.calendar.Results || res.calendar.LowFareCalendar || res.calendar;
       const arr = Array.isArray(days) ? days : [];
-      if (!arr.length) { $("calStrip").hidden = true; return; }
-      $("calStrip").hidden = false;
-      $("calRow").innerHTML = arr.slice(0, 16).map((d) => {
+      if (!arr.length) { state.calLoaded = false; return; }
+      state.calLoaded = true;
+      state.calHtml = arr.slice(0, 16).map((d) => {
         const date = (d.DepartureDate || d.Date || d.TravelDate || "").toString().slice(0, 10);
         const fare = calShown(d.Fare || d.LowestFare || d.Price || d.OfferedFare, origin, dest);
         const on = date === depart ? "on" : "";
-        return `<button type="button" class="cal-day ${on}" data-date="${date}" role="listitem"><span>${date.slice(8,10)} ${date.slice(5,7)}</span><b>${fare ? inr(fare) : "—"}</b></button>`;
+        return `<button type="button" class="cal-day ${on}" data-date="${date}" role="listitem"><span>${calLabel(date)}</span><b>${fare ? inr(fare) : "—"}</b></button>`;
       }).join("");
-    } catch { $("calStrip").hidden = true; }
+    } catch { state.calLoaded = false; }
+  }
+  // "2026-12-10" -> "Thu, 10 Dec"
+  function calLabel(date) {
+    const dt = new Date(date + "T12:00:00");
+    if (isNaN(dt)) return date;
+    const wd = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][dt.getDay()];
+    const mo = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][dt.getMonth()];
+    return wd + ", " + dt.getDate() + " " + mo;
   }
 
   // The airline search can really run out of time. Run the same search again and ask the customer to pick again.
@@ -2607,12 +2618,6 @@
     $("swapBtn").addEventListener("click", () => {
       const a = $("originInput").value; $("originInput").value = $("destInput").value; $("destInput").value = a; syncTripType(); loadCalendar();
     });
-    $("calRow").addEventListener("click", (e) => {
-      const b = e.target.closest("[data-date]");
-      if (!b) return;
-      $("departInput").value = b.dataset.date;
-      loadCalendar();
-    });
     $("resRow").addEventListener("click", (e) => {
       const b = e.target.closest("[data-date]");
       if (!b) return;
@@ -2620,7 +2625,7 @@
       $("departInput").value = d;
       const ret = $("returnInput");
       if (ret && ret.value && ret.value < d && tripType() !== 1) ret.value = d;
-      document.querySelectorAll("#calRow .cal-day, #resRow .cal-day").forEach((x) => x.classList.toggle("on", x.dataset.date === d));
+      document.querySelectorAll("#resRow .cal-day").forEach((x) => x.classList.toggle("on", x.dataset.date === d));
       $("searchBtn").click();
     });
     $("loginForm").addEventListener("submit", async (e) => {

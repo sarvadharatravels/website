@@ -547,3 +547,8 @@ body.has-cart{padding-bottom:64px}
 
 /* ===== live16: clear close button on the exit popup ===== */
 .exit-card .exit-x{top:8px;right:8px;width:40px;height:40px;border-radius:50%;border:1px solid var(--gold);background:#fff;color:var(--maroon);font-size:1.6rem;line-height:1;display:grid;place-items:center;z-index:2}
+
+/* ===== live17: readable nearby-dates labels ===== */
+.res-cal .cal-day{flex:0 0 104px;padding:9px 6px}
+.res-cal .cal-day span{font-size:.78rem;font-weight:700;color:var(--maroon);white-space:nowrap}
+.res-cal .cal-day b{font-size:1rem;margin-top:3px}
