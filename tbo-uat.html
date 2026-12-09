@@ -9,14 +9,17 @@
   <meta name="theme-color" content="#7A1F2B" />
   <meta name="tbo-api" content="https://sarvadhara-tbo-uat.sarvadhara.workers.dev/api" />
   <link rel="icon" href="https://sarvadharatravels.in/favicon.ico" />
-  <link rel="stylesheet" href="assets/tbo-uat/tbo-uat.css?v=live10" />
+  <link rel="stylesheet" href="assets/tbo-uat/tbo-uat.css?v=live11" />
 </head>
 <body>
   <a class="skip" href="#main">Skip to booking</a>
 
   <header class="top">
-    <a class="brand" href="#search" data-go="search">
+    <a class="home-globe" href="/" aria-label="Home, Sarvadhara Travels">
       <span class="sv-seal sv-seal--nav" aria-hidden="true"><img src="assets/tbo-uat/emblem.png" width="46" height="46" alt="" /></span>
+      <span class="home-lbl">Home</span>
+    </a>
+    <a class="brand" href="#search" data-go="search">
       <span>Sarvadhara <small>Travels · Flights</small></span>
     </a>
     <div class="top-actions">
@@ -44,9 +47,14 @@
       <div class="hero" aria-hidden="false">
         <div class="hero-sky">
           <div class="path-seal" aria-hidden="true">
-            <span class="sv-seal sv-seal--apex">
-              <img src="assets/tbo-uat/emblem.png" alt="" />
-            </span>
+            <svg class="serve-hands" viewBox="0 0 120 96" width="96" height="77" focusable="false" aria-hidden="true">
+              <defs><linearGradient id="svGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e0c06a"/><stop offset=".55" stop-color="#c9a24d"/><stop offset="1" stop-color="#986834"/></linearGradient></defs>
+              <path d="M14 70 C 30 18, 90 18, 106 70" fill="none" stroke="url(#svGold)" stroke-width="3" stroke-linecap="round" stroke-dasharray="2 7"/>
+              <circle cx="60" cy="30" r="5" fill="url(#svGold)"/>
+              <path d="M10 66 C 22 62, 34 64, 46 74 C 52 79, 52 84, 46 85 L 30 85 C 20 85, 12 78, 10 66 Z" fill="url(#svGold)"/>
+              <path d="M110 66 C 98 62, 86 64, 74 74 C 68 79, 68 84, 74 85 L 90 85 C 100 85, 108 78, 110 66 Z" fill="url(#svGold)"/>
+              <path d="M44 72 C 52 66, 68 66, 76 72" fill="none" stroke="url(#svGold)" stroke-width="3" stroke-linecap="round"/>
+            </svg>
           </div>
           <svg class="arc" id="flightArc" viewBox="0 0 1200 240" preserveAspectRatio="xMidYMid meet" role="img" aria-label="The Sarvadhara Path: the brand seal opens into the flight arc">
             <defs>
@@ -103,7 +111,6 @@
               <option value="3">Student</option>
               <option value="5">Senior citizen</option>
               <option value="4">Armed forces</option>
-              <option value="corporate">Corporate / SME</option>
             </select>
           </label>
           <label>Cabin
@@ -223,8 +230,33 @@
   </main>
 
   <div class="loading" id="loading" hidden>
-    <div class="radar" aria-hidden="true"></div>
+    <div class="scan" aria-hidden="true">
+      <svg class="scan-arc" viewBox="0 0 200 80" width="200" height="80" focusable="false"><path class="scan-line" d="M10 70 C 60 -10, 140 -10, 190 70" fill="none" stroke="#c9a24d" stroke-width="2.4" stroke-linecap="round"/><circle class="scan-dot" r="5" fill="#7A1F2B"/></svg>
+      <div class="radar"></div>
+    </div>
     <p id="loadingText">Sarathi is scanning the skies…</p>
+  </div>
+
+  <div class="price-note" id="priceNote" role="status" aria-live="polite" hidden></div>
+
+  <div class="fare-modal" id="fareModal" role="dialog" aria-modal="true" aria-labelledby="fmTitle" hidden>
+    <div class="fm-card">
+      <div class="fm-top">
+        <h3 id="fmTitle">Fare options</h3>
+        <span class="fm-tools">
+          <button type="button" class="fm-ic" id="fmExpand" aria-label="Expand">⤢</button>
+          <button type="button" class="fm-ic" id="fmClose" aria-label="Close">✕</button>
+        </span>
+      </div>
+      <div class="fm-body">
+        <div class="fm-labels" id="fmLabels"></div>
+        <div class="fm-wrap">
+          <button type="button" class="fm-arrow fm-prev" id="fmPrev" aria-label="Previous fare">‹</button>
+          <div class="fm-cols" id="fmCols"></div>
+          <button type="button" class="fm-arrow fm-next" id="fmNext" aria-label="Next fare">›</button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <aside class="sarathi" id="sarathi">
@@ -250,6 +282,6 @@
     <div class="cart-total"><small>Total</small><strong id="cartTotal"></strong></div>
   </div>
   <div class="exit-veil" id="exitVeil" hidden></div>
-  <script src="assets/tbo-uat/tbo-uat.js?v=live10"></script>
+  <script src="assets/tbo-uat/tbo-uat.js?v=live11"></script>
 </body>
 </html>

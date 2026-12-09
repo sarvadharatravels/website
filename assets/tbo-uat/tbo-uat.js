@@ -138,7 +138,7 @@
         st: {
           search: state.search, results: state.results, lists: state.lists, chosen: state.chosen, quote: state.quote, flags: state.flags,
           upsell: state.upsell, upsellPick: state.upsellPick, ssr: state.ssr, ssrLoaded: state.ssrLoaded, ssrSel: ssrSel, extras: state.extras,
-          pax: state.pax, deskReq: state.deskReq, lastSearchPayload: state.lastSearchPayload, returnNote: state.returnNote,
+          pax: state.pax, deskReq: state.deskReq, lastSearchPayload: state.lastSearchPayload, returnNote: state.returnNote, searchAt: state.searchAt, pickKey: state.pickKey, pickName: state.pickName, pickUpsell: state.pickUpsell,
         },
       }));
     } catch {}
@@ -463,7 +463,7 @@
     return trips;
   }
   function logo(code) {
-    return `https://pics.avs.io/64/64/${encodeURIComponent(code || "XX")}.png`;
+    return `https://pics.avs.io/120/120/${encodeURIComponent(code || "XX")}.png`;
   }
   function inr(n) {
     try { return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(n || 0); }
@@ -500,7 +500,6 @@
       if (f.gds && r.IsLCC) return false;
       if (f.direct && !isDirect(r)) return false;
       if (f.refundable && r.IsRefundable === false) return false;
-      if (f.corporate && !isCorporate(r)) return false;
       if (f.morning) {
         const first = iterSegs(r.Segments)[0];
         const h = new Date(first?.DepTime || "").getHours();
@@ -515,10 +514,12 @@
     const a = segs[0], b = segs[segs.length - 1];
     const mins = segs.reduce((s, x) => s + Number(x.Duration || x.AccumulatedDuration || 0), 0) || "";
     const stops = segs.length - 1;
+    const via = segs.slice(0, -1).map((x) => airportCode(x.Destination)).join(", ");
+    const term = (n) => { const t = n && n.Airport && n.Airport.Terminal; return t ? " · T" + esc(t) : ""; };
     return `<div class="leg">
-      <div><time>${hhmm(a.DepTime)}</time><small>${airportCode(a.Origin)}</small></div>
-      <div><div class="bar"></div><div class="dur">${durationText(mins)}${stops ? " · " + stops + " stop" : " · non-stop"}</div></div>
-      <div style="text-align:right"><time>${hhmm(b.ArrTime)}</time><small>${airportCode(b.Destination)}</small></div>
+      <div><time>${hhmm(a.DepTime)}</time><small>${airportCode(a.Origin)}${term(a.Origin)}</small></div>
+      <div><div class="bar"></div><div class="dur">${durationText(mins)} · ${stops ? stops + " stop" + (stops > 1 ? "s" : "") + " via " + via : "Non stop"}</div></div>
+      <div style="text-align:right"><time>${hhmm(b.ArrTime)}</time><small>${airportCode(b.Destination)}${term(b.Destination)}</small></div>
     </div>`;
   }
 
@@ -534,37 +535,72 @@
     return map[t.toLowerCase()] || (t + " fare");
   }
 
+  /* ---------- airline logo, grouping of fare types, flight card ---------- */
+  function alogo(code, cls) {
+    const c = String(code || "").toUpperCase().slice(0, 3);
+    return `<span class="alogo ${cls || ""}"><b>${esc(c.slice(0, 2))}</b><img loading="lazy" decoding="async" src="${logo(c)}" alt="" onerror="this.remove()" /></span>`;
+  }
+  function flightNos(r) { return iterSegs(r.Segments).map((s) => ((s.Airline && s.Airline.AirlineCode) || "") + " " + ((s.Airline && s.Airline.FlightNumber) || "")).join(" · "); }
+  function flightKey(r) {
+    return iterSegs(r.Segments).map((s) => [s.Airline && s.Airline.AirlineCode, s.Airline && s.Airline.FlightNumber, s.DepTime || (s.Origin && s.Origin.DepTime), airportCode(s.Origin)].join("~")).join("|");
+  }
+  function resFareName(r) {
+    const plain = /^(publish|published|regular|retail|fare|regular fare)$/i;
+    let n = String((r.FareClassification && r.FareClassification.Type) || "").trim();
+    if (!n || plain.test(n)) n = String((iterSegs(r.Segments)[0] || {}).SupplierFareClass || "").trim();
+    if (!n || plain.test(n)) return "Standard";
+    return n.replace(/[._]+/g, " ");
+  }
+  function resTotal(r) { return Math.round(groupFare(r) + markupFor(r, offered(r))); }
+  // One flight card per flight; every fare type TBO returns for it becomes a row. Corporate / SME fares are never shown.
+  function groupResults(list) {
+    const map = new Map();
+    list.forEach((r) => { if (isCorporate(r)) return; const k = flightKey(r); if (!map.has(k)) map.set(k, []); map.get(k).push(r); });
+    return [...map.values()].map((g) => {
+      g.sort((a, b) => resTotal(a) - resTotal(b));
+      const seen = new Set();
+      return g.filter((r) => { const k = resFareName(r).toLowerCase() + "|" + resTotal(r); if (seen.has(k)) return false; seen.add(k); return true; });
+    });
+  }
+  function groupFor(r) { return groupResults((state.results || []).filter((x) => flightKey(x) === flightKey(r)))[0] || [r]; }
+
   function renderCard(r, i, pickIndex, opts) {
     opts = opts || {};
     const code = airlineOf(r);
     const trips = legsByTrip(r);
-    const bag = iterSegs(r.Segments)[0] || {};
+    const fares = opts.fares;
+    const sel = fares ? (opts.sel || 0) : -1;
+    const cur = fares ? fares[sel] : r;
+    const bag = iterSegs(cur.Segments)[0] || {};
     const fareType = fareTypeLabel(r);
     const fareClass = r.FareClassification?.Type && !/^(publish|regular)/i.test(r.FareClassification.Type) && !isCorporate(r) ? r.FareClassification.Type : "";
-    return `<article class="fcard" style="--i:${i}">
-      ${SEAL("sv-seal--mini")}
-      <div>
-        <div class="airline">
-          <img src="${logo(code)}" alt="" width="28" height="28" onerror="this.style.visibility='hidden'"/>
-          <div><strong>${airlineName(r)}</strong> ${code} ${iterSegs(r.Segments).map(s => s.Airline?.FlightNumber).filter(Boolean).join(", ")}
-            <span class="pill ${r.IsLCC ? "lcc" : ""}">${r.IsLCC ? "LCC" : "GDS"}</span>
-            ${fareType ? `<span class="pill ft">${esc(fareType)}</span>` : ""}
-            ${isCorporate(r) ? `<span class="pill corp">Corporate / SME</span>` : ""}
-            ${fareClass ? `<span class="pill">${esc(fareClass)}</span>` : ""}
-            ${r.IsRefundable ? `<span class="pill">Refundable</span>` : `<span class="pill">Non-refundable</span>`}
-          </div>
-        </div>
-        ${Object.keys(trips).map(Number).sort((a, b) => a - b).filter((t) => trips[t] && trips[t].length).map((t) => renderLeg(trips[t])).join("")}
-        <div class="bags">
-          ${bag.Baggage ? `<span>🧳 ${bag.Baggage}</span>` : ""}
-          ${bag.CabinBaggage ? `<span>🎒 ${bag.CabinBaggage}</span>` : ""}
+    const opBy = iterSegs(r.Segments).map((s) => s.Airline && s.Airline.OperatingCarrier).filter(Boolean).find((c) => c !== code);
+    const left = fares ? seatsLeft(cur) : null;
+    const total = opts.total != null ? opts.total : (fares ? resTotal(cur) : groupFare(r));
+    const rows = fares ? `<div class="frows" role="radiogroup" aria-label="Fare types">${fares.map((f, k) => {
+      const sg = iterSegs(f.Segments)[0] || {}; const ref = f.IsRefundable !== false;
+      return `<label class="frow ${k === sel ? "on" : ""}"><input type="radio" name="fr${i}" value="${k}" ${k === sel ? "checked" : ""} /><span class="fr-ic" title="Cabin baggage">🎒 ${esc(sg.CabinBaggage || "0 KG")}</span><span class="fr-ic" title="Check-in baggage">🧳 ${esc(sg.Baggage || "0 KG")}</span><span class="fr-ref ${ref ? "y" : "n"}" title="${ref ? "Refundable" : "Non-refundable"}">R</span><span class="fr-tag">${esc(resFareName(f))}</span><b class="fr-price">${inr(resTotal(f))}</b></label>`;
+    }).join("")}</div>` : "";
+    const more = fares && fares.length > 1 ? `<button type="button" class="more-fares" data-more="${i}">More fares ⌃</button>` : "";
+    return `<article class="fcard tbo" style="--i:${i}" data-card="${i}">
+      <div class="fc-head">
+        <div class="al-block">${alogo(code)}<small class="al-no">${esc(flightNos(r))}</small></div>
+        <div class="al-meta">
+          <strong>${esc(airlineName(r))}</strong>
+          ${opBy ? `<small>Operated by: ${esc(opBy)}</small>` : ""}
+          <small>${CABIN_NAME[cabinOf(r)]}</small>
+          ${left != null ? `<small class="seats-left">${left} seat(s) left</small>` : ""}
+          ${fares ? "" : `<span class="pills"><span class="pill ${r.IsLCC ? "lcc" : ""}">${r.IsLCC ? "LCC" : "GDS"}</span>${fareType ? `<span class="pill ft">${esc(fareType)}</span>` : ""}${fareClass ? `<span class="pill">${esc(fareClass)}</span>` : ""}<span class="pill">${r.IsRefundable ? "Refundable" : "Non-refundable"}</span></span>`}
         </div>
       </div>
+      ${Object.keys(trips).map(Number).sort((a, b) => a - b).filter((t) => trips[t] && trips[t].length).map((t) => renderLeg(trips[t])).join("")}
+      ${fares ? "" : `<div class="bags">${bag.Baggage ? `<span>🧳 ${bag.Baggage}</span>` : ""}${bag.CabinBaggage ? `<span>🎒 ${bag.CabinBaggage}</span>` : ""}</div>`}
+      ${rows}
       <div class="price">
-        <b>${inr(opts.total != null ? opts.total : groupFare(r))}</b>
-        <small>${isGroup() ? "for all " + groupTotal() + " passengers (worked out from per-passenger fares)" : "total fare"}</small>
-        ${isGroup() && seatsLeft(r) != null && seatsLeft(r) < groupTotal() ? `<small class="seat-warn">Only ${seatsLeft(r)} seats shown as left</small>` : ""}
-        <button type="button" class="cta" data-pick="${pickIndex}">Select</button>
+        <div class="price-amt"><b>${inr(total)}</b>
+        <small>${isGroup() ? "for all " + groupTotal() + " passengers" : "total fare"}</small></div>
+        ${more}
+        <button type="button" class="cta" data-pick="${pickIndex}">Book now</button>
       </div>
     </article>`;
   }
@@ -689,6 +725,7 @@
     const row = (a, b, cls) => '<div class="pay-row' + (cls ? " " + cls : "") + '"><span>' + a + "</span><span>" + b + "</span></div>";
     const d = ch.display || displayOf(ch);
     let h = '<section class="pay-summary" aria-label="Fare breakdown"><p class="eyebrow">Fare breakdown</p>';
+    if (opts.payPage) { const q = state.quote || state.chosen || {}; h += `<div class="pay-flight">${alogo(airlineOf(q), "sm")}<span><b>${esc(airlineName(q))}</b><small>${esc(flightNos(q))}</small></span></div>`; }
     if (opts.service) h += row("Journey", esc(opts.service));
     h += row("Fare" + (isGroup() ? "<small>" + groupTotal() + " passengers</small>" : ""), inr(d.fare));
     h += row("K3/GST", inr(d.k3gst));
@@ -735,7 +772,8 @@
     const { combined } = state.lists || { combined: state.results };
     let list = combined && combined.length ? combined : state.results;
     list = applyFilters(list);
-    $("resultsTitle").textContent = `${list.length} flight${list.length === 1 ? "" : "s"} found`;
+    const groups = groupResults(list);
+    $("resultsTitle").textContent = `${groups.length} flight${groups.length === 1 ? "" : "s"} found`;
     const s = state.search || {};
     $("resultsLead").textContent = routeLabel(s) + " · " + (Array.isArray(s.legs) && s.legs.length ? datesLabel(s) : (s.dep || "") + (s.ret ? " / " + s.ret : "")) + " · " + paxSummary(s);
     if (state.returnNote) $("resultsLead").textContent += " — " + state.returnNote;
@@ -745,16 +783,39 @@
       ["direct", "Non-stop"],
       ["refundable", "Refundable"],
       ["morning", "Morning departures"],
-      ["corporate", "Corporate / SME"],
     ].map(([k, l]) => `<button type="button" class="${state.filters[k] ? "on" : ""}" data-filter="${k}">${l}</button>`).join("");
-    if (!list.length) {
+    if (!groups.length) {
       $("resultList").innerHTML = `<p class="lead">No flights match these filters. Try clearing a chip, or search again.</p>`;
       return;
     }
-    // keep a map from button index to result
-    state.viewList = list;
-    $("resultList").innerHTML = list.map((r, i) => renderCard(r, i, i)).join("");
+    state.viewGroups = groups;
+    state.selIdx = groups.map(() => 0);
+    state.viewList = groups.map((g) => g[0]);
+    $("resultList").innerHTML = groups.map((g, i) => renderCard(g[0], i, i, { fares: g, sel: 0 })).join("");
   }
+
+  // "More fares": side-by-side comparison of every fare type for one flight.
+  const FM_LABELS = ["Baggage · Cabin", "Baggage · Check-in", "Cancellation (per pax)", "Date change (per pax)", "Seat", "Meal"];
+  function fmValues(f) {
+    const sg = iterSegs(f.Segments)[0] || {};
+    return [sg.CabinBaggage || "0 KG", sg.Baggage || "0 KG", f.IsRefundable === false ? "Non-refundable" : "Refundable", "See next page", "See next page",
+      f.IsFreeMealAvailable === true ? "Included" : f.IsFreeMealAvailable === false ? "Not included" : "See next page"];
+  }
+  function openFareModal(i) {
+    const g = (state.viewGroups || [])[i];
+    if (!g) return;
+    state.fmGroup = i;
+    const sel = (state.selIdx || [])[i] || 0;
+    $("fmTitle").textContent = airlineName(g[0]) + " " + flightNos(g[0]);
+    $("fmLabels").innerHTML = '<div class="fm-hd"></div>' + FM_LABELS.map((l) => '<div class="fm-row">' + l + "</div>").join("") + '<div class="fm-foot"></div>';
+    $("fmCols").innerHTML = g.map((f, k) => '<div class="fm-col' + (k === sel ? " on" : "") + '"><div class="fm-hd"><span class="fr-tag">' + esc(resFareName(f)) + "</span><b>" + inr(resTotal(f)) + "</b></div>" +
+      fmValues(f).map((v) => '<div class="fm-row">' + esc(v) + "</div>").join("") +
+      '<div class="fm-foot"><button type="button" class="cta" data-fmpick="' + k + '">Book now</button></div></div>').join("");
+    $("fareModal").hidden = false;
+    const col = $("fmCols").children[sel];
+    if (col) $("fmCols").scrollLeft = col.offsetLeft - $("fmCols").offsetLeft;
+  }
+  function closeFareModal() { $("fareModal").hidden = true; $("fareModal").classList.remove("expanded"); }
 
   /* ---------- special requests (SSR) ---------- */
   // Standard IATA special meal codes with plain names (offered for full-service fares when the
@@ -1540,6 +1601,7 @@
       hideLoading();
       if (!res.ok) { $("searchErr").textContent = res.error || "Search failed."; if (res.paxLimit) syncPax(null, res.error); if (res.timeout) sarathiSay("The search timed out. Try a slightly different date."); return; }
       state.lastSearchPayload = usedPayload;
+      state.searchAt = Date.now();
       state.search = res.search || payload;
       if (state.search.fareType == null) state.search.fareType = payload.fareType;
       state.filters.corporate = String(payload.fareType) === "corporate";
@@ -1574,6 +1636,16 @@
     }
   }
 
+  // Calendar prices carry the same markup as every other price (domestic flat fee; international by cabin).
+  const INDIA_CODES = new Set(AIRPORTS.slice(0, 30).map((a) => a[0]));
+  function calShown(raw, o, d) {
+    const f = Math.round(Number(raw || 0));
+    if (!(f > 0)) return 0;
+    if (INDIA_CODES.has(o) && INDIA_CODES.has(d)) return f + 500;
+    const cab = Number((document.querySelector('[name="cabin"]') || {}).value || 2);
+    const rule = cab === 6 ? { pct: 3, min: 5000, max: 15000 } : (cab === 4 || cab === 5) ? { pct: 3, min: 3000, max: 10000 } : cab === 3 ? { pct: 5, min: 1500 } : { pct: 8, min: 1000 };
+    return f + feeForFare(rule, f);
+  }
   async function loadCalendar() {
     const origin = codeOf($("originInput").value);
     const dest = codeOf($("destInput").value);
@@ -1588,7 +1660,7 @@
       $("calStrip").hidden = false;
       $("calRow").innerHTML = arr.slice(0, 16).map((d) => {
         const date = (d.DepartureDate || d.Date || d.TravelDate || "").toString().slice(0, 10);
-        const fare = d.Fare || d.LowestFare || d.Price || d.OfferedFare;
+        const fare = calShown(d.Fare || d.LowestFare || d.Price || d.OfferedFare, origin, dest);
         const on = date === depart ? "on" : "";
         return `<button type="button" class="cal-day ${on}" data-date="${date}" role="listitem"><span>${date.slice(8,10)} ${date.slice(5,7)}</span><b>${fare ? inr(fare) : "—"}</b></button>`;
       }).join("");
@@ -1608,7 +1680,7 @@
       if (state.search && state.search.fareType == null) state.search.fareType = p.fareType;
       state.lists = combinedOrSeparate(res.results);
       state.results = state.lists.combined.length ? state.lists.combined : [...(state.lists.ob || []), ...(state.lists.ib || [])];
-      if (res.traceAt) startTraceClock(res.traceAt, res.traceTtlMs);
+      state.searchAt = Date.now();
       if (!state.results.length) { $("searchErr").textContent = "Please search again to see fresh fares."; showStep("search"); return; }
       renderResults();
       showStep("results");
@@ -1620,10 +1692,123 @@
     }
   }
 
-  async function pickFlight(r) {
+  const KEEP_MS = 12 * 60 * 1000;
+  function findInResults(key, name, results) {
+    const c = (results || []).filter((x) => !isCorporate(x) && flightKey(x) === key);
+    const n = String(name || "").toLowerCase();
+    return c.find((x) => resFareName(x).toLowerCase() === n) || null;
+  }
+  async function silentSearch() {
+    const p = state.lastSearchPayload;
+    if (!p) return null;
+    const res = await api("/search", p);
+    if (!res || !res.ok || !Array.isArray(res.results)) return null;
+    state.search = res.search || state.search;
+    if (state.search && state.search.fareType == null) state.search.fareType = p.fareType;
+    state.lists = combinedOrSeparate(res.results);
+    state.results = state.lists.combined.length ? state.lists.combined : [...(state.lists.ob || []), ...(state.lists.ib || [])];
+    state.searchAt = Date.now();
+    return state.results;
+  }
+  // Fare types come from the search (one result each) plus any FareUpsell options; corporate fares are dropped and duplicates merged.
+  function buildFareColumns(r, group, upOpts) {
+    const norm = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const cols = (group && group.length ? group : [r]).map((f) => {
+      const sg = iterSegs(f.Segments)[0] || {};
+      return { resultIndex: f.ResultIndex, fareFamily: resFareName(f), fareFamilyCode: "", offeredFare: offered(f), customerFare: offered(f), baggage: sg.Baggage || "", cabinBaggage: sg.CabinBaggage || "", isRefundable: f.IsRefundable !== false, services: [], isBase: f.ResultIndex === r.ResultIndex, fromSearch: true };
+    });
+    (upOpts || []).forEach((u) => {
+      if (/corporate|\bsme\b|\bcorp\b/i.test(String(u.fareFamily || "") + " " + String(u.resultFareType || ""))) return;
+      const uf = u.customerFare != null ? u.customerFare : u.offeredFare;
+      const dup = cols.find((c) => norm(c.fareFamily) === norm(u.fareFamily) || (Math.abs(c.customerFare - uf) < 1 && norm(c.baggage) === norm(u.baggage)));
+      if (dup) { if ((u.services || []).length) dup.services = u.services; if (u.fareFamilyCode) dup.fareFamilyCode = u.fareFamilyCode; return; }
+      cols.push(Object.assign({}, u, { customerFare: uf, isBase: false, fromUpsell: true }));
+    });
+    cols.sort((a, b) => a.customerFare - b.customerFare);
+    return cols;
+  }
+  function showPriceNote(text) {
+    const el = $("priceNote");
+    if (!el) return;
+    el.textContent = text; el.hidden = false;
+    clearTimeout(showPriceNote.t);
+    showPriceNote.t = setTimeout(() => { el.hidden = true; }, 20000);
+  }
+  // The same flight or fare is gone: ask the customer to pick again.
+  async function expiredPickAgain() {
+    renderResults();
+    showStep("results");
+    $("resultsErr").textContent = REFRESH_MSG;
+  }
+  // Silent keep-alive: search again, then re-find the customer's flight and fare type and re-quote it on the new session.
+  async function keepAlive() {
+    if (state.keeping) return false;
+    state.keeping = true;
+    try {
+      const results = await silentSearch();
+      if (!results) return false;
+      if (!state.quote) { if (!$("step-results").hidden) renderResults(); return true; }
+      const r2 = findInResults(state.pickKey, state.pickName, results);
+      if (!r2) { await expiredPickAgain(); return false; }
+      const up = await api("/fare-upsell", { resultIndex: r2.ResultIndex, baseFare: offered(r2), baseFareType: (r2.FareClassification && r2.FareClassification.Type) || "" }).catch(() => ({ ok: false }));
+      const upOpts = up && up.ok && Array.isArray(up.options) ? up.options : [];
+      let ri = r2.ResultIndex, fam = (state.flags && state.flags.fareFamily) || "", isUp = false;
+      if (state.pickUpsell) {
+        const opt = upOpts.find((o) => String(o.fareFamily).toLowerCase() === state.pickUpsell.toLowerCase());
+        if (!opt) { await expiredPickAgain(); return false; }
+        ri = opt.resultIndex; fam = opt.fareFamily; isUp = true;
+      }
+      const oldQuote = state.quote;
+      const was = offered(oldQuote);
+      const quote = await api("/fare-quote", { resultIndex: ri, previousFare: was, fareFamily: fam, upsell: isUp });
+      if (!quote || !quote.ok) { await expiredPickAgain(); return false; }
+      const now = offered(quote.quote);
+      const oldTotal = shownTotal(oldQuote, was), newTotal = shownTotal(quote.quote, now);
+      const changed = Math.abs(newTotal - oldTotal) >= 1;
+      state.chosen = r2;
+      state.quote = quote.quote;
+      state.flags = Object.assign({}, quote.flags || {}, { isPriceChanged: changed, previousFare: was, newFare: now });
+      const group = groupFor(r2);
+      const cols = buildFareColumns(r2, group, upOpts);
+      state.upsell = { options: cols, available: cols.length > 1, message: "" };
+      const want = state.pickUpsell ? cols.findIndex((o) => o.fromUpsell && String(o.fareFamily).toLowerCase() === state.pickUpsell.toLowerCase()) : cols.findIndex((o) => o.resultIndex === r2.ResultIndex);
+      state.upsellPick = Math.max(0, want);
+      const step = document.querySelector(".step:not([hidden])")?.dataset.step;
+      if (step === "quote") { renderUpsell(); renderQuote(); }
+      else { renderUpsell(); if (changed) showPriceNote("The fare has changed from " + inr(oldTotal) + " to " + inr(newTotal) + "."); }
+      updateCart(); queueSave();
+      return true;
+    } catch (e) {
+      return false;
+    } finally {
+      state.keeping = false;
+    }
+  }
+  function startKeepAlive() {
+    ["pointerdown", "keydown", "touchstart", "scroll"].forEach((ev) => document.addEventListener(ev, () => { state.lastActive = Date.now(); }, { passive: true }));
+    state.lastActive = Date.now();
+    setInterval(() => {
+      const step = document.querySelector(".step:not([hidden])")?.dataset.step;
+      if (!state.lastSearchPayload || !state.searchAt) return;
+      if (!["results", "quote", "ssr", "pax", "review", "pay"].includes(step)) return;
+      if (state.payBusy || state.keeping || !$("loading").hidden) return;
+      if (Date.now() - state.searchAt < KEEP_MS) return;
+      if (Date.now() - (state.lastActive || 0) > KEEP_MS) return;
+      keepAlive();
+    }, 60 * 1000);
+  }
+
+  async function pickFlight(r, group) {
     showLoading("Checking fare options for this flight…");
     $("resultsErr").textContent = "";
     try {
+      if (state.searchAt && Date.now() - state.searchAt > KEEP_MS) {
+        const rs = await silentSearch();
+        const r2 = rs && findInResults(flightKey(r), resFareName(r), rs);
+        if (!r2) { hideLoading(); await expiredPickAgain(); return; }
+        r = r2; group = null;
+      }
+      if (!group) group = groupFor(r);
       // TBO V11 order: Search → FareRule + FareUpsell → FareQuote (with the chosen fare's ResultIndex)
       // → SSR → Book / Ticket → GetBookingDetails, all on the same ResultIndex.
       const ruleP = api("/fare-rule", { resultIndex: r.ResultIndex });
@@ -1644,8 +1829,10 @@
       state.quote = quote.quote;
       state.flags = quote.flags || {};
       state.fareRules = rule.ok ? rule.fareRule : null;
-      state.upsell = { options: (up.ok && Array.isArray(up.options)) ? up.options : [], available: !!(up.ok && up.available), message: up.message || "" };
-      state.upsellPick = Math.max(0, state.upsell.options.findIndex((o) => o.isBase));
+      const cols = buildFareColumns(r, group, (up.ok && Array.isArray(up.options)) ? up.options : []);
+      state.upsell = { options: cols, available: cols.length > 1, message: up.message || "" };
+      state.upsellPick = Math.max(0, cols.findIndex((o) => o.isBase));
+      state.pickKey = flightKey(r); state.pickName = resFareName(r); state.pickUpsell = "";
       $("fareRules").innerHTML = formatRules(state.fareRules) || (rule.error || "No fare rule text was returned.");
       renderUpsell();
       renderQuote();
@@ -1721,12 +1908,24 @@
   }
 
   async function chooseUpsell(i) {
-    const u = state.upsell || { options: [] };
-    const o = u.options[i];
+    let u = state.upsell || { options: [] };
+    let o = u.options[i];
     if (!o || i === state.upsellPick) return;
+    if (state.searchAt && Date.now() - state.searchAt > KEEP_MS) {
+      const want = o;
+      showLoading("Checking fare options for this flight…");
+      const ok = await keepAlive();
+      hideLoading();
+      if (!ok) return;
+      u = state.upsell || { options: [] };
+      i = u.options.findIndex((x) => x.fareFamily === want.fareFamily && !!x.fromUpsell === !!want.fromUpsell);
+      if (i < 0) { await expiredPickAgain(); return; }
+      o = u.options[i];
+      if (i === state.upsellPick) return;
+    }
     showLoading(`Re-pricing ${titleCase(o.fareFamily)}…`);
     try {
-      const quote = await api("/fare-quote", { resultIndex: o.resultIndex, previousFare: o.offeredFare, fareFamily: o.fareFamily, upsell: !o.isBase });
+      const quote = await api("/fare-quote", { resultIndex: o.resultIndex, previousFare: o.offeredFare, fareFamily: o.fareFamily, upsell: !!o.fromUpsell });
       hideLoading();
       if (quote.traceExpired) return refreshExpiredSearch();
       if (!quote.ok) { $("upsellErr").textContent = quote.error || "Could not price this fare option. Your earlier fare is kept."; return; }
@@ -1734,6 +1933,7 @@
       state.quote = quote.quote;
       state.flags = quote.flags || {};
       state.ssrPicks = { meals: [], bags: [], seats: [] };
+      if (o.fromUpsell) state.pickUpsell = o.fareFamily; else { state.pickName = o.fareFamily; state.pickUpsell = ""; }
       renderUpsell();
       renderQuote();
       sarathiSay(o.isBase ? "Back to the fare you first chose." : `${titleCase(o.fareFamily)} is now selected. I have re-priced it with the airline.`);
@@ -1743,8 +1943,6 @@
     }
   }
 
-  // Fare rules come from the airline as raw HTML, often repeated and with a row for every currency.
-  // Show each rule once, as plain text, and only the rupee amounts.
   function formatRules(fr) {
     if (!fr) return "";
     const raw = [];
@@ -1878,6 +2076,7 @@
     $("payErr").textContent = "";
     const btn = $("rzpPayBtn");
     if (btn) btn.disabled = true;
+    state.payBusy = true;
     try {
       await loadRazorpay();
       showLoading("Opening secure payment…", "pay");
@@ -1888,7 +2087,8 @@
       await new Promise((resolve, reject) => {
         const rz = new window.Razorpay({
           key: order.key_id, order_id: order.order_id, amount: order.amount, currency: "INR", name: "Sarvadhara Travels", description: order.description,
-          prefill: order.prefill || {}, theme: { color: "#7A1F2B" },
+          prefill: { name: (order.prefill || {}).name || "", email: (order.prefill || {}).email || "" }, remember_customer: false, theme: { color: "#7A1F2B" },
+          config: { display: { blocks: { all: { name: "Pay with", instruments: [{ method: "upi" }, { method: "card" }, { method: "netbanking" }, { method: "wallet" }] } }, sequence: ["block.all"], preferences: { show_default_blocks: false } } },
           handler: async (resp) => {
             showLoading("Confirming your payment…", "pay");
             try {
@@ -1910,6 +2110,7 @@
       $("payErr").textContent = err.message || "The payment did not complete.";
       if (err.dismissed) askWhyCancel("payment");
     } finally {
+      state.payBusy = false;
       if (btn) btn.disabled = false;
     }
   }
@@ -2250,11 +2451,39 @@
       renderResults();
     });
     $("resultList").addEventListener("click", (e) => {
+      const more = e.target.closest("[data-more]");
+      if (more) { openFareModal(Number(more.dataset.more)); return; }
       const b = e.target.closest("[data-pick]");
       if (!b || b.dataset.pick === "-1") return;
-      const r = state.viewList[Number(b.dataset.pick)];
-      if (r) pickFlight(r);
+      const gi = Number(b.dataset.pick);
+      const g = (state.viewGroups || [])[gi];
+      if (g) pickFlight(g[(state.selIdx || [])[gi] || 0] || g[0], g);
     });
+    $("resultList").addEventListener("change", (e) => {
+      const rd = e.target.closest('input[type="radio"]');
+      if (!rd) return;
+      const card = rd.closest(".fcard");
+      const gi = Number(card.dataset.card), k = Number(rd.value);
+      state.selIdx[gi] = k;
+      const f = state.viewGroups[gi][k];
+      card.querySelectorAll(".frow").forEach((x, n) => x.classList.toggle("on", n === k));
+      const pb = card.querySelector(".price-amt b");
+      if (pb) pb.textContent = inr(resTotal(f));
+    });
+    $("fmClose").addEventListener("click", closeFareModal);
+    $("fareModal").addEventListener("click", (e) => { if (e.target === $("fareModal")) closeFareModal(); });
+    $("fmExpand").addEventListener("click", () => $("fareModal").classList.toggle("expanded"));
+    const fmStep = (dir) => { const c = $("fmCols"); const col = c.querySelector(".fm-col"); c.scrollBy({ left: dir * ((col ? col.offsetWidth : 180) + 10), behavior: "smooth" }); };
+    $("fmPrev").addEventListener("click", () => fmStep(-1));
+    $("fmNext").addEventListener("click", () => fmStep(1));
+    $("fmCols").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-fmpick]");
+      if (!b) return;
+      const g = (state.viewGroups || [])[state.fmGroup];
+      closeFareModal();
+      if (g) pickFlight(g[Number(b.dataset.fmpick)] || g[0], g);
+    });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("fareModal").hidden) closeFareModal(); });
     $("acceptFareBtn").addEventListener("click", afterFareAccepted);
     $("ssrNextBtn").addEventListener("click", () => {
       $("ssrErr").textContent = "";
@@ -2344,6 +2573,7 @@
 
   async function boot() {
     bind();
+    startKeepAlive();
     showStep("search");
     restoreBooking();
     const ok = await ensureSession();

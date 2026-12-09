@@ -436,3 +436,78 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,.s
 .cart-total{display:flex;align-items:baseline;gap:6px}
 .cart-total strong{font:700 1.2rem var(--font);color:var(--maroon)}
 body.has-cart{padding-bottom:64px}
+
+/* ===== live11: logos, TBO-style flight card, fare comparison, home globe, scan animation ===== */
+[hidden]{display:none!important}
+.alogo{position:relative;display:inline-grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#fff;border:1px solid var(--gold);overflow:hidden;flex:0 0 auto}
+.alogo b{font:800 .85rem var(--font);color:var(--gold-deep);letter-spacing:.04em}
+.alogo img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#fff;padding:3px}
+.fcard.tbo{padding:16px 16px 14px}
+.fc-head{display:flex;gap:12px;align-items:center;margin-bottom:6px}
+.al-block{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:62px}
+.al-no{font:800 .7rem var(--font);color:var(--maroon);letter-spacing:.04em;text-align:center}
+.al-meta{display:flex;flex-direction:column;gap:1px;min-width:0}
+.al-meta strong{font:600 1rem var(--display);color:var(--maroon)}
+.al-meta small{font-size:.72rem;color:var(--muted)}
+.al-meta .seats-left{color:var(--maroon);font-weight:700}
+.frows{display:flex;flex-direction:column;gap:6px;margin:10px 0 4px}
+.frow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 12px;border:1px solid rgba(201,162,77,.45);border-radius:10px;background:var(--paper);cursor:pointer;transition:border-color .2s,background .2s}
+.frow.on{border-color:var(--maroon);background:#fff8f5}
+.frow input{accent-color:var(--maroon);margin:0}
+.fr-ic{font-size:.76rem;white-space:nowrap}
+.fr-ref{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;font:800 .66rem var(--font);border:1px solid var(--gold)}
+.fr-ref.y{color:#2f6b3a;border-color:#2f6b3a}
+.fr-ref.n{color:#9a3a3a;border-color:#9a3a3a;text-decoration:line-through}
+.fr-tag{display:inline-block;border:1px solid var(--gold);color:var(--gold-deep);background:#fffaf0;border-radius:99px;padding:2px 10px;font:700 .72rem var(--font);letter-spacing:.02em}
+.fr-price{margin-left:auto;font:600 1.05rem var(--display);color:var(--maroon)}
+.price-amt small{display:block;font-size:.68rem;color:var(--muted)}
+.more-fares{border:0;background:none;color:var(--maroon);font:800 .8rem var(--font);text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:8px 4px}
+.fcard.tbo .price{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.fcard.tbo .price .cta{margin-left:auto}
+.pay-flight{display:flex;align-items:center;gap:10px;margin:4px 0 10px;font:700 .9rem var(--font);color:var(--maroon)}
+.pay-flight .alogo{width:34px;height:34px}
+.price-note{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);z-index:70;max-width:min(92vw,460px);background:var(--paper);border:1px solid var(--gold);color:var(--maroon);border-radius:12px;padding:10px 16px;font:700 .82rem var(--font);box-shadow:var(--shadow);text-align:center}
+.fare-modal{position:fixed;inset:0;z-index:90;background:rgba(40,12,16,.55);display:grid;place-items:center;padding:12px}
+.fm-card{background:var(--paper);border:1px solid var(--gold);border-radius:16px;box-shadow:var(--shadow);width:min(100%,760px);max-height:92vh;overflow:auto;padding:14px 14px 16px;transition:width .25s}
+.fare-modal.expanded .fm-card{width:min(100%,1100px)}
+.fm-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.fm-top h3{font:600 1.1rem var(--display);color:var(--maroon)}
+.fm-tools{display:flex;gap:8px}
+.fm-ic{width:34px;height:34px;border-radius:50%;border:1px solid var(--gold);background:#fff;color:var(--maroon);font-size:1rem;cursor:pointer}
+.fm-body{display:flex;align-items:flex-start}
+.fm-labels{flex:0 0 96px;width:96px;background:var(--paper);position:relative;z-index:2}
+.fm-wrap{position:relative;flex:1 1 auto;min-width:0}
+.fm-cols{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding-left:10px;scroll-padding-left:10px}
+.fm-cols::-webkit-scrollbar{display:none}
+.fm-col{flex:0 0 calc((100% - 10px) / 1.3);scroll-snap-align:start;border:1px solid rgba(201,162,77,.5);border-radius:12px;background:#fff;overflow:hidden}
+.fm-col.on{border:2px solid var(--maroon)}
+.fm-hd{height:78px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;padding:0 6px}
+.fm-hd b{font:600 1.1rem var(--display);color:var(--maroon)}
+.fm-row{height:48px;display:flex;align-items:center;justify-content:center;text-align:center;padding:0 6px;font-size:.78rem;border-top:1px solid rgba(201,162,77,.25);line-height:1.2}
+.fm-labels .fm-row{justify-content:flex-start;text-align:left;font-weight:700;color:var(--gold-deep);font-size:.72rem}
+.fm-foot{height:66px;display:flex;align-items:center;justify-content:center;padding:0 8px;border-top:1px solid rgba(201,162,77,.25)}
+.fm-foot .cta{padding:10px 14px;font-size:.8rem;width:100%}
+.fm-arrow{position:absolute;top:30px;z-index:3;width:32px;height:32px;border-radius:50%;border:1px solid var(--gold);background:#fff;color:var(--maroon);font-size:1.3rem;line-height:1;cursor:pointer;box-shadow:0 4px 12px rgba(122,31,43,.18)}
+.fm-prev{left:-14px}.fm-next{right:6px}
+@media(min-width:700px){
+  .fm-col{flex:0 0 190px}
+  .fm-labels{flex-basis:130px;width:130px}
+  .fm-labels .fm-row{font-size:.78rem}
+  .fm-arrow{top:34px}
+}
+.home-globe{display:flex;flex-direction:column;align-items:center;gap:1px;text-decoration:none;color:var(--maroon);flex:0 0 auto;margin-right:8px}
+.home-globe .sv-seal img{animation:spin 24s linear infinite}
+.home-lbl{font:800 .58rem var(--font);letter-spacing:.14em;text-transform:uppercase;color:var(--gold-deep)}
+.home-globe:hover .home-lbl{color:var(--maroon)}
+.serve-hands{display:block;filter:drop-shadow(0 2px 6px rgba(152,104,52,.3));animation:handsIn 1s ease both}
+@keyframes handsIn{from{opacity:0;transform:translateY(8px)}}
+.scan{display:flex;flex-direction:column;align-items:center;gap:6px}
+.scan-arc{display:block;overflow:visible}
+.scan-line{stroke-dasharray:3 7;animation:scanDash 1.2s linear infinite}
+@keyframes scanDash{to{stroke-dashoffset:-20}}
+.scan-dot{offset-path:path("M10 70 C 60 -10, 140 -10, 190 70");offset-rotate:0deg;animation:scanFly 2.2s ease-in-out infinite}
+@keyframes scanFly{from{offset-distance:0%}to{offset-distance:100%}}
+.scan .radar{width:56px;height:56px}
+@media(prefers-reduced-motion:reduce){
+  .home-globe .sv-seal img,.scan-line,.scan-dot,.serve-hands{animation:none!important}
+}
