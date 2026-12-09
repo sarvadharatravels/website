@@ -734,8 +734,8 @@
     if (opts.payPage) {
       const conv = Number(opts.convenienceFee || 0);
       h += row("Fare total", inr(ch.total), "fare-total");
-      h += row("Convenience fee", inr(conv), "conv");
-      h += '<div class="pay-total"><span>Amount payable</span><strong>' + inr(ch.total + conv) + "</strong></div>";
+      h += row("Convenience fee (payment gateway charges)", inr(conv), "conv");
+      h += '<div class="pay-total"><span>Total payable</span><strong>' + inr(ch.total + conv) + "</strong></div>";
     } else {
       h += '<div class="pay-total"><span>Total Amount</span><strong>' + inr(ch.total) + "</strong></div>";
       h += '<p class="conv-note"><strong>*Convenience fee may apply</strong></p>';
