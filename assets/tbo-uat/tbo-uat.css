@@ -538,3 +538,9 @@ body.has-cart{padding-bottom:64px}
 .qr-amt b{font:600 1.4rem var(--display);color:var(--maroon)}
 .qr-wait{font-weight:700;color:var(--maroon)}
 .qr-note{font-size:.76rem;color:var(--muted)}
+
+/* ===== live15: hold this fare ===== */
+.hold-btn{margin-left:10px}
+.hold-card{padding:20px;border:1px solid var(--gold);border-radius:14px;background:var(--paper);text-align:center}
+.hold-card h3{font:600 1.3rem var(--display);color:var(--maroon);margin:4px 0 10px}
+.hold-pnr b,.hold-deadline b{color:var(--maroon)}

@@ -2142,6 +2142,46 @@
       '</div><div id="payCare"></div>';
     $("rzpPayBtn").addEventListener("click", startLivePay);
     setupQrOption(b);
+    setupHoldButton();
+  }
+  // "Hold this fare": only for full-service airlines (TBO IsLCC = false), never for LCC fares, never for large groups.
+  function holdAllowed() {
+    const lcc = !!(state.flags && state.flags.isLcc) || !!((state.quote || state.chosen || {}).IsLCC);
+    return !lcc && !isGroup() && !(state.hold && state.hold.status === "held");
+  }
+  function setupHoldButton() {
+    const pay = $("rzpPayBtn");
+    if (!pay || $("holdBtn") || !holdAllowed()) return;
+    const b = document.createElement("button");
+    b.type = "button"; b.id = "holdBtn"; b.className = "ghost hold-btn"; b.textContent = "Hold this fare";
+    pay.insertAdjacentElement("afterend", b);
+    b.addEventListener("click", holdFare);
+  }
+  async function holdFare() {
+    $("payErr").textContent = "";
+    const btn = $("holdBtn");
+    if (btn) btn.disabled = true;
+    showLoading("Holding your fare…", "pay");
+    try {
+      const res = await api("/hold", payPayload());
+      hideLoading();
+      if (!res.ok) { $("payErr").textContent = res.error || "We could not hold this fare right now. Please try again or pay to book."; return; }
+      state.hold = { status: "held", pnr: res.pnr, deadline: res.deadline };
+      renderHoldConfirm(res);
+    } catch (err) {
+      hideLoading();
+      $("payErr").textContent = err.message || "We could not hold this fare right now.";
+    } finally { if (btn) btn.disabled = false; }
+  }
+  function renderHoldConfirm(h) {
+    const panel = $("payPanel");
+    stopQrPoll();
+    panel.innerHTML = '<div class="hold-card"><p class="eyebrow">Fare held</p><h3>Your fare is on hold</h3>' +
+      '<p class="hold-pnr">Booking reference (PNR): <b>' + esc(h.pnr || "—") + '</b></p>' +
+      '<p class="hold-deadline">' + (h.deadline ? "Pay before <b>" + esc(h.deadline) + "</b>" : "Please pay before the airline's time limit.") + '</p>' +
+      '<p class="lead">Nothing has been charged. Your ticket is issued only after payment. If payment is not received before the time limit, the hold ends and the fare may no longer be available.</p>' +
+      '<button type="button" class="cta" id="holdPayNow">Pay now</button></div>';
+    $("holdPayNow").addEventListener("click", () => { renderPay(); });
   }
   // UPI QR (lower fee): shown only when the server says the QR feature is available.
   function setupQrOption(b) {
