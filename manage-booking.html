@@ -104,7 +104,7 @@
         (b.parts || []).map((p) => 'PNR ' + esc(p.pnr) + ' · ' + esc((p.passengers || []).join(", "))).join('<br>') + '<br>Amount paid: ' + inr(b.bookedAmount != null ? b.bookedAmount : b.paid) +
         (st ? '<br><em>Latest request: ' + esc(st.kind) + ' · ' + esc(String(st.status).replace(/_/g, " ")) + '</em>' : '') + '</div>';
       $("findForm").hidden = true; $("bookingBox").hidden = false;
-      if (b.group) { const c = document.querySelector('input[name="act"][value="change"]'); c.disabled = true; c.parentNode.title = "Group bookings are changed by our desk"; }
+
     }
     $("findForm").addEventListener("submit", async (e) => {
       e.preventDefault(); $("findErr").textContent = "";
@@ -144,7 +144,7 @@
       const d = $("newDate").value; const s = booking && booking.search;
       if (!d || !s) { $("actErr").textContent = "Please choose the new date."; return; }
       $("flightList").innerHTML = '<p class="lead">Finding flights…</p>';
-      const r = await api("/search", { origin: s.origin, dest: s.dest, depart: d, journeyType: 1, adults: s.adults, children: s.children, infants: s.infants, cabin: s.cabin || 1, direct: false, sources: null, fareType: "2" });
+      const r = await api("/manage/change-search", { depart: d });
       const list = [].concat.apply([], (r.results || []).map((x) => Array.isArray(x) ? x : [x])).slice(0, 25);
       if (!r.ok || !list.length) { $("flightList").innerHTML = '<p class="form-err">' + esc(r.error || "No flights found for that date. Try another date.") + '</p>'; return; }
       $("flightList").innerHTML = list.map((f) => { const g = ((f.Segments || [])[0] || [])[0] || {}; const a = g.Airline || {};
@@ -155,7 +155,7 @@
       const b = e.target.closest("[data-ri]"); if (!b) return;
       $("actErr").textContent = ""; $("changeQuote").innerHTML = '<p class="lead">Working out the change charges…</p>';
       const r = await api("/manage/change-quote", { resultIndex: b.dataset.ri });
-      if (!r.ok) { $("changeQuote").innerHTML = '<p class="form-err">' + esc(r.error) + '</p>'; if (r.desk) { document.querySelector('input[name="act"][value="desk"]').click(); } return; }
+      if (!r.ok) { $("changeQuote").innerHTML = '<p class="form-err">' + esc(r.error) + '</p>';  return; }
       const q = r.quote;
       $("changeQuote").innerHTML = '<div class="pay-summary"><p class="eyebrow">Change to ' + esc(q.newFlight) + '</p>' + row("Airline change fee", inr(q.changeFee)) + row("Fare difference", inr(q.fareDiff)) + row("Fee & Surcharge", inr(q.feeSurcharge)) +
         '<div class="mb-total"><span>Total Amount</span><span>' + inr(q.total) + '</span></div><span class="conv-note">*Convenience fees apply</span></div>' +
