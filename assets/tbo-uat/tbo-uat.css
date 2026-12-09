@@ -561,3 +561,6 @@ body.has-cart{padding-bottom:64px}
 .frs-full{margin-top:10px}
 .frs-full summary{cursor:pointer;font-weight:700;color:var(--maroon);font-size:.82rem}
 .frs-basis{margin:8px 0 0;font-size:.7rem;color:#9a938a}
+/* live20: floating assistant never covers the price bar */
+body:has(.cart-bar) .sv-sarathi,body:has(.cart-bar) .sarathi{bottom:calc(84px + env(safe-area-inset-bottom))!important;transition:bottom .2s}
+@media (max-width:640px){.sv-sarathi,.sarathi{transform:scale(.8);transform-origin:bottom right;opacity:.9}}
