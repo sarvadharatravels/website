@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Manage booking · Sarvadhara Travels</title>
+  <meta name="description" content="Manage a Sarvadhara Travels booking. Change, modify or cancel your flight booking." />
+  <link rel="icon" href="https://sarvadharatravels.in/favicon.ico" />
+  <link rel="stylesheet" href="assets/tbo-uat/tbo-uat.css?v=manage1" />
+  <style>
+    .mb-wrap{max-width:640px;margin:28px auto 48px;padding:0 16px}
+    .mb-card{background:var(--paper);border:1px solid var(--gold);border-radius:16px;padding:26px 22px;box-shadow:0 10px 30px rgba(122,31,43,.07)}
+    .mb-card h1{margin:0 0 8px;color:var(--maroon)}
+    .mb-card form{display:grid;gap:14px;margin-top:16px}
+    .mb-card label{display:grid;gap:6px;font-weight:600;color:var(--maroon-deep)}
+    .mb-card input,.mb-card select,.mb-card textarea{font:inherit;padding:11px 12px;border:1px solid var(--gold);border-radius:8px;background:#fff;color:var(--ink)}
+    .mb-actions{display:grid;gap:8px}
+    .mb-actions label{display:flex;align-items:center;gap:8px;font-weight:600;background:#fffdf8;border:1px solid var(--line, #eadfca);border-radius:10px;padding:10px 12px}
+    .mb-note{margin:4px 0 0;padding:10px 12px;border-radius:10px;background:rgba(201,162,77,.16);border:1px solid var(--gold);color:var(--maroon-deep)}
+    .mb-back{display:inline-block;margin-top:14px;color:var(--maroon);font-weight:700}
+    .mb-ok{display:none;margin-top:14px;color:var(--maroon)}
+    .manage-link{color:var(--maroon);font-weight:700;text-decoration:none;margin-right:10px}
+  </style>
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="tbo-uat.html">
+      <span class="sv-seal sv-seal--nav" aria-hidden="true"><img src="assets/tbo-uat/emblem.png" width="46" height="46" alt="" /></span>
+      <span>Sarvadhara <small>Travels</small></span>
+    </a>
+    <div class="top-actions">
+      <a class="manage-link" href="tbo-uat.html">Book a flight</a>
+    </div>
+  </header>
+  <main class="mb-wrap">
+    <section class="mb-card">
+      <p class="eyebrow">Your booking</p>
+      <h1>Manage booking</h1>
+      <p class="lead">Enter your booking details to change, modify or cancel a flight booking. Our team will confirm the request with you.</p>
+      <form id="manageForm">
+        <label>Booking reference / PNR<input name="pnr" required autocomplete="off" /></label>
+        <label>Passenger last name<input name="lastName" required autocomplete="family-name" /></label>
+        <label>Email<input name="email" type="email" required autocomplete="email" /></label>
+        <label>Phone / WhatsApp<input name="phone" type="tel" required autocomplete="tel" /></label>
+        <fieldset class="mb-actions" style="border:0;padding:0;margin:0">
+          <legend style="font-weight:700;color:var(--maroon);margin-bottom:8px">What would you like to do?</legend>
+          <label><input type="radio" name="request" value="Change flight or date" required /> Change flight or date</label>
+          <label><input type="radio" name="request" value="Modify passenger details" /> Modify passenger details</label>
+          <label><input type="radio" name="request" value="Cancel booking" /> Cancel booking</label>
+        </fieldset>
+        <p class="mb-note" id="cancelNote" hidden>If you cancel, the mandatory cancellation charges and our commission will be deducted. The refund is the amount paid minus those amounts. We will confirm the mandatory charges before the cancellation is completed.</p>
+        <label>Details<textarea name="details" rows="4" placeholder="Tell us the change you need"></textarea></label>
+        <button class="cta" type="submit">Send request</button>
+        <p class="form-err" id="manageErr" aria-live="polite"></p>
+        <p class="mb-ok" id="manageOk">Your request has been sent. Our team will contact you to confirm it.</p>
+      </form>
+      <a class="mb-back" href="tbo-uat.html">Back to booking</a>
+    </section>
+  </main>
+  <script>
+    const form = document.getElementById("manageForm");
+    const note = document.getElementById("cancelNote");
+    form.addEventListener("change", () => {
+      const picked = form.querySelector('input[name="request"]:checked');
+      note.hidden = !(picked && picked.value === "Cancel booking");
+    });
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const err = document.getElementById("manageErr");
+      const ok = document.getElementById("manageOk");
+      err.textContent = "";
+      ok.style.display = "none";
+      const data = new FormData(form);
+      data.append("_subject", "Manage booking request - Sarvadhara Travels");
+      data.append("_captcha", "false");
+      data.append("_template", "table");
+      try {
+        const res = await fetch("https://formsubmit.co/ajax/info@sarvadharatravels.in", { method: "POST", body: data, headers: { Accept: "application/json" } });
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok || String(body.success) === "false") throw new Error("Could not send the request. Please WhatsApp us on +91 99402 99543.");
+        form.reset();
+        note.hidden = true;
+        ok.style.display = "block";
+      } catch (ex) {
+        err.textContent = ex.message || "Could not send the request. Please WhatsApp us on +91 99402 99543.";
+      }
+    });
+  </script>
+</body>
+</html>
