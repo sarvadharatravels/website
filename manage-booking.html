@@ -20,6 +20,12 @@
     .mb-back{display:inline-block;margin-top:14px;color:var(--maroon);font-weight:700}
     .mb-ok{display:none;margin-top:14px;color:var(--maroon)}
     .manage-link{color:var(--maroon);font-weight:700;text-decoration:none;margin-right:10px}
+    .mb-step{margin-top:18px}
+    .mb-row{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px dashed rgba(201,162,77,.45)}
+    .mb-total{display:flex;justify-content:space-between;padding-top:10px;font-weight:700;color:var(--maroon);font-size:1.1em}
+    .mb-btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+    .mb-flight{display:flex;justify-content:space-between;align-items:center;gap:10px;border:1px solid var(--gold);border-radius:12px;padding:10px 12px;margin:8px 0;background:#fffdf8}
+    .conv-note{display:inline-block;margin:10px 0 2px;padding:6px 12px;border-radius:999px;background:rgba(201,162,77,.18);border:1px solid var(--gold);color:var(--maroon-deep);font-size:.86rem}
   </style>
 </head>
 <body>
@@ -36,55 +42,144 @@
     <section class="mb-card">
       <p class="eyebrow">Your booking</p>
       <h1>Manage booking</h1>
-      <p class="lead">Enter your booking details to change, modify or cancel a flight booking. Our team will confirm the request with you.</p>
-      <form id="manageForm">
+      <p class="lead">Find your booking to change the date or flight, or cancel it. For your security we match the PNR, the passenger last name and the email or phone used for the booking.</p>
+      <form id="findForm">
         <label>Booking reference / PNR<input name="pnr" required autocomplete="off" /></label>
         <label>Passenger last name<input name="lastName" required autocomplete="family-name" /></label>
-        <label>Email<input name="email" type="email" required autocomplete="email" /></label>
-        <label>Phone / WhatsApp<input name="phone" type="tel" required autocomplete="tel" /></label>
-        <fieldset class="mb-actions" style="border:0;padding:0;margin:0">
-          <legend style="font-weight:700;color:var(--maroon);margin-bottom:8px">What would you like to do?</legend>
-          <label><input type="radio" name="request" value="Change flight or date" required /> Change flight or date</label>
-          <label><input type="radio" name="request" value="Modify passenger details" /> Modify passenger details</label>
-          <label><input type="radio" name="request" value="Cancel booking" /> Cancel booking</label>
-        </fieldset>
-        <p class="mb-note" id="cancelNote" hidden>If you cancel, the mandatory cancellation charges and the Fee &amp; Surcharge will be deducted. The refund is the amount paid minus those amounts. We will confirm the mandatory charges before the cancellation is completed.</p>
-        <label>Details<textarea name="details" rows="4" placeholder="Tell us the change you need"></textarea></label>
-        <button class="cta" type="submit">Send request</button>
-        <p class="form-err" id="manageErr" aria-live="polite"></p>
-        <p class="mb-ok" id="manageOk">Your request has been sent. Our team will contact you to confirm it.</p>
+        <label>Email or phone used for the booking<input name="contact" required autocomplete="email" placeholder="you@example.com or +91…" /></label>
+        <button class="cta" type="submit">Find my booking</button>
+        <p class="form-err" id="findErr" aria-live="polite"></p>
       </form>
+
+      <div id="bookingBox" class="mb-step" hidden>
+        <div id="bookingInfo"></div>
+        <fieldset class="mb-actions" style="border:0;padding:0;margin:14px 0 0">
+          <legend style="font-weight:700;color:var(--maroon);margin-bottom:8px">What would you like to do?</legend>
+          <label><input type="radio" name="act" value="change" /> Change date or flight</label>
+          <label><input type="radio" name="act" value="cancel" /> Cancel booking</label>
+          <label><input type="radio" name="act" value="desk" /> Modify passenger details or another request</label>
+        </fieldset>
+
+        <div id="changeBox" class="mb-step" hidden>
+          <label>New travel date<input type="date" id="newDate" /></label>
+          <div class="mb-btns"><button type="button" class="cta" id="findFlights">Show flights</button></div>
+          <div id="flightList"></div>
+          <div id="changeQuote"></div>
+        </div>
+
+        <div id="cancelBox" class="mb-step" hidden>
+          <div id="cancelQuote"><p class="lead">Checking the airline's cancellation charges…</p></div>
+        </div>
+
+        <form id="deskForm" class="mb-step" hidden>
+          <label>What do you need?<select name="request"><option>Modify passenger details</option><option>Change date or flight</option><option>Cancel booking</option><option>Other</option></select></label>
+          <label>Details<textarea name="details" rows="4" placeholder="Tell us the change you need"></textarea></label>
+          <button class="cta" type="submit">Send to our desk</button>
+        </form>
+        <p class="form-err" id="actErr" aria-live="polite"></p>
+        <p class="mb-ok" id="actOk"></p>
+      </div>
       <a class="mb-back" href="tbo-uat.html">Back to booking</a>
     </section>
   </main>
+  <script src="https://checkout.razorpay.com/v1/checkout.js" defer><\/script>
   <script>
-    const form = document.getElementById("manageForm");
-    const note = document.getElementById("cancelNote");
-    form.addEventListener("change", () => {
-      const picked = form.querySelector('input[name="request"]:checked');
-      note.hidden = !(picked && picked.value === "Cancel booking");
+  (function () {
+    const API = "https://sarvadhara-tbo-uat.sarvadhara.workers.dev/api";
+    const $ = (id) => document.getElementById(id);
+    const inr = (n) => "₹" + Number(n || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 });
+    const esc = (t) => String(t == null ? "" : t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    let booking = null;
+    async function api(path, body) {
+      const res = await fetch(API + path, { method: "POST", credentials: "include", headers: { "content-type": "application/json" }, body: JSON.stringify(body || {}) });
+      const data = await res.json().catch(() => ({}));
+      if (data.relookup) { $("bookingBox").hidden = true; $("findForm").hidden = false; }
+      return data;
+    }
+    const row = (a, b) => '<div class="mb-row"><span>' + esc(a) + '</span><strong>' + b + '</strong></div>';
+    function showBooking(b) {
+      booking = b;
+      const st = (b.requests || [])[0];
+      $("bookingInfo").innerHTML = '<div class="mb-note"><strong>' + esc(b.route) + '</strong> · ' + esc(b.depart) + (b.departTime ? ' ' + esc(String(b.departTime).slice(11, 16)) : '') + '<br>' +
+        (b.parts || []).map((p) => 'PNR ' + esc(p.pnr) + ' · ' + esc((p.passengers || []).join(", "))).join('<br>') + '<br>Amount paid: ' + inr(b.bookedAmount != null ? b.bookedAmount : b.paid) +
+        (st ? '<br><em>Latest request: ' + esc(st.kind) + ' · ' + esc(String(st.status).replace(/_/g, " ")) + '</em>' : '') + '</div>';
+      $("findForm").hidden = true; $("bookingBox").hidden = false;
+      if (b.group) { const c = document.querySelector('input[name="act"][value="change"]'); c.disabled = true; c.parentNode.title = "Group bookings are changed by our desk"; }
+    }
+    $("findForm").addEventListener("submit", async (e) => {
+      e.preventDefault(); $("findErr").textContent = "";
+      const fd = new FormData(e.target);
+      const r = await api("/manage/lookup", { pnr: fd.get("pnr"), lastName: fd.get("lastName"), contact: fd.get("contact") });
+      if (!r.ok) { $("findErr").textContent = r.error || "We could not find that booking."; return; }
+      showBooking(r.booking);
     });
-    form.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const err = document.getElementById("manageErr");
-      const ok = document.getElementById("manageOk");
-      err.textContent = "";
-      ok.style.display = "none";
-      const data = new FormData(form);
-      data.append("_subject", "Manage booking request - Sarvadhara Travels");
-      data.append("_captcha", "false");
-      data.append("_template", "table");
-      try {
-        const res = await fetch("https://formsubmit.co/ajax/info@sarvadharatravels.in", { method: "POST", body: data, headers: { Accept: "application/json" } });
-        const body = await res.json().catch(() => ({}));
-        if (!res.ok || String(body.success) === "false") throw new Error("Could not send the request. Please WhatsApp us on +91 99402 99543.");
-        form.reset();
-        note.hidden = true;
-        ok.style.display = "block";
-      } catch (ex) {
-        err.textContent = ex.message || "Could not send the request. Please WhatsApp us on +91 99402 99543.";
-      }
+    document.addEventListener("change", (e) => {
+      if (e.target.name !== "act") return;
+      $("actErr").textContent = ""; $("actOk").style.display = "none";
+      const v = e.target.value;
+      $("changeBox").hidden = v !== "change"; $("cancelBox").hidden = v !== "cancel"; $("deskForm").hidden = v !== "desk";
+      if (v === "cancel") cancelQuote();
     });
-  </script>
+    async function cancelQuote() {
+      $("cancelQuote").innerHTML = '<p class="lead">Checking the airline\'s cancellation charges…</p>';
+      const r = await api("/manage/cancel-quote", {});
+      if (!r.ok) { $("cancelQuote").innerHTML = '<p class="form-err">' + esc(r.error) + '</p>'; return; }
+      const q = r.quote;
+      $("cancelQuote").innerHTML = '<div class="pay-summary"><p class="eyebrow">Cancellation</p>' + row("Amount paid", inr(q.paid)) + row("Airline cancellation charges", "− " + inr(q.airlineCharges)) +
+        row("Fee & Surcharge (not refundable)", "− " + inr(q.feeSurcharge)) + (q.extras > 0 ? row("Seat / meal / baggage (not refundable)", "− " + inr(q.extras)) : "") +
+        '<div class="mb-total"><span>Refund to you</span><span>' + inr(q.refund) + '</span></div></div>' +
+        '<p class="lead">The refund goes to your original payment method once the airline confirms the cancellation. The airline confirms its final charge.</p>' +
+        '<label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="cxAgree" /> I want to cancel this booking</label>' +
+        '<div class="mb-btns"><button type="button" class="cta" id="cxGo">Confirm cancellation</button></div>';
+      $("cxGo").onclick = async () => {
+        if (!$("cxAgree").checked) { $("actErr").textContent = "Please tick the box to confirm."; return; }
+        $("cxGo").disabled = true;
+        const c = await api("/manage/cancel-confirm", { confirm: true });
+        if (!c.ok) { $("actErr").textContent = c.error || "Could not cancel just now."; $("cxGo").disabled = false; return; }
+        $("cancelQuote").innerHTML = '<p class="mb-note">' + esc(c.message) + '</p>';
+      };
+    }
+    $("findFlights").addEventListener("click", async () => {
+      $("actErr").textContent = ""; $("changeQuote").innerHTML = "";
+      const d = $("newDate").value; const s = booking && booking.search;
+      if (!d || !s) { $("actErr").textContent = "Please choose the new date."; return; }
+      $("flightList").innerHTML = '<p class="lead">Finding flights…</p>';
+      const r = await api("/search", { origin: s.origin, dest: s.dest, depart: d, journeyType: 1, adults: s.adults, children: s.children, infants: s.infants, cabin: s.cabin || 1, direct: false, sources: null, fareType: "2" });
+      const list = [].concat.apply([], (r.results || []).map((x) => Array.isArray(x) ? x : [x])).slice(0, 25);
+      if (!r.ok || !list.length) { $("flightList").innerHTML = '<p class="form-err">' + esc(r.error || "No flights found for that date. Try another date.") + '</p>'; return; }
+      $("flightList").innerHTML = list.map((f) => { const g = ((f.Segments || [])[0] || [])[0] || {}; const a = g.Airline || {};
+        return '<div class="mb-flight"><span><strong>' + esc((a.AirlineName || a.AirlineCode || "") + " " + (a.AirlineCode || "") + " " + (a.FlightNumber || "")) + '</strong><br>' + esc(String((g.Origin || {}).DepTime || "").replace("T", " ").slice(0, 16)) + '</span>' +
+          '<button type="button" class="ghost" data-ri="' + esc(f.ResultIndex) + '">Choose</button></div>'; }).join("");
+    });
+    $("flightList").addEventListener("click", async (e) => {
+      const b = e.target.closest("[data-ri]"); if (!b) return;
+      $("actErr").textContent = ""; $("changeQuote").innerHTML = '<p class="lead">Working out the change charges…</p>';
+      const r = await api("/manage/change-quote", { resultIndex: b.dataset.ri });
+      if (!r.ok) { $("changeQuote").innerHTML = '<p class="form-err">' + esc(r.error) + '</p>'; if (r.desk) { document.querySelector('input[name="act"][value="desk"]').click(); } return; }
+      const q = r.quote;
+      $("changeQuote").innerHTML = '<div class="pay-summary"><p class="eyebrow">Change to ' + esc(q.newFlight) + '</p>' + row("Airline change fee", inr(q.changeFee)) + row("Fare difference", inr(q.fareDiff)) + row("Fee & Surcharge", inr(q.feeSurcharge)) +
+        '<div class="mb-total"><span>Total Amount</span><span>' + inr(q.total) + '</span></div><span class="conv-note">*Convenience fees apply</span></div>' +
+        (q.cheaperFare ? '<p class="lead">The new fare is lower; airlines do not refund the difference on a change.</p>' : '') +
+        '<p class="pay-privacy">Payments follow PCI DSS security regulations through the payment gateway. We never see or store your card details.</p>' +
+        '<div class="mb-btns"><button type="button" class="cta" id="chgPay">Pay ' + inr(q.total) + ' and change</button></div>';
+      $("chgPay").onclick = payChange;
+    });
+    async function payChange() {
+      $("actErr").textContent = "";
+      const o = await api("/manage/change-order", {});
+      if (!o.ok) { $("actErr").textContent = o.error || "Payment could not be started."; return; }
+      if (!window.Razorpay) { $("actErr").textContent = "The payment window could not load. Please try again."; return; }
+      const rz = new window.Razorpay({ key: o.key_id, order_id: o.order_id, amount: o.amount, currency: "INR", name: o.name, description: o.description, prefill: o.prefill, theme: { color: "#7A1F2B" },
+        handler: async (resp) => { const v = await api("/manage/change-verify", resp); if (!v.ok) { $("actErr").textContent = v.error; return; } $("changeQuote").innerHTML = '<p class="mb-note">' + esc(v.message) + '</p>'; } });
+      rz.open();
+    }
+    $("deskForm").addEventListener("submit", async (e) => {
+      e.preventDefault(); const fd = new FormData(e.target);
+      const r = await api("/manage/desk", { request: fd.get("request"), details: fd.get("details") });
+      if (!r.ok) { $("actErr").textContent = r.error || "Could not send just now. Please WhatsApp us on +91 99402 99543."; return; }
+      $("actOk").textContent = r.message; $("actOk").style.display = "block"; e.target.reset();
+    });
+  })();
+  <\/script>
 </body>
 </html>
