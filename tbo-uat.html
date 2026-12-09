@@ -9,7 +9,7 @@
   <meta name="theme-color" content="#7A1F2B" />
   <meta name="tbo-api" content="https://sarvadhara-tbo-uat.sarvadhara.workers.dev/api" />
   <link rel="icon" href="https://sarvadharatravels.in/favicon.ico" />
-  <link rel="stylesheet" href="assets/tbo-uat/tbo-uat.css?v=live9" />
+  <link rel="stylesheet" href="assets/tbo-uat/tbo-uat.css?v=live10" />
 </head>
 <body>
   <a class="skip" href="#main">Skip to booking</a>
@@ -168,8 +168,8 @@
       <div id="ssrBox"></div>
       <p class="form-err" id="ssrErr" aria-live="polite"></p>
       <div class="actions">
-        <button type="button" class="ghost" data-go="quote">Back</button>
-        <button type="button" class="cta" id="ssrNextBtn">Continue to passengers</button>
+        <button type="button" class="ghost" data-go="pax">Back</button>
+        <button type="button" class="cta" id="ssrNextBtn">Continue to review</button>
       </div>
     </section>
 
@@ -179,20 +179,20 @@
       <form id="paxForm"></form>
       <p class="form-err" id="paxErr" aria-live="polite"></p>
       <div class="actions">
-        <button type="button" class="ghost" data-go="ssr">Back</button>
-        <button type="button" class="cta" id="paxNextBtn">Review booking</button>
+        <button type="button" class="ghost" data-go="quote">Back</button>
+        <button type="button" class="cta" id="paxNextBtn">Continue to extras</button>
       </div>
     </section>
 
     <section class="step" id="step-review" data-step="review" hidden>
-      <h2>Review your booking</h2>
+      <h2>Confirm your flight</h2>
       <p class="lead">Please check your flight, passengers and fare. The next step is the secure payment page.</p>
       <div id="reviewBox"></div>
       <p class="form-err" id="reviewErr" aria-live="polite"></p>
       <div id="bookCare"></div>
       <div class="actions">
-        <button type="button" class="ghost" data-go="pax">Back</button>
-        <button type="button" class="cta" id="confirmBtn">Continue to payment</button>
+        <button type="button" class="ghost" id="reviewBackBtn" data-go="ssr">Back</button>
+        <button type="button" class="cta" id="confirmBtn">Confirm &amp; continue</button>
       </div>
     </section>
 
@@ -242,7 +242,14 @@
     </div>
   </aside>
 
+  <div class="cart-bar" id="cartBar" hidden aria-live="polite">
+    <div class="cart-lines">
+      <span class="cart-line" id="cartExtrasRow" hidden><small>Extras</small> <b id="cartExtras"></b></span>
+      <span class="cart-line"><small>Fare</small> <b id="cartBase"></b></span>
+    </div>
+    <div class="cart-total"><small>Total</small><strong id="cartTotal"></strong></div>
+  </div>
   <div class="exit-veil" id="exitVeil" hidden></div>
-  <script src="assets/tbo-uat/tbo-uat.js?v=live9"></script>
+  <script src="assets/tbo-uat/tbo-uat.js?v=live10"></script>
 </body>
 </html>

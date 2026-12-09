@@ -104,6 +104,86 @@
     sarathiSay(message);
   }
 
+  // Running total: fare including our markup, plus extras chosen so far.
+  function updateCart() {
+    const bar = $("cartBar");
+    if (!bar) return;
+    const cur = document.querySelector(".step:not([hidden])")?.dataset.step;
+    const show = !!state.quote && ["quote", "pax", "ssr", "review"].includes(cur);
+    bar.hidden = !show;
+    document.body.classList.toggle("has-cart", show);
+    if (!show) return;
+    const ch = charges();
+    const ex = Number(state.extras || 0);
+    $("cartBase").textContent = inr(ch.total - ex);
+    $("cartExtras").textContent = inr(ex);
+    $("cartTotal").textContent = inr(ch.total);
+    $("cartExtrasRow").hidden = !(ex > 0);
+  }
+
+  // Keep the booking in this browser tab so an accidental refresh can be undone.
+  const SAVE_KEY = "svBookingState";
+  function saveBooking() {
+    try {
+      const cur = document.querySelector(".step:not([hidden])")?.dataset.step;
+      if (!state.quote || !["quote", "pax", "ssr", "review"].includes(cur)) { sessionStorage.removeItem(SAVE_KEY); return; }
+      if ($("paxForm") && $("paxForm").querySelector("input,select") && cur === "pax") { try { readPaxForm(); } catch {} }
+      const ssrSel = $("ssrBox") && $("ssrBox").querySelector("[data-sr]") ? (readSsr(), state.ssrSel) : state.ssrSel;
+      const fd = new FormData($("searchForm"));
+      const form = {};
+      for (const [k, v] of fd.entries()) if (typeof v === "string") form[k] = v;
+      const legs = legRows().map((row) => ({ from: row.querySelector(".leg-from").value, to: row.querySelector(".leg-to").value, date: row.querySelector(".leg-date").value }));
+      sessionStorage.setItem(SAVE_KEY, JSON.stringify({
+        step: cur, at: Date.now(), form, legs,
+        st: {
+          search: state.search, results: state.results, lists: state.lists, chosen: state.chosen, quote: state.quote, flags: state.flags,
+          upsell: state.upsell, upsellPick: state.upsellPick, ssr: state.ssr, ssrLoaded: state.ssrLoaded, ssrSel: ssrSel, extras: state.extras,
+          pax: state.pax, deskReq: state.deskReq, lastSearchPayload: state.lastSearchPayload, returnNote: state.returnNote,
+        },
+      }));
+    } catch {}
+  }
+  let saveTimer = 0;
+  function queueSave() { clearTimeout(saveTimer); saveTimer = setTimeout(saveBooking, 250); }
+
+  function restoreBooking() {
+    let d = null;
+    try { d = JSON.parse(sessionStorage.getItem(SAVE_KEY) || "null"); } catch {}
+    if (!d || !d.st || !d.st.quote || Date.now() - (d.at || 0) > 30 * 60 * 1000) return;
+    Object.assign(state, d.st);
+    const f = d.form || {};
+    const set = (sel, v) => { const el = document.querySelector(sel); if (el && v != null && v !== "") { if (el.type === "checkbox") el.checked = v === "on"; else el.value = v; } };
+    if (f.journeyType) { const r = document.querySelector('[name="journeyType"][value="' + f.journeyType + '"]'); if (r) { r.checked = true; } }
+    syncTripType();
+    set("#originInput", f.origin); set("#destInput", f.dest); set("#departInput", f.depart); set("#returnInput", f.returnDate);
+    set("#fareTypeSel", f.fareType); set('[name="cabin"]', f.cabin); set('[name="direct"]', f.direct);
+    ["adults", "children", "infants"].forEach((k) => { const el = document.querySelector('[name="' + k + '"]'); const n = Number(f[k]); if (el && n >= 0 && f[k] != null && f[k] !== "") { if (![...el.options].some((o) => o.value === String(n))) { for (let i = 0; i <= n; i++) if (![...el.options].some((o) => o.value === String(i))) el.add(new Option(i, i)); } el.value = String(n); } });
+    (d.legs || []).forEach((l) => { addLeg(); const rows = legRows(); const row = rows[rows.length - 1]; row.querySelector(".leg-from").value = l.from; row.querySelector(".leg-to").value = l.to; row.querySelector(".leg-date").value = l.date; });
+    syncTripType();
+    try { renderResults(); } catch {}
+    if (d.step === "quote") { renderQuote(); showStep("quote"); }
+    else if (d.step === "pax") { renderPaxForm(); renderGroupDeskBox(); showStep("pax"); }
+    else if (d.step === "ssr") { renderSsr(); restoreSsrSel(); showStep("ssr"); }
+    else if (d.step === "review") { renderReview(); showStep("review"); }
+  }
+  function restoreSsrSel() {
+    const sels = state.ssrSel || [];
+    document.querySelectorAll("#ssrBox [data-sr]").forEach((el) => {
+      const sel = sels[Number(el.dataset.p)]; if (!sel) return;
+      const k = el.dataset.sr, sg = el.dataset.s;
+      let v;
+      if (k === "meal") v = sel.meals && sel.meals[sg];
+      else if (k === "bag") v = sel.bags && sel.bags[sg];
+      else if (k === "seat") v = sel.seats && sel.seats[sg];
+      else if (k === "smeal") v = sel.staticMeal;
+      else if (k === "spref") v = sel.seatPref;
+      else if (k === "wch") v = sel.wheelchair;
+      else if (k === "svc") { el.checked = (sel.services || []).includes(Number(el.dataset.k)); return; }
+      if (v != null && v !== "") el.value = String(v);
+    });
+    readSsr();
+  }
+
   function showStep(name) {
     document.querySelectorAll(".step").forEach((s) => { s.hidden = s.dataset.step !== name; });
     if (name === "login") $("logoutBtn").hidden = true;
@@ -111,6 +191,9 @@
     renderTimeline(name);
     window.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" });
     sarathiFor(name);
+    if ($("paxNextBtn")) $("paxNextBtn").textContent = isGroup() ? "Continue to review" : "Continue to extras";
+    updateCart();
+    queueSave();
   }
 
   function renderTimeline(current) {
@@ -703,6 +786,25 @@
   const asLists = (v) => !Array.isArray(v) ? [] : (v.length && Array.isArray(v[0]) ? v : [v]);
   const isNone = (o) => /^No(Baggage|Meal|Seat)?$/i.test(String(o?.Code || "")) || !o?.Code;
   const priceOf = (o) => Number(o?.Price ?? o?.Charge ?? 0) || 0;
+  // Label a sector as the airline's leg of the booked itinerary, e.g. "IXM -> BLR (leg 1 of 2)".
+  function legLabel(o) {
+    const a = String(o?.Origin || "").toUpperCase(), b = String(o?.Destination || "").toUpperCase();
+    if (!a || !b) return routeOf(o);
+    const legs = iterSegs((state.quote || state.chosen || {}).Segments || []).map((x) => {
+      const ap = (n) => String((n && (n.Airport ? n.Airport.AirportCode : n.AirportCode)) || "").toUpperCase();
+      return [ap(x.Origin), ap(x.Destination), Number(x.TripIndicator || 1)];
+    });
+    const i = legs.findIndex((l) => l[0] === a && l[1] === b);
+    const base = a + " → " + b;
+    if (i < 0) {
+      if (legs.length > 1 && legs[0][0] === a && legs[legs.length - 1][1] === b) return base + " (whole journey)";
+      return base;
+    }
+    const trip = legs[i][2];
+    const same = legs.filter((l) => l[2] === trip);
+    if (same.length < 2) return base;
+    return base + " (leg " + (same.indexOf(legs[i]) + 1) + " of " + same.length + ")";
+  }
   const routeOf = (o) => `${o?.Origin || ""}${o?.Destination ? "–" + o.Destination : ""}`;
 
   function buildSsrModel(ssr) {
@@ -805,7 +907,7 @@
     const box = $("ssrBox");
     const m = state.ssrModel = buildSsrModel(state.ssr);
     const pax = ssrTravellers();
-    state.ssrSel = [];
+    const prevSsrSel = (state.ssrSel && state.ssrSel.length === pax.length) ? state.ssrSel : null;
     const wheelServices = (m.services || []).filter(isWheelchairService);
     const hasWheel = wheelServices.length > 0;
     const otherServices = m.services.filter((s) => !isWheelchairService(s));
@@ -818,7 +920,7 @@
       m.mealSegs.forEach((list, si) => {
         const choices = list.map((o, oi) => ({ o, oi })).filter(({ o }) => !isNone(o) && (!infant || /BBML/i.test(String(o.Code)) || /baby|infant/i.test(String(o.AirlineDescription || o.Description || ""))));
         if (infant && !choices.length) return;
-        mealBits.push(`<label>Meal · ${esc(routeOf(list.find((o) => !isNone(o)) || list[0]))}
+        mealBits.push(`<label>Meal · ${esc(legLabel(list.find((o) => !isNone(o)) || list[0]))}
           <select data-sr="meal" data-p="${i}" data-s="${si}">
             <option value="">No meal request</option>
             ${choices.map(({ o, oi }) => `<option value="${oi}">${esc(mealLabel(o))}${priceOf(o) ? " · " + inr(priceOf(o)) : " · included"}</option>`).join("")}
@@ -837,7 +939,7 @@
       if (!infant) {
         const seatBits = m.seatSegs.map((seg, si) => {
           const open = seg.seats.filter((s) => !isNone(s) && Number(s.AvailablityType) === 1);
-          return `<label>Seat · ${esc(seg.route)}
+          return `<label>Seat · ${esc(legLabel(seg.seats.find((x) => !isNone(x)) || {}))}
             <select data-sr="seat" data-p="${i}" data-s="${si}">
               <option value="">Any seat (assigned at check-in)</option>
               ${open.map((s) => `<option value="${esc(s.Code)}">${esc(s.Code)} · ${SEAT_TYPES[s.SeatType] || "Seat"}${priceOf(s) ? " · " + inr(priceOf(s)) : " · free"}</option>`).join("")}
@@ -850,7 +952,7 @@
       }
       // Baggage
       if (!infant) {
-        const bagBits = m.bagWays.map((list, wi) => `<label>Extra baggage · ${esc(routeOf(list.find((o) => !isNone(o)) || list[0]))}
+        const bagBits = m.bagWays.map((list, wi) => `<label>Extra baggage · ${esc(legLabel(list.find((o) => !isNone(o)) || list[0]))}
           <select data-sr="bag" data-p="${i}" data-s="${wi}">
             <option value="">No extra baggage</option>
             ${list.map((o, oi) => isNone(o) ? "" : `<option value="${oi}">+${esc(o.Weight)} kg${o.Text && !/^UPTO/i.test(o.Text) ? " · " + esc(o.Text) : ""} · ${inr(priceOf(o))}</option>`).join("")}
@@ -873,13 +975,14 @@
             <option value="">Not needed</option>
             ${wheelOpts.join("")}
           </select></label>` : `<p class="sr-na">This airline has not offered wheelchair assistance online for this flight. You can ask our desk below.</p>`;
-      const others = !infant && otherServices.length ? `<div class="sr-checks">${otherServices.map((s) => `<label><input type="checkbox" data-sr="svc" data-p="${i}" data-k="${m.services.indexOf(s)}" /> ${esc(serviceName(s))} (${esc(s.Code)}) · ${esc(routeOf(s))} · ${priceOf(s) ? inr(priceOf(s)) : "free"}</label>`).join("")}</div>` : "";
+      const others = !infant && otherServices.length ? `<div class="sr-checks">${otherServices.map((s) => `<label><input type="checkbox" data-sr="svc" data-p="${i}" data-k="${m.services.indexOf(s)}" /> ${esc(serviceName(s))} (${esc(s.Code)}) · ${esc(legLabel(s))} · ${priceOf(s) ? inr(priceOf(s)) : "free"}</label>`).join("")}</div>` : "";
       secs.push(`<div class="sr-sec"><h4>Assistance and other services</h4><div class="sr-grid">${infant ? `<p class="sr-na">Infants share the accompanying adult's assistance.</p>` : wheel}</div>${others}</div>`);
       secs.push(deskFields(i, savedDesk[i]));
       return `<details class="sr-pax" ${i === 0 ? "open" : ""}><summary><b>${esc(p.label)}</b><span id="srSum${i}">No requests yet</span></summary><div class="sr-body">${secs.join("")}</div></details>`;
     }).join("");
     box.innerHTML = cards + `<div class="sr-total" id="srTotal"><span>Special requests total (added to the fare)</span><b id="srTotalAmt">${inr(0)}</b></div>`;
     state.extras = 0;
+    if (prevSsrSel) { state.ssrSel = prevSsrSel; restoreSsrSel(); }
     box.onchange = (e) => { if (e.target.closest("[data-sr], [data-desk]")) readSsr(); };
     box.oninput = (e) => { if (e.target.closest("[data-desk]")) readDeskRequests(); };
   }
@@ -927,6 +1030,8 @@
     });
     state.extras = Math.round(total * 100) / 100;
     if ($("srTotalAmt")) $("srTotalAmt").textContent = inr(state.extras);
+    updateCart();
+    queueSave();
     return state.ssrSel;
   }
 
@@ -1706,19 +1811,24 @@
       sarathiSay("For a group, seats, meals and bags are added after booking, because each linked booking gets its own seat map.");
       return;
     }
-    showLoading("Checking bags, meals and seats…");
-    try {
-      const ssr = await api("/ssr", { resultIndex: state.quote?.ResultIndex || state.chosen?.ResultIndex });
+    state.ssr = null; state.ssrModel = null; state.ssrSel = []; state.extras = 0; state.ssrLoaded = false;
+    renderPaxForm(); renderGroupDeskBox(); showStep("pax");
+  }
+
+  // Extras come after passenger details: load the airline's extras once, then show them.
+  async function openExtras() {
+    if (isGroup()) { renderReview(); showStep("review"); return; }
+    if (!state.ssrLoaded) {
+      showLoading("Checking bags, meals and seats…");
+      try {
+        const ssr = await api("/ssr", { resultIndex: state.quote?.ResultIndex || state.chosen?.ResultIndex });
+        state.ssr = ssr.ok ? ssr.ssr : null;
+      } catch (err) { state.ssr = null; }
       hideLoading();
-      state.ssr = ssr.ok ? ssr.ssr : null;
+      state.ssrLoaded = true;
       renderSsr();
-      showStep("ssr");
-    } catch (err) {
-      hideLoading();
-      state.ssr = null;
-      renderSsr();
-      showStep("ssr");
     }
+    showStep("ssr");
   }
 
 
@@ -2156,7 +2266,7 @@
       const partial = sels.findIndex((s) => { const n = Object.keys(s.seats || {}).length; return n > 0 && n < segCount; });
       if (partial >= 0) { $("ssrErr").textContent = `${ssrTravellers()[partial].label}: please choose a seat on every flight of this journey, or none (airlines need a seat for each flight once one is chosen).`; return; }
       if (state.flags?.mealMandatory && !sels.some((s) => Object.keys(s.meals || {}).length || s.staticMeal)) { $("ssrErr").textContent = "This fare requires a meal. Please choose a meal."; return; }
-      renderPaxForm(); showStep("pax");
+      renderReview(); showStep("review");
     });
     $("paxNextBtn").addEventListener("click", () => {
       $("paxErr").textContent = "";
@@ -2170,8 +2280,7 @@
       if (!/^\d{5,14}$/.test(lead.ContactNo || "")) { $("paxErr").textContent = "Please enter a valid mobile number (digits only, without the country code)."; return; }
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(lead.Email || "")) { $("paxErr").textContent = "Please enter a valid email address."; return; }
       if (!lead.AddressLine1 || !lead.City) { $("paxErr").textContent = "Please enter your address and city."; return; }
-      renderReview();
-      showStep("review");
+      openExtras();
     });
     $("confirmBtn").addEventListener("click", () => { renderPay(); showStep("pay"); });
     $("payBookBtn").addEventListener("click", () => placeBooking(!!state.flags.isPriceChanged, false));
@@ -2187,8 +2296,10 @@
       const step = go.dataset.go;
       const from = document.querySelector(".step:not([hidden])")?.dataset.step;
       if (from === "review" && step !== "pay") askWhyCancel("back"); // cancelling just before payment
+      if (from === "pax" && $("paxForm") && $("paxForm").querySelector("input,select")) { try { readPaxForm(); } catch {} }
       if (step === "pax") { renderPaxForm(); renderGroupDeskBox(); }
-      if (step === "review") renderReview();
+      if (step === "ssr") openExtras();
+      if (step === "review") { renderReview(); const rb = $("reviewBackBtn"); if (rb) rb.dataset.go = isGroup() ? "pax" : "ssr"; }
       if (step === "pay") renderPay();
       showStep(step);
     });
@@ -2221,11 +2332,20 @@
     bindSarathiMotion();
     bindIdleNudge();
     bindExitIntent();
+    // Ask before an accidental refresh or leaving, once a flight has been picked.
+    window.addEventListener("beforeunload", (e) => {
+      const cur = document.querySelector(".step:not([hidden])")?.dataset.step;
+      saveBooking();
+      if (state.quote && ["quote", "pax", "ssr", "review", "pay"].includes(cur)) { e.preventDefault(); e.returnValue = ""; }
+    });
+    document.addEventListener("input", queueSave);
+    document.addEventListener("change", queueSave);
   }
 
   async function boot() {
     bind();
     showStep("search");
+    restoreBooking();
     const ok = await ensureSession();
     if (ok) loadCalendar();
     sarathiFor("search");

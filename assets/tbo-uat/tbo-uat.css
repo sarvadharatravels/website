@@ -427,3 +427,12 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,.s
 .fc-col li i{font-style:normal;text-align:center}
 .fc-col li b{display:block;font-weight:700;color:var(--ink);font-size:.8rem}
 .fc-col li.no b{color:var(--muted);font-weight:600}
+
+/* running total */
+.cart-bar{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 16px calc(8px + env(safe-area-inset-bottom));background:var(--paper);border-top:1px solid var(--gold);box-shadow:0 -6px 18px rgba(92,21,32,.10)}
+.cart-bar[hidden]{display:none}
+.cart-lines{display:flex;gap:14px;font-size:.82rem;color:var(--ink-soft)}
+.cart-line small,.cart-total small{color:var(--muted);margin-right:4px}
+.cart-total{display:flex;align-items:baseline;gap:6px}
+.cart-total strong{font:700 1.2rem var(--font);color:var(--maroon)}
+body.has-cart{padding-bottom:64px}
