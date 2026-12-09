@@ -852,6 +852,59 @@
     const key = (x) => String((x && x.text) || "").split(/[|\-]/)[0].trim();
     return (services || []).find((x) => re.test(key(x))) || null;
   }
+  function fmCancelFee(rules, f) {
+    if (!Array.isArray(rules)) return null;
+    const list = rules.filter((r) => r.t === 0);
+    if (!list.length) return null;
+    const seg = iterSegs(f.Segments)[0] || {};
+    const dep = Date.parse(String(seg.DepTime || (seg.Origin && seg.Origin.DepTime) || "").slice(0, 19) + "+05:30");
+    let pick = list[0];
+    if (dep > 0) {
+      const h = (dep - Date.now()) / 3600000;
+      const m = list.find((x) => x.from != null && h >= x.from && (x.to == null || h < x.to));
+      if (m) pick = m;
+    }
+    const fee = pick.fees[1];
+    return fee == null || !Number.isFinite(fee) ? null : fee;
+  }
+  function fmCancelText(f, rules) {
+    if (f.IsRefundable === false) return "Non-refundable";
+    const airline = fmCancelFee(rules, f);
+    if (airline == null) return FM_NA;
+    return inr(Math.round(airline + fmOurCharge(f)));
+  }
+  // Fare review page: summary of the CHOSEN fare, same data and caches as the More Fares popup.
+  async function renderRuleSummary() {
+    const box = $("fareRules");
+    const f = state.quote || state.chosen;
+    if (!box || !f) return;
+    const full = formatRules(state.fareRules);
+    const basis = [];
+    ((state.fareRules && state.fareRules.FareRules) || []).forEach((x) => { if (x && x.FareBasisCode && !basis.includes(x.FareBasisCode)) basis.push(x.FareBasisCode); });
+    const sg = iterSegs(f.Segments)[0] || {};
+    const row = (a, b) => '<div class="frs-row"><span>' + a + '</span><b>' + esc(b) + '</b></div>';
+    const paint = (rules, svcs, loading) => {
+      const L = loading ? "loading\u2026" : null;
+      box.innerHTML = '<div class="frs">' +
+        row("Cancellation (per passenger)", L || fmCancelText(f, rules)) +
+        row("Date change (per passenger)", L || fmChangeText(f, rules, svcs)) +
+        row("Cabin baggage", sg.CabinBaggage || FM_NA) +
+        row("Check-in baggage", sg.Baggage || FM_NA) +
+        row("Seat", L || fmSeatText(svcs)) +
+        row("Meal", L || fmMealText(f, svcs)) +
+        '</div>' +
+        (full ? '<details class="frs-full"><summary>Full airline rules</summary><div>' + full + '</div></details>' : "") +
+        (basis.length ? '<p class="frs-basis">Fare basis: ' + esc(basis.join(", ")) + '</p>' : "");
+    };
+    paint(null, [], true);
+    const token = (state.ruleToken = (state.ruleToken || 0) + 1);
+    const [rules, ups] = await Promise.all([fmRulesFor(f), fmUpsellFor(f)]);
+    if (token !== state.ruleToken) return;
+    const norm = (x) => String(x || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const name = (state.flags && state.flags.fareFamily) || resFareName(f);
+    const opt = (ups || []).find((u) => String(u.resultIndex) === String(f.ResultIndex)) || (ups || []).find((u) => norm(u.fareFamily) === norm(name));
+    paint(rules, (opt && opt.services) || [], false);
+  }
   function fmSeatText(svcs) {
     const s = fmBenefit(svcs, /seat/i);
     if (!s) return FM_NA;
@@ -2011,7 +2064,7 @@
       state.upsell = { options: cols, available: cols.length > 1, message: up.message || "" };
       state.upsellPick = Math.max(0, cols.findIndex((o) => o.isBase));
       state.pickKey = flightKey(r); state.pickName = resFareName(r); state.pickUpsell = "";
-      $("fareRules").innerHTML = formatRules(state.fareRules) || (rule.error || "No fare rule text was returned.");
+      renderRuleSummary();
       renderUpsell();
       renderQuote();
       showStep("quote");
@@ -2050,6 +2103,7 @@
   }
   function renderUpsell() {
     const box = $("upsellBox");
+    if (!box) return; // compare-fares carousel removed from the fare review page
     const u = state.upsell || { options: [] };
     const qr = state.quote || state.chosen || {};
     box.hidden = false;
@@ -2694,7 +2748,7 @@
     $("fareTypeSel").addEventListener("change", syncFareType);
     syncFareType();
     ["adultsSel", "childrenSel", "infantsSel"].forEach((id) => $(id).addEventListener("change", (e) => syncPax(e.target.dataset.pax)));
-    $("upsellList").addEventListener("click", (e) => {
+    if ($("upsellList")) $("upsellList").addEventListener("click", (e) => {
       const b = e.target.closest("[data-up]");
       if (b) chooseUpsell(Number(b.dataset.up));
     });

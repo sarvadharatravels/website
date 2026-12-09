@@ -9,7 +9,7 @@
   <meta name="theme-color" content="#7A1F2B" />
   <meta name="tbo-api" content="https://sarvadhara-tbo-uat.sarvadhara.workers.dev/api" />
   <link rel="icon" href="https://sarvadharatravels.in/favicon.ico" />
-  <link rel="stylesheet" href="assets/tbo-uat/tbo-uat.css?v=live18" />
+  <link rel="stylesheet" href="assets/tbo-uat/tbo-uat.css?v=live19" />
 </head>
 <body>
   <a class="skip" href="#main">Skip to booking</a>
@@ -154,14 +154,7 @@
       <h2>Review the fare</h2>
       <div class="alert" id="priceAlert" hidden role="alert"></div>
       <div id="quoteCard"></div>
-      <details class="rules"><summary>Fare rules</summary><div id="fareRules">Loading rules…</div></details>
-      <div class="upsell" id="upsellBox" hidden>
-        <p class="eyebrow">Fare options</p>
-        <h3>Compare fares</h3>
-        <p class="lead upsell-lead" id="upsellLead">Keep the fare you chose, or pick a higher fare with more included.</p>
-        <div class="upsell-list" id="upsellList" role="radiogroup" aria-label="Fare options"></div>
-        <p class="form-err" id="upsellErr" aria-live="polite"></p>
-      </div>
+      <details class="rules" open><summary>Fare rules</summary><div id="fareRules">Loading rules…</div></details>
       <div class="actions">
         <button type="button" class="ghost" data-go="results">Back to flights</button>
         <button type="button" class="cta" id="acceptFareBtn">Continue with this fare</button>
@@ -282,6 +275,6 @@
     <div class="cart-total"><small>Total</small><strong id="cartTotal"></strong></div>
   </div>
   <div class="exit-veil" id="exitVeil" hidden></div>
-  <script src="assets/tbo-uat/tbo-uat.js?v=live18"></script>
+  <script src="assets/tbo-uat/tbo-uat.js?v=live19"></script>
 </body>
 </html>

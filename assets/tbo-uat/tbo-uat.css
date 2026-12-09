@@ -552,3 +552,12 @@ body.has-cart{padding-bottom:64px}
 .res-cal .cal-day{flex:0 0 104px;padding:9px 6px}
 .res-cal .cal-day span{font-size:.78rem;font-weight:700;color:var(--maroon);white-space:nowrap}
 .res-cal .cal-day b{font-size:1rem;margin-top:3px}
+
+/* ===== live19: fare rules summary ===== */
+.frs{display:flex;flex-direction:column;margin-top:6px}
+.frs-row{display:flex;justify-content:space-between;gap:12px;padding:8px 2px;border-bottom:1px solid rgba(201,162,77,.25);font-size:.86rem}
+.frs-row span{color:var(--gold-deep);font-weight:700}
+.frs-row b{color:var(--maroon);text-align:right}
+.frs-full{margin-top:10px}
+.frs-full summary{cursor:pointer;font-weight:700;color:var(--maroon);font-size:.82rem}
+.frs-basis{margin:8px 0 0;font-size:.7rem;color:#9a938a}
