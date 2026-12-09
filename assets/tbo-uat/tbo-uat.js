@@ -115,6 +115,7 @@
 
   function renderTimeline(current) {
     const tl = $("timeline");
+    if (!tl) return;
     if (current === "login") { tl.innerHTML = ""; return; }
     const idx = STEPS.indexOf(current);
     tl.innerHTML = STEPS.map((s, i) => {
@@ -299,7 +300,7 @@
   let traceTimer = 0;
   function startTraceClock(at, ttl) {
     const chip = $("traceChip");
-    chip.hidden = false;
+    if (!chip) return; // the countdown timer is hidden from customers
     clearInterval(traceTimer);
     let warned = false;
     const tick = () => {
@@ -1182,7 +1183,7 @@
     $("quoteCard").innerHTML = r ? renderCard(r, 0, -1, { total: quoteCharges.total }).replace(/<button[\s\S]*?<\/button>/, "") +
       `${f.fareFamily ? `<p class="lead" style="margin-top:10px"><strong>Fare:</strong> ${esc(titleCase(f.fareFamily))}${f.upsell ? " (upgraded fare)" : ""}</p>` : ""}<p class="lead" style="margin-top:10px">Your ticket is issued right after your payment is confirmed.
       ${f.panRequired ? " PAN is required." : ""} ${f.passportRequired ? " Passport is required." : ""} ${f.isGstMandatory ? " GST details are required." : ""}</p>` : "";
-    if (r) $("quoteCard").insertAdjacentHTML("beforeend", groupPlanHtml() + chargesHtml(quoteCharges));
+    if (r) $("quoteCard").insertAdjacentHTML("beforeend", chargesHtml(quoteCharges));
   }
 
   function renderReview() {
@@ -1352,10 +1353,10 @@
     const total = c.adults + c.children + c.infants;
     const parts = splitGroup(c.adults, c.children, c.infants);
     const count = $("paxCount");
-    count.textContent = total <= MAX_PAX
+    if (count) count.textContent = total <= MAX_PAX
       ? total + " passenger" + (total === 1 ? "" : "s") + " · one booking"
       : (parts ? total + " passengers · booked for you as " + parts.length + " linked bookings (" + parts.map((p) => p.adults + p.children + p.infants).join(" + ") + ") on the same flight" : total + " passengers");
-    count.classList.toggle("full", total > MAX_PAX);
+    if (count) count.classList.toggle("full", total > MAX_PAX);
     const warn = $("paxWarn");
     let text = msg || (parts ? "" : paxError(c));
     warn.textContent = text;
@@ -2076,7 +2077,14 @@
       open();
     });
     document.addEventListener("visibilitychange", () => { if (document.hidden) open(); });
-    window.addEventListener("popstate", () => { open(); history.pushState({ sv: 1 }, ""); });
+    window.addEventListener("popstate", () => {
+      // Back button on the phone / browser: step back inside the booking flow instead of leaving to the homepage.
+      const cur = document.querySelector(".step:not([hidden])")?.dataset.step;
+      const prev = { results: "search", quote: "results" }[cur];
+      if (prev) showStep(prev);
+      else open();
+      history.pushState({ sv: 1 }, "");
+    });
     history.pushState({ sv: 1 }, "");
   }
 
