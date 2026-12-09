@@ -959,6 +959,70 @@
     }).filter(Boolean);
   }
 
+  // Small food icon plus a green (veg) or red (non-veg) dot; no dot when we cannot tell.
+  function mealMark(o) {
+    const code = String(o.Code || "").toUpperCase();
+    const txt = [o.AirlineDescription, o.Description, MEAL_NAMES[o.Code]].filter(Boolean).join(" ");
+    let k = "";
+    if (/^(VGML|AVML|VJML|VLML|VOML|RVML)$/.test(code)) k = "v";
+    else if (/^(NVML|NVG|SFML|FSML|HNML)$/.test(code)) k = "n";
+    else if (/non[\s-]*veg|chicken|egg|fish|mutton|lamb|beef|pork|prawn|seafood|keema|meat|ham\b|bacon|turkey|tuna|salami/i.test(txt)) k = "n";
+    else if (/veg|paneer|jain|\bdal\b|dhal|fruit|salad|cheese|poha|upma|idli|dosa/i.test(txt)) k = "v";
+    return (k === "v" ? "🟢 " : k === "n" ? "🔴 " : "") + "🍽 ";
+  }
+  // Aircraft-style seat grid from the airline's seat data (rows, letters, aisle gap).
+  function seatMapHtml(seg, p, si) {
+    const rows = {}, cols = new Set();
+    seg.seats.forEach((s) => {
+      if (isNone(s)) return;
+      const mm = /^(\d+)\s*([A-Za-z]+)$/.exec(String(s.Code || ""));
+      const row = mm ? Number(mm[1]) : Number(s.RowNo);
+      const col = mm ? mm[2].toUpperCase() : String(s.SeatNo || "").toUpperCase();
+      if (!row || !col) return;
+      (rows[row] = rows[row] || {})[col] = s; cols.add(col);
+    });
+    const cl = [...cols].sort();
+    const rn = Object.keys(rows).map(Number).sort((a, b) => a - b);
+    if (cl.length < 2 || !rn.length) return "";
+    const n = cl.length;
+    const gaps = n === 4 ? [2] : n === 5 ? [2] : n === 6 ? [3] : n === 7 ? [2, 5] : n === 8 ? [2, 6] : n === 9 ? [3, 6] : n === 10 ? [3, 7] : [];
+    const head = '<div class="sm-row sm-head"><i></i>' + cl.map((c, k) => (gaps.includes(k) ? '<span class="sm-aisle"></span>' : "") + "<em>" + c + "</em>").join("") + "</div>";
+    const body = rn.map((r) => '<div class="sm-row"><i>' + r + "</i>" + cl.map((c, k) => {
+      const gap = gaps.includes(k) ? '<span class="sm-aisle"></span>' : "";
+      const s = rows[r][c];
+      if (!s) return gap + '<span class="sm-gap"></span>';
+      const free = Number(s.AvailablityType) === 1;
+      const pr = priceOf(s);
+      const cls = !free ? "taken" : pr ? "paid" : "free";
+      return gap + '<button type="button" class="sm-seat ' + cls + '" data-code="' + esc(s.Code) + '" data-taken="' + (free ? 0 : 1) + '"' + (free ? "" : " disabled") + ' title="' + esc(s.Code) + (!free ? " · taken" : pr ? " · " + inr(pr) : " · free") + '">' + (free && pr ? "<small>" + pr + "</small>" : "") + "</button>";
+    }).join("") + "</div>").join("");
+    return '<div class="sm" style="grid-column:1/-1"><details><summary>Choose on the seat map</summary>' +
+      '<div class="sm-legend"><span><i class="free"></i>Free</span><span><i class="paid"></i>Paid (price shown)</span><span><i class="taken"></i>Taken</span><span><i class="on"></i>Yours</span></div>' +
+      '<div class="sm-scroll"><div class="sm-grid" data-p="' + p + '" data-s="' + si + '">' + head + body + "</div></div>" +
+      '<p class="sm-pick" data-p="' + p + '" data-s="' + si + '">Tap a seat to choose it.</p></details></div>';
+  }
+  function syncSeatMaps() {
+    const box = $("ssrBox");
+    if (!box) return;
+    const m = state.ssrModel || { seatSegs: [] };
+    const chosen = {};
+    box.querySelectorAll('select[data-sr="seat"]').forEach((el) => { if (el.value) (chosen[el.dataset.s] = chosen[el.dataset.s] || {})[el.value] = el.dataset.p; });
+    box.querySelectorAll(".sm-grid").forEach((g) => {
+      const p = g.dataset.p, s = g.dataset.s, who = chosen[s] || {};
+      g.querySelectorAll(".sm-seat").forEach((b) => {
+        const o = who[b.dataset.code];
+        b.classList.toggle("on", o === p);
+        b.classList.toggle("other", o != null && o !== p);
+        b.disabled = b.dataset.taken === "1" || (o != null && o !== p);
+      });
+      const note = box.querySelector('.sm-pick[data-p="' + p + '"][data-s="' + s + '"]');
+      const sel = box.querySelector('select[data-sr="seat"][data-p="' + p + '"][data-s="' + s + '"]');
+      if (note && sel) {
+        const seg = m.seatSegs[s]; const o = sel.value && seg ? seg.seats.find((x) => x.Code === sel.value) : null;
+        note.textContent = o ? "Selected seat " + o.Code + (priceOf(o) ? " · " + inr(priceOf(o)) : " · free") : "Tap a seat to choose it.";
+      }
+    });
+  }
   function mealLabel(o) {
     const name = (o.AirlineDescription && String(o.AirlineDescription).trim()) || MEAL_NAMES[o.Code] || o.Description || o.Code;
     return `${typeof name === "string" ? titleCase(name) : o.Code} (${o.Code})`;
@@ -984,7 +1048,7 @@
         mealBits.push(`<label>Meal · ${esc(legLabel(list.find((o) => !isNone(o)) || list[0]))}
           <select data-sr="meal" data-p="${i}" data-s="${si}">
             <option value="">No meal request</option>
-            ${choices.map(({ o, oi }) => `<option value="${oi}">${esc(mealLabel(o))}${priceOf(o) ? " · " + inr(priceOf(o)) : " · included"}</option>`).join("")}
+            ${choices.map(({ o, oi }) => `<option value="${oi}">${mealMark(o)}${esc(mealLabel(o))}${priceOf(o) ? " · " + inr(priceOf(o)) : " · included"}</option>`).join("")}
           </select></label>`);
       });
       if (m.staticMeals.length && (!m.mealSegs.length || infant)) {
@@ -992,7 +1056,7 @@
         if (list.length) mealBits.push(`<label>Special meal
           <select data-sr="smeal" data-p="${i}">
             <option value="">Standard meal</option>
-            ${list.map((o) => `<option value="${esc(o.Code)}">${esc(mealLabel(o))}</option>`).join("")}
+            ${list.map((o) => `<option value="${esc(o.Code)}">${mealMark(o)}${esc(mealLabel(o))}</option>`).join("")}
           </select><small>Special meals are confirmed by the airline; request at least 24 hours before departure.</small></label>`);
       }
       secs.push(`<div class="sr-sec"><h4>Meal preference</h4>${mealBits.length ? `<div class="sr-grid">${mealBits.join("")}</div>` : `<p class="sr-na">${infant ? "Infants travel on an adult's lap; the airline did not offer an infant meal for this flight." : "The airline did not offer meal choices for this flight."}</p>`}</div>`);
@@ -1004,7 +1068,7 @@
             <select data-sr="seat" data-p="${i}" data-s="${si}">
               <option value="">Any seat (assigned at check-in)</option>
               ${open.map((s) => `<option value="${esc(s.Code)}">${esc(s.Code)} · ${SEAT_TYPES[s.SeatType] || "Seat"}${priceOf(s) ? " · " + inr(priceOf(s)) : " · free"}</option>`).join("")}
-            </select></label>`;
+            </select></label>` + seatMapHtml(seg, i, si);
         });
         if (!seatBits.length && m.seatPrefs.length) {
           seatBits.push(`<label>Seat preference<select data-sr="spref" data-p="${i}"><option value="">No preference</option>${m.seatPrefs.map((o) => `<option value="${esc(o.Code)}">${esc(titleCase(o.Description || o.Code))}</option>`).join("")}</select></label>`);
@@ -1046,6 +1110,7 @@
     if (prevSsrSel) { state.ssrSel = prevSsrSel; restoreSsrSel(); }
     box.onchange = (e) => { if (e.target.closest("[data-sr], [data-desk]")) readSsr(); };
     box.oninput = (e) => { if (e.target.closest("[data-desk]")) readDeskRequests(); };
+    syncSeatMaps();
   }
 
   function readSsr() {
@@ -1090,6 +1155,7 @@
       if (el) el.textContent = bits.length ? `${bits.join(" · ")}${sum ? " · " + inr(sum) : ""}` : "No requests yet";
     });
     state.extras = Math.round(total * 100) / 100;
+    syncSeatMaps();
     if ($("srTotalAmt")) $("srTotalAmt").textContent = inr(state.extras);
     updateCart();
     queueSave();
@@ -1647,6 +1713,14 @@
     return f + feeForFare(rule, f);
   }
   async function loadCalendar() {
+    await loadCalendarBase();
+    const rc = $("resCal");
+    if (!rc) return;
+    const show = !$("calStrip").hidden && tripType() !== 3;
+    rc.hidden = !show;
+    if (show) $("resRow").innerHTML = $("calRow").innerHTML;
+  }
+  async function loadCalendarBase() {
     const origin = codeOf($("originInput").value);
     const dest = codeOf($("destInput").value);
     const depart = $("departInput").value;
@@ -2428,6 +2502,16 @@
       $("departInput").value = b.dataset.date;
       loadCalendar();
     });
+    $("resRow").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-date]");
+      if (!b) return;
+      const d = b.dataset.date;
+      $("departInput").value = d;
+      const ret = $("returnInput");
+      if (ret && ret.value && ret.value < d && tripType() !== 1) ret.value = d;
+      document.querySelectorAll("#calRow .cal-day, #resRow .cal-day").forEach((x) => x.classList.toggle("on", x.dataset.date === d));
+      $("searchBtn").click();
+    });
     $("loginForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       $("loginErr").textContent = "";
@@ -2514,6 +2598,16 @@
     $("confirmBtn").addEventListener("click", () => { renderPay(); showStep("pay"); });
     $("payBookBtn").addEventListener("click", () => placeBooking(!!state.flags.isPriceChanged, false));
     $("ssrBox").addEventListener("click", (e) => {
+      const sm = e.target.closest(".sm-seat");
+      if (sm) {
+        if (sm.disabled) return;
+        const g = sm.closest(".sm-grid");
+        const sel = $("ssrBox").querySelector('select[data-sr="seat"][data-p="' + g.dataset.p + '"][data-s="' + g.dataset.s + '"]');
+        if (!sel) return;
+        sel.value = sel.value === sm.dataset.code ? "" : sm.dataset.code;
+        sel.dispatchEvent(new Event("change", { bubbles: true }));
+        return;
+      }
       const seat = e.target.closest(".seat:not([disabled])");
       if (!seat) return;
       $("ssrBox").querySelectorAll(".seat.on").forEach((s) => s.classList.remove("on"));

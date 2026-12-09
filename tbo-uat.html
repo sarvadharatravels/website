@@ -9,7 +9,7 @@
   <meta name="theme-color" content="#7A1F2B" />
   <meta name="tbo-api" content="https://sarvadhara-tbo-uat.sarvadhara.workers.dev/api" />
   <link rel="icon" href="https://sarvadharatravels.in/favicon.ico" />
-  <link rel="stylesheet" href="assets/tbo-uat/tbo-uat.css?v=live11" />
+  <link rel="stylesheet" href="assets/tbo-uat/tbo-uat.css?v=live12" />
 </head>
 <body>
   <a class="skip" href="#main">Skip to booking</a>
@@ -138,6 +138,10 @@
     </section>
 
     <section class="step" id="step-results" data-step="results" hidden>
+      <div class="cal-strip res-cal" id="resCal" hidden>
+        <p class="eyebrow">Nearby dates · fares for 1 adult, tap a date to search it</p>
+        <div class="cal-row" id="resRow" role="list"></div>
+      </div>
       <div class="results-head">
         <h2 id="resultsTitle">Choose a folio</h2>
         <p class="lead" id="resultsLead"></p>
@@ -282,6 +286,6 @@
     <div class="cart-total"><small>Total</small><strong id="cartTotal"></strong></div>
   </div>
   <div class="exit-veil" id="exitVeil" hidden></div>
-  <script src="assets/tbo-uat/tbo-uat.js?v=live11"></script>
+  <script src="assets/tbo-uat/tbo-uat.js?v=live12"></script>
 </body>
 </html>
