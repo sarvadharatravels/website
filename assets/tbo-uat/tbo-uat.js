@@ -1032,12 +1032,12 @@
         <h3>${typeName(p.PaxType)} ${i + 1}</h3>
         <div class="pax-grid">
           <label>Title
-            <select name="Title_${i}">
+            <select name="Title_${i}" required>
               ${["Mr","Mrs","Ms","Mstr","Miss","Dr"].map((t) => `<option ${p.Title===t?"selected":""}>${t}</option>`).join("")}
             </select>
           </label>
           <label>Gender
-            <select name="Gender_${i}">
+            <select name="Gender_${i}" required>
               <option value="1" ${p.Gender===1?"selected":""}>Male</option>
               <option value="2" ${p.Gender===2?"selected":""}>Female</option>
             </select>
@@ -1053,10 +1053,10 @@
           ` : ""}
           ${idField(p, i)}
           ${ffField(p, i)}
-          ${flags.panRequired && p.PaxType===1 ? `<label>PAN<input name="PAN_${i}" placeholder="Required for this fare" /></label>` : ""}
+          ${flags.panRequired && p.PaxType===1 ? `<label>PAN<input name="PAN_${i}" placeholder="Required for this fare" required /></label>` : ""}
           ${flags.passportRequired && p.PaxType===1 ? `
-            <label>Passport no.<input name="PassportNo_${i}" /></label>
-            <label>Passport expiry<input name="PassportExpiry_${i}" type="date" /></label>
+            <label>Passport no.<input name="PassportNo_${i}" required /></label>
+            <label>Passport expiry<input name="PassportExpiry_${i}" type="date" required /></label>
           ` : ""}
         </div>
       </fieldset>
@@ -1070,7 +1070,37 @@
           <label>GST email<input name="GSTCompanyEmail" value="" /></label>
           <label>GST phone<input name="GSTCompanyContactNumber" value="" /></label>
         </div>
-      </fieldset>` : "");
+      </fieldset>` : "") + '<p class="req-note">* Mandatory fields</p>';
+    decorateRequired(form);
+  }
+
+  // A red-maroon * after the label of every field that is really required, and a plain message when one is left empty.
+  function decorateRequired(form) {
+    form.querySelectorAll("label").forEach((lb) => {
+      const ctl = lb.querySelector("input[required],select[required],textarea[required]");
+      if (!ctl || lb.querySelector(".req")) return;
+      const s = document.createElement("span"); s.className = "req"; s.setAttribute("aria-hidden", "true"); s.textContent = " *";
+      lb.insertBefore(s, ctl);
+    });
+    if (!form._reqBound) {
+      form._reqBound = true;
+      const clear = (e) => { const lb = e.target.closest && e.target.closest("label"); if (lb) { lb.classList.remove("invalid"); const m = lb.querySelector(".field-err"); if (m) m.remove(); } };
+      form.addEventListener("input", clear); form.addEventListener("change", clear);
+    }
+  }
+  function checkRequired(form) {
+    let first = null;
+    form.querySelectorAll(".field-err").forEach((m) => m.remove());
+    form.querySelectorAll("label.invalid").forEach((l) => l.classList.remove("invalid"));
+    form.querySelectorAll("input[required],select[required],textarea[required]").forEach((el) => {
+      if (String(el.value || "").trim()) return;
+      const lb = el.closest("label"); if (!lb) return;
+      lb.classList.add("invalid");
+      const m = document.createElement("small"); m.className = "field-err"; m.textContent = "Please fill this in"; lb.appendChild(m);
+      if (!first) first = el;
+    });
+    if (first) { try { first.scrollIntoView({ block: "center", behavior: "smooth" }); first.focus({ preventScroll: true }); } catch {} }
+    return !first;
   }
 
   function readPaxForm() {
@@ -2104,6 +2134,7 @@
     });
     $("paxNextBtn").addEventListener("click", () => {
       $("paxErr").textContent = "";
+      if (!checkRequired($("paxForm"))) { $("paxErr").textContent = "Please fill in the highlighted fields."; return; }
       readPaxForm();
       if (isGroup()) readDeskRequests();
       const lead = state.pax[0] || {};

@@ -402,3 +402,9 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,.s
 .rules div table{border-collapse:collapse;width:100%;margin:8px 0}
 .rules div th,.rules div td{padding:4px 6px;border-bottom:1px solid var(--line);text-align:left;font-weight:400;vertical-align:top}
 .rules div th{font-weight:700}
+
+/* passenger form: mandatory marks and plain empty-field messages */
+.req{color:var(--maroon);font-weight:700}
+.req-note{margin:10px 0 0;font-size:.82rem;color:var(--maroon)}
+.pax-grid label.invalid input,.pax-grid label.invalid select{border-color:var(--err);box-shadow:0 0 0 2px rgba(179,38,30,.18)}
+.field-err{display:block;color:var(--err);font-size:.78rem;font-weight:700;margin-top:3px}
