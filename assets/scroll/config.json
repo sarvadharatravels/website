@@ -1,0 +1,41 @@
+{
+  "ext": "webp",
+  "sections": {
+    "flights": {
+      "frames": 170,
+      "mobile": 85
+    },
+    "hotels": {
+      "frames": 170,
+      "mobile": 85
+    },
+    "holidays": {
+      "frames": 170,
+      "mobile": 85
+    },
+    "car-rentals": {
+      "frames": 170,
+      "mobile": 85
+    },
+    "passport-visa": {
+      "frames": 170,
+      "mobile": 85
+    },
+    "courier": {
+      "frames": 170,
+      "mobile": 85
+    },
+    "export-import": {
+      "frames": 170,
+      "mobile": 85
+    },
+    "brand": {
+      "frames": 170,
+      "mobile": 85
+    },
+    "intro": {
+      "frames": 100,
+      "mobile": 50
+    }
+  }
+}
