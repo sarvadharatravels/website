@@ -4,7 +4,8 @@
 (()=>{
 'use strict';
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
-const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches; // calms slide/fade effects only; the films ALWAYS play (many phones turn this on via battery saver / remove animations)
+const VER='4'; // bump to bust caches for config + frames
 const isSmall=()=>innerWidth<=760;
 const clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v;
 const now=()=>performance.now();
@@ -15,7 +16,7 @@ const NAME={intro:'Sarvadhara Travels',flights:'Flights',hotels:'Hotels',holiday
 const ALIAS={'passport-visa':'visa',passport:'visa',export:'export-import','import':'export-import',cars:'car-rentals',car:'car-rentals',contact:'brand',about:'brand',tours:'holidays'};
 const B=document.body;
 let CFG={sections:{}};
-const cfgP=fetch(BASE+'config.json').then(r=>r.json()).then(c=>{CFG=c}).catch(()=>{});
+const cfgP=fetch(BASE+'config.json?v='+VER,{cache:'no-cache'}).then(r=>r.json()).then(c=>{CFG=c}).catch(()=>{});
 
 /* ---------- linear section list ---------- */
 const NODES=[{key:'intro',part:'film'},{key:'options',part:'panel'}];
@@ -35,7 +36,7 @@ class Film{
   this.n=Math.max(2,Math.ceil(this.files/this.step));this.path=BASE+this.dir+'/'+(this.small?'m':'frames')+'/';
   this.blobs=new Array(this.n);this.bmp=new Map();this.pend=new Set();this.have=0;this.active=0;this.q=[];this.dead=false;this.prio=0;this.fw=1140;this.fh=627}
  file(k){return Math.min(this.files-1,k===this.n-1?this.files-1:k*this.step)}
- url(k){return this.path+'f'+String(this.file(k)+1).padStart(3,'0')+'.webp'}
+ url(k){return this.path+'f'+String(this.file(k)+1).padStart(3,'0')+'.webp?v='+VER}
  poster(){return this.url(0)}
  load(prio){ // prio 2 = playing now, 1 = neighbour
   if(this.dead)return;if(prio<=this.prio&&this.q.length+this.active+this.have>0)return;this.prio=prio;
@@ -58,7 +59,7 @@ const tiny=document.createElement('canvas');tiny.width=10;tiny.height=22;const t
 class Painter{
  constructor(cv){this.cv=cv;this.ctx=cv.getContext('2d');this.f=null;this.key=null;this.state='idle';this.k=-1;this.drawnB=null;this.t0=0;this.since=0}
  size(){this.cv.width=Math.round(W*DPR);this.cv.height=Math.round(H*DPR);this.drawnB=null}
- set(f,instantEnd){this.f=f;this.key=f.key;this.k=-1;this.drawnB=null;this.state=instantEnd||reduce?'end':'wait';this.since=now();
+ set(f,instantEnd){this.f=f;this.key=f.key;this.k=-1;this.drawnB=null;this.state=instantEnd?'end':'wait';this.since=now();
   this.cv.style.backgroundImage='url("'+f.poster()+'")';const port=W/H<.85;this.cv.style.backgroundSize=port?'100% auto':'cover';this.cv.style.backgroundPosition=port?'center 42%':'center';
   const c=this.ctx;c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,this.cv.width,this.cv.height)}
  layout(b){const port=W/H<.85;let s,ox,oy;if(port){s=W/b.width;ox=0;oy=(H-b.height*s)*.42}else{s=Math.max(W/b.width,H/b.height);ox=(W-b.width*s)/2;oy=(H-b.height*s)/2}return{s,ox,oy,port}}
@@ -88,7 +89,7 @@ async function filmTo(key,dir,instant,endState){
  if(instant||reduce){placeCanvas(inc.cv,'show',true);placeCanvas(out.cv,null,true)}
  else{placeCanvas(inc.cv,dir>0?'off-r':'off-l',true);requestAnimationFrame(()=>{inc.cv.classList.remove('off-r','off-l');inc.cv.classList.add('show')});out.cv.classList.remove('show');out.cv.classList.add(dir>0?'off-l':'off-r')}
  inc.cv.setAttribute('aria-hidden','false');out.cv.setAttribute('aria-hidden','true');inc.cv.style.zIndex=2;out.cv.style.zIndex=1;
- front=inc;back=out;B.classList.toggle('film-done',!!(endState||reduce));
+ front=inc;back=out;B.classList.toggle('film-done',!!endState);
 }
 function onFilmEnd(p){if(p!==front)return;B.classList.add('film-done');
  if(BOOK[p.key]&&NODES[cur]&&NODES[cur].key===p.key&&!noAuto){const at=cur;setTimeout(()=>{if(cur===at&&!noAuto)openBooking(p.key)},450)}}
