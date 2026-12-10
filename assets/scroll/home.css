@@ -13,7 +13,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 [hidden]{display:none!important}
 
 /* ---------- fixed film stage ---------- */
-#stage{position:fixed;inset:0;z-index:0;background:#cdb98a url(intro/frames/f001.webp) center/cover no-repeat;overflow:hidden}
+#stage{position:fixed;inset:0;z-index:0;background:#cdb98a url(video/intro-d-first.jpg?v=5) center/cover no-repeat;overflow:hidden}
 #stage.svc-stage{background:#1a1114}
 #film{position:absolute;inset:0;width:100%;height:100%;display:block;opacity:1;transition:opacity .35s ease}
 #film.fade{opacity:0}
@@ -192,7 +192,7 @@ footer button{min-height:44px;padding:0 24px;border-radius:40px;border:1px solid
 }
 noscript .ns{position:relative;z-index:5;padding:90px 24px 40px;max-width:900px;margin:0 auto}
 noscript .ns a{color:var(--gold-bright)}
-@media(max-width:760px){#stage{background-image:url(intro/m/f001.webp)}#options{background-image:linear-gradient(rgba(12,7,9,.84),rgba(12,7,9,.9)),url(intro/m/f050.webp)}}
+@media(max-width:760px){#stage{background-image:url(video/intro-m-first.jpg?v=5)}#options{background-image:linear-gradient(rgba(12,7,9,.84),rgba(12,7,9,.9)),url(intro/m/f050.webp)}}
 #introBrand::before{content:"";position:absolute;left:50%;top:50%;width:150%;height:170%;transform:translate(-50%,-50%);background:radial-gradient(closest-side,rgba(20,10,6,.55),rgba(20,10,6,.28) 55%,transparent);z-index:-1;pointer-events:none}
 #stage::after{background:radial-gradient(120% 90% at 50% 45%,transparent 60%,rgba(10,6,8,.3) 100%),linear-gradient(to bottom,rgba(10,6,8,.42),transparent 20%,transparent 74%,rgba(10,6,8,.45))}
 @media(max-width:600px){.arrow.next{right:auto;left:62px}.dots{left:calc(50% + 40px)}}
@@ -304,3 +304,10 @@ body.part-content #navui .arrow[aria-disabled=true]{opacity:0;pointer-events:non
 /* bottom bar reads clearly over panels; panels end above it */
 .bbar{background:linear-gradient(to top,rgba(12,7,9,.9) 60%,rgba(12,7,9,0))}
 @media (max-width:720px){#options.scroller{padding-bottom:140px}}
+
+/* v5: native video films */
+#stage video.film{object-fit:cover;object-position:center;background:transparent;pointer-events:none}
+#filmBlur{position:absolute;inset:-40px;background:#1a1114 center/cover no-repeat;filter:blur(28px) brightness(.55);transform:translateZ(0);opacity:0;transition:opacity .6s}
+body.film-port #filmBlur{opacity:1}
+body.film-port #stage video.film{object-fit:contain;object-position:center 42%}
+#filmBlur{z-index:0}#stage video.film{z-index:1}

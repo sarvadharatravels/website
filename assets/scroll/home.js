@@ -5,7 +5,7 @@
 'use strict';
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches; // calms slide/fade effects only; the films ALWAYS play (many phones turn this on via battery saver / remove animations)
-const VER='4'; // bump to bust caches for config + frames
+const VER='5'; // bump to bust caches for config + frames
 const isSmall=()=>innerWidth<=760;
 const clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v;
 const now=()=>performance.now();
@@ -15,8 +15,6 @@ const DIR={visa:'passport-visa'};
 const NAME={intro:'Sarvadhara Travels',flights:'Flights',hotels:'Hotels',holidays:'Holidays & Tours','car-rentals':'Car Rentals',visa:'Passport & Visa',courier:'Courier','export-import':'Export & Import',brand:'About & contact'};
 const ALIAS={'passport-visa':'visa',passport:'visa',export:'export-import','import':'export-import',cars:'car-rentals',car:'car-rentals',contact:'brand',about:'brand',tours:'holidays'};
 const B=document.body;
-let CFG={sections:{}};
-const cfgP=fetch(BASE+'config.json?v='+VER,{cache:'no-cache'}).then(r=>r.json()).then(c=>{CFG=c}).catch(()=>{});
 
 /* ---------- linear section list ---------- */
 const NODES=[{key:'intro',part:'film'},{key:'options',part:'panel'}];
@@ -26,70 +24,54 @@ const nodeIndex=(key,part)=>NODES.findIndex(n=>n.key===key&&(!part||n.part===par
 const filmOf=n=>n.key==='options'?'intro':n.key;
 const sceneOf=n=>n.key==='intro'?$('#intro'):n.key==='options'?$('#options'):n.part==='content'?$('#svc-'+n.key):null;
 
-/* ---------- frames: fetch blobs, decode a window, free the rest ---------- */
-let decoding=0;const decodeQ=[];
-function pumpDecode(){while(decoding<4&&decodeQ.length){const [f,i]=decodeQ.shift();if(f.dead||f.bmp.has(i)||!f.blobs[i]){f.pend.delete(i);continue}decoding++;
- createImageBitmap(f.blobs[i]).then(b=>{if(f.dead){b.close();return}f.bmp.set(i,b);f.fw=b.width;f.fh=b.height}).catch(()=>{}).finally(()=>{f.pend.delete(i);decoding--;pumpDecode()})}}
-class Film{
- constructor(key){this.key=key;this.dir=DIR[key]||key;this.small=isSmall();const c=(CFG.sections||{})[this.dir]||{frames:100,mobile:50};
-  this.files=this.small?c.mobile:c.frames;this.step=this.small?1:2;           // desktop plays every 2nd frame: half the bytes and decodes, same 2 s
-  this.n=Math.max(2,Math.ceil(this.files/this.step));this.path=BASE+this.dir+'/'+(this.small?'m':'frames')+'/';
-  this.blobs=new Array(this.n);this.bmp=new Map();this.pend=new Set();this.have=0;this.active=0;this.q=[];this.dead=false;this.prio=0;this.fw=1140;this.fh=627}
- file(k){return Math.min(this.files-1,k===this.n-1?this.files-1:k*this.step)}
- url(k){return this.path+'f'+String(this.file(k)+1).padStart(3,'0')+'.webp?v='+VER}
- poster(){return this.url(0)}
- load(prio){ // prio 2 = playing now, 1 = neighbour
-  if(this.dead)return;if(prio<=this.prio&&this.q.length+this.active+this.have>0)return;this.prio=prio;
-  const q=[0,this.n-1];for(let k=1;k<this.n-1;k++)q.push(k);this.q=q.filter(k=>!this.blobs[k]);this.pump()}
- pump(){const lim=this.prio>=2?6:2;while(!this.dead&&this.active<lim&&this.q.length){const k=this.q.shift();if(this.blobs[k])continue;this.active++;
-  fetch(this.url(k)).then(r=>{if(!r.ok)throw 0;return r.blob()}).then(b=>{if(this.dead)return;this.blobs[k]=b;this.have++;if(k<6||k===this.n-1)this.want(k)}).catch(()=>{}).finally(()=>{this.active--;this.pump()})}}
- want(k){if(this.dead||k<0||k>=this.n||this.bmp.has(k)||this.pend.has(k)||!this.blobs[k])return;this.pend.add(k);decodeQ.push([this,k]);pumpDecode()}
- window(k,ahead){for(let i=k;i<=Math.min(this.n-1,k+ahead);i++)this.want(i);this.want(this.n-1)}
- trim(keep){for(const [i,b] of this.bmp){if(!keep(i)){b.close();this.bmp.delete(i)}}}
- nearest(k){if(this.bmp.has(k))return this.bmp.get(k);for(let d=1;d<this.n;d++){const a=this.bmp.get(k-d);if(a)return a;}return this.bmp.get(this.n-1)&&k>=this.n-1?this.bmp.get(this.n-1):null}
- ready(k){return this.bmp.has(k)}
- free(){this.dead=true;this.q=[];for(const b of this.bmp.values())b.close();this.bmp.clear();this.blobs=[]}
+/* ---------- films: one native <video> (H.264, muted, inline) per section ----------
+   Phones decode H.264 in hardware, so playback is smooth on iPhone Safari and mid-range Android.
+   Only the current film and its neighbours keep a src; the rest are emptied to free memory. */
+const stage=$('#stage'),blurEl=$('#filmBlur');
+const VW=1140,VH=627;                       // all films are 1140x627 (or 640x352 on phones)
+const vurl=(key,suf)=>BASE+'video/'+(DIR[key]||key)+'-'+(isSmall()?'m':'d')+suf+'?v='+VER;
+const vids={};let W=innerWidth,H=innerHeight;
+function vid(key){let v=vids[key];if(!v){const pre=stage.querySelector('video[data-key="'+key+'"]');if(pre){v=vids[key]=pre;v.removeAttribute('aria-hidden')}}
+ if(!v){v=vids[key]=document.createElement('video');v.className='film';v.muted=true;v.defaultMuted=true;v.playsInline=true;
+  v.setAttribute('muted','');v.setAttribute('playsinline','');v.setAttribute('webkit-playsinline','');v.setAttribute('disablepictureinpicture','');v.setAttribute('aria-hidden','true');v.preload='auto';v.dataset.key=key;
+  stage.insertBefore(v,stage.firstChild)}
+ if(!v._wired){v._wired=true;
+  v.addEventListener('playing',()=>{const P=painters.get(v);if(P&&P.state!=='end'){P.state='play';P.t0=now()}});
+  v.addEventListener('ended',()=>{const P=painters.get(v);if(P)P.finish()})}
+ if(!v.dataset.src||v.dataset.small!==String(isSmall())){v.dataset.small=String(isSmall());v.poster=vurl(key,'-first.jpg');v.src=vurl(key,'.mp4');v.dataset.src='1';try{v.load()}catch(e){}}
+ return v}
+function freeVid(key){const v=vids[key];if(!v||!v.dataset.src)return;try{v.pause()}catch(e){}v.removeAttribute('src');v.dataset.src='';try{v.load()}catch(e){}}
+const painters=new Map();
+class Painter{ // the film currently on screen (or fading out)
+ constructor(key,v){this.key=key;this.v=v;this.state='wait';this.since=now();this.t0=0;this.done=false;painters.set(v,this)}
+ start(endState){const v=this.v;
+  if(endState){this.state='end';this.done=true;v.poster=vurl(this.key,'-last.jpg');try{v.pause()}catch(e){}
+   const seek=()=>{try{v.currentTime=Math.max(0,(v.duration||2.2)-.05)}catch(e){}};if(v.readyState>=1)seek();else v.addEventListener('loadedmetadata',seek,{once:true});return}
+  v.poster=vurl(this.key,'-first.jpg');try{if(v.currentTime>0.01)v.currentTime=0}catch(e){}
+  this.play();
+  clearTimeout(this.guard);this.guard=setTimeout(()=>{if(this.state==='wait'&&painters.get(v)===this&&front===this)this.finish(true)},6500)} // never stuck: if it cannot play, show the last frame
+ play(){const v=this.v;const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{pendingPlay=this})}   // e.g. iOS Low Power Mode blocks autoplay until a tap
+ finish(failed){if(this.done)return;this.done=true;this.state='end';clearTimeout(this.guard);if(failed)this.v.poster=vurl(this.key,'-last.jpg');onFilmEnd(this)}
+ stop(){clearTimeout(this.guard);this.done=true;const v=this.v;setTimeout(()=>{if(front.v!==v)try{v.pause()}catch(e){}},800)}
 }
-const films={};
-async function film(key,prio){await cfgP;let f=films[key];if(f&&f.small!==isSmall()){f.free();delete films[key];f=null}if(!f)f=films[key]=new Film(key);f.load(prio);return f}
-
-/* ---------- two canvases, crossfaded on the GPU ---------- */
-let W=innerWidth,H=innerHeight,DPR=1;
-const tiny=document.createElement('canvas');tiny.width=10;tiny.height=22;const tctx=tiny.getContext('2d');
-class Painter{
- constructor(cv){this.cv=cv;this.ctx=cv.getContext('2d');this.f=null;this.key=null;this.state='idle';this.k=-1;this.drawnB=null;this.t0=0;this.since=0}
- size(){this.cv.width=Math.round(W*DPR);this.cv.height=Math.round(H*DPR);this.drawnB=null}
- set(f,instantEnd){this.f=f;this.key=f.key;this.k=-1;this.drawnB=null;this.state=instantEnd?'end':'wait';this.since=now();
-  this.cv.style.backgroundImage='url("'+f.poster()+'")';const port=W/H<.85;this.cv.style.backgroundSize=port?'100% auto':'cover';this.cv.style.backgroundPosition=port?'center 42%':'center';
-  const c=this.ctx;c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,this.cv.width,this.cv.height)}
- layout(b){const port=W/H<.85;let s,ox,oy;if(port){s=W/b.width;ox=0;oy=(H-b.height*s)*.42}else{s=Math.max(W/b.width,H/b.height);ox=(W-b.width*s)/2;oy=(H-b.height*s)/2}return{s,ox,oy,port}}
- draw(b){if(b===this.drawnB)return;this.drawnB=b;const L=this.layout(b),c=this.ctx;c.setTransform(DPR,0,0,DPR,0,0);c.imageSmoothingQuality='high';
-  if(L.port){const cw=b.height*10/22;tctx.drawImage(b,(b.width-cw)/2,0,cw,b.height,0,0,10,22);c.drawImage(tiny,0,0,W,H);c.fillStyle='rgba(12,7,9,.5)';c.fillRect(0,0,W,H)}
-  c.drawImage(b,L.ox,L.oy,b.width*L.s,b.height*L.s);this.L=L}
- tick(t,isFront){const f=this.f;if(!f||f.dead)return;
-  if(this.state==='wait'){f.window(0,8);const ok=f.ready(0)&&(f.ready(Math.min(5,f.n-1))||t-this.since>700);
-   if(f.ready(0))this.draw(f.bmp.get(0));
-   if(ok&&isFront){this.state='play';this.t0=t}else return}
-  if(this.state==='play'){const dur=(isSmall()?1700:2100);const p=clamp((t-this.t0)/dur);const e=p<.5?4*p*p*p:1-Math.pow(-2*p+2,3)/2;const k=Math.round(e*(f.n-1));
-   f.window(k,14);const b=f.nearest(k);if(b)this.draw(b);this.k=k;
-   if(p>=1){if(f.ready(f.n-1)){this.draw(f.bmp.get(f.n-1));this.state='end';f.trim(i=>i===0||i===f.n-1);onFilmEnd(this)}}
-   return}
-  if(this.state==='end'){f.want(f.n-1);const b=f.bmp.get(f.n-1);if(b)this.draw(b);else{f.want(0);const a=f.bmp.get(0);if(a)this.draw(a)}}}
-}
-const PA=new Painter($('#filmA')),PB=new Painter($('#filmB'));let front=PA,back=PB;
-function size(){W=innerWidth;H=innerHeight;DPR=Math.min(devicePixelRatio||1,1.5);PA.size();PB.size();
- [PA,PB].forEach(p=>{if(p.f){p.drawnB=null;const port=W/H<.85;p.cv.style.backgroundSize=port?'100% auto':'cover';p.cv.style.backgroundPosition=port?'center 42%':'center'}})}
+let pendingPlay=null;
+['touchend','pointerup','keydown','click'].forEach(t=>addEventListener(t,()=>{const P=pendingPlay;pendingPlay=null;if(P&&P===front&&P.state==='wait')P.play()},{passive:true,capture:true}));
+let front={state:'end',key:null,v:null,stop(){}};
 function placeCanvas(cv,cls,snap){cv.classList.toggle('snap',!!snap);cv.classList.remove('off-l','off-r','show');if(cls)cv.classList.add(cls);if(snap){void cv.offsetWidth;cv.classList.remove('snap')}}
+function layout(){W=innerWidth;H=innerHeight;const port=W/H<.85;B.classList.toggle('film-port',port);let s,ox,oy;
+ if(port){s=W/VW;ox=0;oy=(H-VH*s)*.42}else{s=Math.max(W/VW,H/VH);ox=(W-VW*s)/2;oy=(H-VH*s)/2}
+ const el=$('#introBrand');el.style.transform='translate('+(ox+.5*VW*s).toFixed(1)+'px,'+(oy+.47*VH*s).toFixed(1)+'px) translate(-50%,-50%)'}
 let filmKey=null;
-async function filmTo(key,dir,instant,endState){
+function filmTo(key,dir,instant,endState){ // synchronous, so play() runs inside the swipe/tap gesture
  if(key===filmKey)return;filmKey=key;
- const f=await film(key,2);if(filmKey!==key)return;
- // incoming canvas starts slightly to the side, outgoing drifts the other way: eased transform + crossfade
- const inc=back,out=front;inc.set(f,endState);
- if(instant||reduce){placeCanvas(inc.cv,'show',true);placeCanvas(out.cv,null,true)}
- else{placeCanvas(inc.cv,dir>0?'off-r':'off-l',true);requestAnimationFrame(()=>{inc.cv.classList.remove('off-r','off-l');inc.cv.classList.add('show')});out.cv.classList.remove('show');out.cv.classList.add(dir>0?'off-l':'off-r')}
- inc.cv.setAttribute('aria-hidden','false');out.cv.setAttribute('aria-hidden','true');inc.cv.style.zIndex=2;out.cv.style.zIndex=1;
- front=inc;back=out;B.classList.toggle('film-done',!!endState);
+ const v=vid(key),out=front,inc=new Painter(key,v);
+ blurEl.style.backgroundImage='url("'+vurl(key,'-first.jpg')+'")';
+ inc.start(endState);v.removeAttribute('aria-hidden');if(out.v&&out.v!==v)out.v.setAttribute('aria-hidden','true');
+ if(instant||reduce){placeCanvas(v,'show',true);if(out.v&&out.v!==v)placeCanvas(out.v,null,true)}
+ else{placeCanvas(v,dir>0?'off-r':'off-l',true);requestAnimationFrame(()=>{v.classList.remove('off-r','off-l');v.classList.add('show')});if(out.v&&out.v!==v){out.v.classList.remove('show');out.v.classList.add(dir>0?'off-l':'off-r')}}
+ v.style.zIndex=2;if(out.v&&out.v!==v)out.v.style.zIndex=1;
+ if(out!==inc&&out.v!==v)out.stop();
+ front=inc;B.classList.toggle('film-done',!!endState);
 }
 function onFilmEnd(p){if(p!==front)return;B.classList.add('film-done');
  if(BOOK[p.key]&&NODES[cur]&&NODES[cur].key===p.key&&!noAuto){const at=cur;setTimeout(()=>{if(cur===at&&!noAuto)openBooking(p.key)},450)}}
@@ -113,7 +95,7 @@ function arrowsFor(){const p=NODES[cur-1],q=NODES[cur+1],pb=$('#prevBtn'),nb=$('
  const bk=NODES[cur].key;if(BOOK[bk]){nb.setAttribute('aria-disabled','false');nb.href=BOOK[bk];nb.setAttribute('aria-label','Next: book '+NAME[bk].toLowerCase())}}
 function hud(n){const inSvc=ORDER.includes(n.key);B.classList.toggle('in-svc',inSvc);B.classList.toggle('intro',n.key==='intro');B.classList.toggle('part-film',inSvc&&n.part==='film');B.classList.toggle('part-content',inSvc&&n.part==='content');
  ORDER.forEach(k=>B.classList.toggle('svc-'+k,n.key===k));$('#bar').classList.toggle('solid',n.key!=='intro');
- if(!BOOK[n.key])noAuto=false;
+ if(n.key!==noAutoKey)noAuto=false;
  $('#hintTxt').textContent=n.key==='flights'?'Book flights now':n.key==='courier'?'Book a courier now':n.key==='intro'?(matchMedia('(pointer:coarse)').matches?'Swipe up':'Scroll'):(matchMedia('(pointer:coarse)').matches?'Swipe up for details':'Scroll for details');
  arrowsFor();
  if(!inSvc){document.title=BASE_TITLE;return}
@@ -125,10 +107,12 @@ const BASE_TITLE=document.title;
 
 /* ---------- navigation ---------- */
 let cur=-1;
-function preload(i){const keys=new Set([filmOf(NODES[i])]);[i-1,i+1,i+2].forEach(j=>{if(NODES[j])keys.add(filmOf(NODES[j]))});
+function preload(i){const keys=new Set([filmOf(NODES[i])]);[i-1,i+1].forEach(j=>{if(NODES[j])keys.add(filmOf(NODES[j]))});
  const k=NODES[i].key;if(ORDER.includes(k)){const o=ORDER.indexOf(k);if(ORDER[o-1])keys.add(ORDER[o-1]);if(ORDER[o+1])keys.add(ORDER[o+1])}
- keys.forEach(key=>{if(key!==filmKey)film(key,1)});
- for(const key of Object.keys(films)){if(!keys.has(key)&&key!==filmKey&&key!==(back.f&&back.f.key)){films[key].free();delete films[key]}}}
+ if(k==='options'||k==='intro')['hotels','holidays'].forEach(x=>keys.add(x)); // the first cards people tap
+ keys.add('flights'); // the main service stays warm (about 120 KB on phones)
+ setTimeout(()=>{if(cur!==i)return;keys.forEach(key=>vid(key));   // neighbours: src set, preload=auto (a couple of hundred KB each)
+  for(const key of Object.keys(vids)){if(!keys.has(key)&&key!==filmKey)freeVid(key)}},80)}
 function show(i,opt={}){
  i=clamp(i,0,NODES.length-1);if(i===cur&&!opt.force)return;
  const p=cur>=0?NODES[cur]:null,n=NODES[i],fwd=i>=cur;cur=i;
@@ -137,27 +121,27 @@ function show(i,opt={}){
  const oldS=p?sceneOf(p):null,newS=sceneOf(n);
  if(newS&&newS.classList.contains('scroller')&&oldS!==newS){const st=()=>{newS.scrollTop=(!fwd&&p&&p.key!==n.key&&n.part==='content')?newS.scrollHeight:0};st();requestAnimationFrame(st)} // again once visible
  swapScene(oldS,newS,from,opt.instant);
- const fk=filmOf(n);if(fk!==filmKey)filmTo(fk,fwd?1:-1,opt.instant||!p,opt.endState||(p&&!fwd));
+ const fk=filmOf(n);if(fk!==filmKey)filmTo(fk,fwd?1:-1,opt.instant||!p,opt.endState||(p&&!fwd&&opt.oneStep));
  hud(n);reveal(newS);
  if(!opt.fromHash){const h=n.key==='intro'?'':n.key;const curH=location.hash.replace(/^#/,'');if(curH!==h&&!(h===''&&curH==='intro')){history.pushState(null,'',h?'#'+h:location.pathname+location.search)}}
  if(newS&&newS.classList.contains('scroller'))newS.focus({preventScroll:true});
  preload(i);sound.level(n);
  lockUntil=now()+520}
-let noAuto=false,fromBooking=false;try{if(sessionStorage.getItem('svFlightsBack')==='1'){sessionStorage.removeItem('svFlightsBack');noAuto=true;fromBooking=/(flights|courier)\.html/.test(document.referrer)}}catch(e){}
-addEventListener('pageshow',e=>{if(e.persisted){noAuto=true;B.classList.add('film-done')}});
-function openBooking(k){try{sessionStorage.setItem('svFlightsBack','1')}catch(e){}location.href=BOOK[k]}  // same tab, like Flights
-function step(d){const n=NODES[cur];if(n&&BOOK[n.key]&&d>0){openBooking(n.key);return}show(cur+d)}
+let noAuto=false,noAutoKey=null,fromBooking=false;try{const bk=sessionStorage.getItem('svFlightsBack');if(bk){sessionStorage.removeItem('svFlightsBack');noAuto=true;noAutoKey=BOOK[bk]?bk:'flights';fromBooking=/(flights|courier)\.html/.test(document.referrer)}}catch(e){}
+addEventListener('pageshow',e=>{if(e.persisted){noAuto=true;noAutoKey=NODES[cur]&&NODES[cur].key;B.classList.add('film-done')}});
+function openBooking(k){try{sessionStorage.setItem('svFlightsBack',k)}catch(e){}location.href=BOOK[k]}  // same tab, like Flights
+function step(d){const n=NODES[cur];if(n&&BOOK[n.key]&&d>0){openBooking(n.key);return}show(cur+d,{oneStep:true})}
 function side(d){const n=NODES[cur];if(!ORDER.includes(n.key))return d>0&&n.key==='options'?show(nodeIndex('flights','film')):undefined;const o=ORDER.indexOf(n.key)+d;if(o<0)return show(nodeIndex('options'),{from:'l'});if(o>=ORDER.length)return show(nodeIndex('options'),{from:'r'});show(nodeIndex(ORDER[o],'film'),{from:d>0?'r':'l'})}
 function parse(){let h=decodeURIComponent(location.hash.replace(/^#\/?/,'')).toLowerCase();h=ALIAS[h]||h;if(h==='options')return nodeIndex('options');if(ORDER.includes(h))return nodeIndex(h,'film');return 0}
 function route(){closeMenu();const i=parse();
  const n=NODES[i];const c=NODES[cur];show(i,{fromHash:true,force:c&&c.key===n.key&&c.part!=='film',from:c&&ORDER.includes(c.key)&&ORDER.includes(n.key)?(ORDER.indexOf(n.key)>=ORDER.indexOf(c.key)?'r':'l'):undefined})}
 addEventListener('hashchange',route);addEventListener('popstate',route);
-document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a)return;const h=a.getAttribute('href');
+document.addEventListener('click',e=>{if(e.defaultPrevented)return;const a=e.target.closest('a[href^="#"]');if(!a)return;const h=a.getAttribute('href');
  if(h==='#intro'||h==='#'){e.preventDefault();show(0);return}
  if(h==='#main'){return}
  if(h==='#'+location.hash.replace(/^#/,'')){e.preventDefault();closeMenu();const i=parse();show(i,{force:true})}});
 $('#hint').addEventListener('click',()=>step(1));
-$('#prevBtn').addEventListener('click',e=>{e.preventDefault();step(-1)});$('#nextBtn').addEventListener('click',e=>{e.preventDefault();step(1)});$('#hint').setAttribute('role','button');$('#hint').tabIndex=0;$('#hint').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();step(1)}});
+$('#prevBtn').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();step(-1)});$('#nextBtn').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();step(1)});$('#hint').setAttribute('role','button');$('#hint').tabIndex=0;$('#hint').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();step(1)}});
 
 /* ---------- gestures: exactly one section per gesture ---------- */
 let lockUntil=0;
@@ -236,16 +220,12 @@ const sound=(()=>{const btn=$('#snd'),txt=$('span',btn);let pref=localStorage.ge
  ui();
  return{level(n){go(keyOf(n))},debug:()=>({live:live.length,keys:live.map(l=>l.key+(l.out?'(out)':'')),playing})}})();
 
-/* ---------- render loop ---------- */
+/* ---------- loader + layout ---------- */
 const loader=$('#loader');
-function frame(t){front.tick(t,true);if(back.state==='wait'||back.state==='play')back.tick(t,false);
- const w=front.state==='wait'&&t-front.since>450;loader.classList.toggle('wait',w);if(w)$('#loadTxt').textContent='Loading film';
- if(B.classList.contains('intro')&&front.L){const el=$('#introBrand'),L=front.L,b=front.drawnB;if(b){el.style.transform='translate('+(L.ox+.5*b.width*L.s).toFixed(1)+'px,'+(L.oy+.47*b.height*L.s).toFixed(1)+'px) translate(-50%,-50%)'}}
- requestAnimationFrame(frame)}
-$('#introBrand').style.left=0;$('#introBrand').style.top=0;
-size();addEventListener('resize',()=>{const was=films[filmKey]&&films[filmKey].small;size();if(was!==undefined&&was!==isSmall()){const k=filmKey;filmKey=null;filmTo(k,1,true,true)}},{passive:true});
+setInterval(()=>{const w=front.state==='wait'&&now()-front.since>700;loader.classList.toggle('wait',w);if(w)$('#loadTxt').textContent='Loading film'},250);
+layout();addEventListener('resize',()=>{const was=front.v&&front.v.dataset.small;layout();if(was!==undefined&&was!==String(isSmall())){const k=filmKey;filmKey=null;filmTo(k,1,true,true)}},{passive:true});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&front.v&&front.state==='play')front.v.play().catch(()=>{})});
 loader.classList.remove('done');
-window.__sv={snd:()=>sound.debug(),node:()=>NODES[cur],idx:()=>cur,film:()=>front.f&&front.f.key,state:()=>front.state,films:()=>Object.keys(films)};
-requestAnimationFrame(frame);
+window.__sv={snd:()=>sound.debug(),node:()=>NODES[cur],idx:()=>cur,film:()=>front.key,state:()=>front.state,films:()=>Object.keys(vids).filter(k=>vids[k].dataset.src),vel:()=>front.v,video:()=>front.v?{t:front.v.currentTime,paused:front.v.paused,rs:front.v.readyState}:null};
 if(fromBooking&&!location.hash){history.replaceState(null,'','#options');show(nodeIndex('options'),{fromHash:true,instant:true})}else show(parse(),{fromHash:true,instant:true});  // coming back from the booking page lands on Options
 })();
