@@ -5,7 +5,7 @@
 'use strict';
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches; // calms slide/fade effects only; the films ALWAYS play (many phones turn this on via battery saver / remove animations)
-const VER='5'; // bump to bust caches for config + frames
+const VER='6'; // bump to bust caches for config + frames
 const isSmall=()=>innerWidth<=760;
 const clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v;
 const now=()=>performance.now();
@@ -31,6 +31,26 @@ const stage=$('#stage'),blurEl=$('#filmBlur');
 const VW=1140,VH=627;                       // all films are 1140x627 (or 640x352 on phones)
 const vurl=(key,suf)=>BASE+'video/'+(DIR[key]||key)+'-'+(isSmall()?'m':'d')+suf+'?v='+VER;
 const vids={};let W=innerWidth,H=innerHeight;
+/* ---------- intro + flights: natural 1x speed, full length, the clip's own soundtrack ---------- */
+const OWN=new Set(['intro','flights']);
+const ownAudio=(()=>{const fade=new WeakMap();let on=false,key=null;
+ function ramp(v,to,sec,done){const id=(fade.get(v)||0)+1;fade.set(v,id);const from=v.volume,t0=now();
+  (function tick(){if(fade.get(v)!==id)return;const p=Math.min(1,(now()-t0)/(sec*1000));try{v.volume=from+(to-from)*p}catch(e){}
+   if(p<1)requestAnimationFrame(tick);else if(done)done()})()}
+ function audible(){return on&&OWN.has(key)}
+ function sync(v){ // make one video match the current sound state
+  if(!v)return;const want=audible()&&v===front.v&&v.dataset.key===key&&!v.ended;
+  if(want){if(v.muted){v.volume=0;v.muted=false;v.removeAttribute('muted')}ramp(v,1,.6)}
+  else if(!v.muted){ramp(v,0,.3,()=>{if(!(audible()&&v===front.v&&v.dataset.key===key)){v.muted=true}})}}
+ function leave(v){ // section left: fade its own sound out over 0.4 s, then pause
+  if(!v)return;const wasAudible=!v.muted;
+  const pause=()=>{if(front.v!==v)try{v.pause()}catch(e){}};
+  if(wasAudible)ramp(v,0,.4,()=>{if(front.v!==v){v.muted=true;pause()}});else setTimeout(pause,wasAudible?400:800)}
+ return{
+  isOwn:v=>!!v&&v.tagName==='VIDEO'&&OWN.has(v.dataset.key),
+  setSound(x){on=x;sync(front.v)},
+  section(k){key=k;Object.values(vids).forEach(v=>{if(OWN.has(v.dataset.key)&&v!==front.v&&!v.muted){ramp(v,0,.4,()=>{if(v!==front.v)v.muted=true})}});sync(front.v)},
+  sync,leave}})();
 function vid(key){let v=vids[key];if(!v){const pre=stage.querySelector('video[data-key="'+key+'"]');if(pre){v=vids[key]=pre;v.removeAttribute('aria-hidden')}}
  if(!v){v=vids[key]=document.createElement('video');v.className='film';v.muted=true;v.defaultMuted=true;v.playsInline=true;
   v.setAttribute('muted','');v.setAttribute('playsinline','');v.setAttribute('webkit-playsinline','');v.setAttribute('disablepictureinpicture','');v.setAttribute('aria-hidden','true');v.preload='auto';v.dataset.key=key;
@@ -50,9 +70,9 @@ class Painter{ // the film currently on screen (or fading out)
   v.poster=vurl(this.key,'-first.jpg');try{if(v.currentTime>0.01)v.currentTime=0}catch(e){}
   this.play();
   clearTimeout(this.guard);this.guard=setTimeout(()=>{if(this.state==='wait'&&painters.get(v)===this&&front===this)this.finish(true)},6500)} // never stuck: if it cannot play, show the last frame
- play(){const v=this.v;const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{pendingPlay=this})}   // e.g. iOS Low Power Mode blocks autoplay until a tap
+ play(){const v=this.v;if(v.playbackRate!==1)v.playbackRate=1;const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{pendingPlay=this})}   // e.g. iOS Low Power Mode blocks autoplay until a tap
  finish(failed){if(this.done)return;this.done=true;this.state='end';clearTimeout(this.guard);if(failed)this.v.poster=vurl(this.key,'-last.jpg');onFilmEnd(this)}
- stop(){clearTimeout(this.guard);this.done=true;const v=this.v;setTimeout(()=>{if(front.v!==v)try{v.pause()}catch(e){}},800)}
+ stop(){clearTimeout(this.guard);this.done=true;const v=this.v;if(OWN.has(this.key)){ownAudio.leave(v);return}setTimeout(()=>{if(front.v!==v)try{v.pause()}catch(e){}},800)}
 }
 let pendingPlay=null;
 ['touchend','pointerup','keydown','click'].forEach(t=>addEventListener(t,()=>{const P=pendingPlay;pendingPlay=null;if(P&&P===front&&P.state==='wait')P.play()},{passive:true,capture:true}));
@@ -72,6 +92,7 @@ function filmTo(key,dir,instant,endState){ // synchronous, so play() runs inside
  v.style.zIndex=2;if(out.v&&out.v!==v)out.v.style.zIndex=1;
  if(out!==inc&&out.v!==v)out.stop();
  front=inc;B.classList.toggle('film-done',!!endState);
+ if(OWN.has(key))ownAudio.sync(v);
 }
 function onFilmEnd(p){if(p!==front)return;B.classList.add('film-done');
  if(BOOK[p.key]&&NODES[cur]&&NODES[cur].key===p.key&&!noAuto){const at=cur;setTimeout(()=>{if(cur===at&&!noAuto)openBooking(p.key)},450)}}
@@ -199,7 +220,9 @@ const sound=(()=>{const btn=$('#snd'),txt=$('span',btn);let pref=localStorage.ge
  function buf(k){if(!bufs.has(k))bufs.set(k,fetch(BASE+'audio/'+k+'.m4a').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(a=>new Promise((res,rej)=>ac.decodeAudioData(a,res,rej))).catch(()=>{bufs.delete(k);return null}));
   if(bufs.size>4){for(const kk of bufs.keys()){if(kk!==k&&!live.some(l=>l.key===kk)){bufs.delete(kk);break}}}return bufs.get(k)}
  function kill(l,sec){ramp(l.g,0,sec);const s=l.src;setTimeout(()=>{try{s.stop()}catch(e){}s.disconnect();l.g.disconnect()},sec*1000+60);const i=live.indexOf(l);if(i>=0)live.splice(i,1)}
- async function go(k){want=k;if(!playing||!ctx())return;const my=++gen;
+ async function go(k){want=k;ownAudio.section(NODES[cur]?NODES[cur].key:k);if(OWN.has(k)){ // intro/flights: the film's own soundtrack, never the separate m4a
+   gen++;live.filter(l=>!l.out).forEach(l=>{l.out=true;ramp(l.g,0,.4);const s=l.src;setTimeout(()=>{if(live.includes(l))kill(l,.05)},440)});return}
+  if(!playing||!ctx())return;const my=++gen;
   const top=live[live.length-1];if(top&&top.key===k&&!top.out)return;
   const b=await buf(k);if(my!==gen||!playing||!b)return;       // a newer switch happened: drop this one
   // anything already fading out is stopped quickly; the current one fades out; the new one fades in
@@ -208,11 +231,11 @@ const sound=(()=>{const btn=$('#snd'),txt=$('span',btn);let pref=localStorage.ge
   const g=ac.createGain();g.gain.value=0;g.connect(master);const src=ac.createBufferSource();src.buffer=b;src.loop=true;src.connect(g);src.start();
   const l={key:k,src,g,out:false};live.push(l);ramp(g,1,XF);
   const n=NODES[cur+1];if(n){const nk=keyOf(n);if(nk!==k)buf(nk)}}   // warm the next section's music
- async function on(){if(!ctx())return;playing=true;ui();try{await ac.resume()}catch(e){}ramp(master,VOL,1.5);go(want||keyOf(NODES[cur]));quietOthers()}
- function off(){playing=false;gen++;if(ac){ramp(master,0,.3);setTimeout(()=>{if(!playing)live.slice().forEach(l=>kill(l,.02))},340)}ui()}
- function quietOthers(){$$('audio,video').forEach(m=>{if(!m.muted){try{m.muted=true;m.pause()}catch(e){}}})}
- document.addEventListener('play',e=>{const m=e.target;if(m&&/AUDIO|VIDEO/.test(m.tagName||'')&&!m.muted)m.muted=true},true);
- document.addEventListener('volumechange',e=>{const m=e.target;if(m&&/AUDIO|VIDEO/.test(m.tagName||'')&&!m.muted&&!m.paused)m.muted=true},true);
+ async function on(){ownAudio.setSound(true);if(!ctx())return;playing=true;ui();try{await ac.resume()}catch(e){}ramp(master,VOL,1.5);go(want||keyOf(NODES[cur]));quietOthers()}
+ function off(){ownAudio.setSound(false);playing=false;gen++;if(ac){ramp(master,0,.3);setTimeout(()=>{if(!playing)live.slice().forEach(l=>kill(l,.02))},340)}ui()}
+ function quietOthers(){$$('audio,video').forEach(m=>{if(!m.muted&&!ownAudio.isOwn(m)){try{m.muted=true;m.pause()}catch(e){}}})}
+ document.addEventListener('play',e=>{const m=e.target;if(m&&/AUDIO|VIDEO/.test(m.tagName||'')&&!m.muted&&!ownAudio.isOwn(m))m.muted=true},true);
+ document.addEventListener('volumechange',e=>{const m=e.target;if(m&&/AUDIO|VIDEO/.test(m.tagName||'')&&!m.muted&&!m.paused&&!ownAudio.isOwn(m))m.muted=true},true);
  btn.addEventListener('click',e=>{e.stopPropagation();gesture=true;if(playing&&pref){pref=false;localStorage.setItem('sv-sound','off');off()}else{pref=true;localStorage.setItem('sv-sound','on');on()}});
  const unlock=e=>{if(gesture||(e.target.closest&&e.target.closest('#snd')))return;gesture=true;if(pref)on();ui()};
  ['pointerup','touchend','keydown'].forEach(t=>addEventListener(t,unlock,{passive:true}));
