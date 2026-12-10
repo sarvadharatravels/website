@@ -509,13 +509,15 @@
       if (f.refundable && r.IsRefundable === false) return false;
       if (f.morning) {
         const first = iterSegs(r.Segments)[0];
-        const h = new Date(first?.DepTime || "").getHours();
+        const h = new Date(depT(first) || "").getHours();
         if (!(h >= 5 && h < 12)) return false;
       }
       return true;
     });
   }
 
+  function depT(x) { return x ? (x.DepTime || (x.Origin && x.Origin.DepTime) || "") : ""; }
+  function arrT(x) { return x ? (x.ArrTime || (x.Destination && x.Destination.ArrTime) || "") : ""; }
   function renderLeg(segs) {
     if (!segs || !segs.length) return "";
     const a = segs[0], b = segs[segs.length - 1];
@@ -524,10 +526,10 @@
     const via = segs.slice(0, -1).map((x) => airportCode(x.Destination)).join(", ");
     const term = (n) => { const t = n && n.Airport && n.Airport.Terminal; return t ? " · T" + esc(t) : ""; };
     return `<div class="leg">
-      <div><time>${hhmm(a.DepTime)}</time><small>${airportCode(a.Origin)}${term(a.Origin)}</small></div>
+      <div><time>${hhmm(depT(a))}</time><small>${airportCode(a.Origin)}${term(a.Origin)}</small></div>
       <div><div class="bar"></div><div class="dur">${durationText(mins)} · ${stops ? stops + " stop" + (stops > 1 ? "s" : "") + " via " + via : "Non stop"}</div></div>
-      <div style="text-align:right"><time>${hhmm(b.ArrTime)}</time><small>${airportCode(b.Destination)}${term(b.Destination)}</small></div>
-    </div>`;
+      <div style="text-align:right"><time>${hhmm(arrT(b))}</time><small>${airportCode(b.Destination)}${term(b.Destination)}</small></div>
+    </div>${stops ? '<ul class="leg-segs">' + segs.map((x) => '<li><b>' + esc(((x.Airline && x.Airline.AirlineCode) || "") + " " + ((x.Airline && x.Airline.FlightNumber) || "")) + '</b> ' + airportCode(x.Origin) + ' ' + hhmm(depT(x)) + ' → ' + airportCode(x.Destination) + ' ' + hhmm(arrT(x)) + '</li>').join("") + '</ul>' : ""}`;
   }
 
   function isCorporate(r) {

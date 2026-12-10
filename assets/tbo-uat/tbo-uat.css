@@ -564,3 +564,5 @@ body.has-cart{padding-bottom:64px}
 /* live20: floating assistant never covers the price bar */
 body:has(.cart-bar) .sv-sarathi,body:has(.cart-bar) .sarathi{bottom:calc(84px + env(safe-area-inset-bottom))!important;transition:bottom .2s}
 @media (max-width:640px){.sv-sarathi,.sarathi{transform:scale(.8);transform-origin:bottom right;opacity:.9}}
+.leg-segs{list-style:none;margin:2px 0 6px;padding:6px 8px;border-left:2px solid var(--gold,#C9A24D);font-size:.78rem;color:var(--muted,#6b5b4b)}
+.leg-segs li{margin:2px 0}.leg-segs b{color:var(--maroon,#7A1F2B);font-weight:600}
