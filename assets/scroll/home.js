@@ -5,7 +5,7 @@
 'use strict';
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches; // calms slide/fade effects only; the films ALWAYS play (many phones turn this on via battery saver / remove animations)
-const VER='7'; // bump to bust caches for films + player
+const VER='8'; // bump to bust caches for films + player
 const isSmall=()=>innerWidth<=760;
 /* m = phone (1280 wide), d = computer (1920 wide). The original picture is 1140 wide, so this is as sharp as it can be. */
 const tier=()=>innerWidth<=760?'m':'d';
@@ -34,7 +34,7 @@ const VW=1140,VH=627;                       // overlay frame; the files are 1920
 const vurl=(key,suf)=>BASE+'video/'+(DIR[key]||key)+'-'+tier()+suf+'?v='+VER;
 const vids={};let W=innerWidth,H=innerHeight;
 /* ---------- intro + flights: natural 1x speed, full length, the clip's own soundtrack ---------- */
-const OWN=new Set(['intro','flights']);
+const OWN=new Set(['intro','flights','hotels','holidays','car-rentals','visa','courier','export-import','brand']);
 const ownAudio=(()=>{const fade=new WeakMap();let on=false,key=null;
  function ramp(v,to,sec,done){const id=(fade.get(v)||0)+1;fade.set(v,id);const from=v.volume,t0=now();
   (function tick(){if(fade.get(v)!==id)return;const p=Math.min(1,(now()-t0)/(sec*1000));try{v.volume=from+(to-from)*p}catch(e){}
@@ -209,7 +209,7 @@ function reveal(s){if(!s)return;const els=$$('.rv',s);if(reduce){els.forEach(e=>
 const foot=$('#foot');if(foot){$$('.svc.scroller').forEach(s=>{const c=foot.cloneNode(true);c.removeAttribute('id');$$('[id]',c).forEach(x=>x.removeAttribute('id'));s.append(c)})}
 
 /* ---------- sound: each section plays its own music; exactly one at a time ---------- */
-const sound=(()=>{const btn=$('#snd'),txt=$('span',btn);let pref=localStorage.getItem('sv-sound')==='on',gesture=false,ac=null,master=null,playing=false,want=null,gen=0;
+const sound=(()=>{const btn=$('#snd'),txt=$('span',btn);let pref=localStorage.getItem('sv-sound')!=='off',gesture=false,ac=null,master=null,playing=false,want=null,gen=0;
  const VOL=.42,XF=.7;                       // one steady level; ~0.7 s crossfade
  const bufs=new Map(),live=[];             // live: [{key,src,g}] — at most the current one plus one fading out
  const keyOf=n=>!n?'intro':n.key==='options'?'intro':n.key;
@@ -219,7 +219,7 @@ const sound=(()=>{const btn=$('#snd'),txt=$('span',btn);let pref=localStorage.ge
  function buf(k){if(!bufs.has(k))bufs.set(k,fetch(BASE+'audio/'+k+'.m4a').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(a=>new Promise((res,rej)=>ac.decodeAudioData(a,res,rej))).catch(()=>{bufs.delete(k);return null}));
   if(bufs.size>4){for(const kk of bufs.keys()){if(kk!==k&&!live.some(l=>l.key===kk)){bufs.delete(kk);break}}}return bufs.get(k)}
  function kill(l,sec){ramp(l.g,0,sec);const s=l.src;setTimeout(()=>{try{s.stop()}catch(e){}s.disconnect();l.g.disconnect()},sec*1000+60);const i=live.indexOf(l);if(i>=0)live.splice(i,1)}
- async function go(k){want=k;ownAudio.section(NODES[cur]?NODES[cur].key:k);if(OWN.has(k)){ // intro/flights: the film's own soundtrack, never the separate m4a
+ async function go(k){want=k;ownAudio.section(NODES[cur]?NODES[cur].key:k);if(OWN.has(k)){ // the film's own soundtrack, never a second track on top
    gen++;live.filter(l=>!l.out).forEach(l=>{l.out=true;ramp(l.g,0,.4);const s=l.src;setTimeout(()=>{if(live.includes(l))kill(l,.05)},440)});return}
   if(!playing||!ctx())return;const my=++gen;
   const top=live[live.length-1];if(top&&top.key===k&&!top.out)return;
