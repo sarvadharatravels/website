@@ -5,8 +5,10 @@
 'use strict';
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches; // calms slide/fade effects only; the films ALWAYS play (many phones turn this on via battery saver / remove animations)
-const VER='6'; // bump to bust caches for config + frames
+const VER='7'; // bump to bust caches for films + player
 const isSmall=()=>innerWidth<=760;
+/* m = phone (1280 wide), d = computer (1920 wide). The original picture is 1140 wide, so this is as sharp as it can be. */
+const tier=()=>innerWidth<=760?'m':'d';
 const clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v;
 const now=()=>performance.now();
 const BASE='assets/scroll/';
@@ -25,11 +27,11 @@ const filmOf=n=>n.key==='options'?'intro':n.key;
 const sceneOf=n=>n.key==='intro'?$('#intro'):n.key==='options'?$('#options'):n.part==='content'?$('#svc-'+n.key):null;
 
 /* ---------- films: one native <video> (H.264, muted, inline) per section ----------
-   Phones decode H.264 in hardware, so playback is smooth on iPhone Safari and mid-range Android.
-   Only the current film and its neighbours keep a src; the rest are emptied to free memory. */
+   Phones decode H.264 in hardware. The picture stays still (no scale or slide on the
+   video element) and only the current film plus the next one stay loaded. */
 const stage=$('#stage'),blurEl=$('#filmBlur');
-const VW=1140,VH=627;                       // all films are 1140x627 (or 640x352 on phones)
-const vurl=(key,suf)=>BASE+'video/'+(DIR[key]||key)+'-'+(isSmall()?'m':'d')+suf+'?v='+VER;
+const VW=1140,VH=627;                       // overlay frame; the files are 1920 (computer) and 1280 (phone) wide
+const vurl=(key,suf)=>BASE+'video/'+(DIR[key]||key)+'-'+tier()+suf+'?v='+VER;
 const vids={};let W=innerWidth,H=innerHeight;
 /* ---------- intro + flights: natural 1x speed, full length, the clip's own soundtrack ---------- */
 const OWN=new Set(['intro','flights']);
@@ -53,12 +55,12 @@ const ownAudio=(()=>{const fade=new WeakMap();let on=false,key=null;
   sync,leave}})();
 function vid(key){let v=vids[key];if(!v){const pre=stage.querySelector('video[data-key="'+key+'"]');if(pre){v=vids[key]=pre;v.removeAttribute('aria-hidden')}}
  if(!v){v=vids[key]=document.createElement('video');v.className='film';v.muted=true;v.defaultMuted=true;v.playsInline=true;
-  v.setAttribute('muted','');v.setAttribute('playsinline','');v.setAttribute('webkit-playsinline','');v.setAttribute('disablepictureinpicture','');v.setAttribute('aria-hidden','true');v.preload='auto';v.dataset.key=key;
+  v.setAttribute('muted','');v.setAttribute('playsinline','');v.setAttribute('webkit-playsinline','');v.setAttribute('disablepictureinpicture','');v.setAttribute('aria-hidden','true');v.preload='none';v.dataset.key=key;
   stage.insertBefore(v,stage.firstChild)}
  if(!v._wired){v._wired=true;
   v.addEventListener('playing',()=>{const P=painters.get(v);if(P&&P.state!=='end'){P.state='play';P.t0=now()}});
   v.addEventListener('ended',()=>{const P=painters.get(v);if(P)P.finish()})}
- if(!v.dataset.src||v.dataset.small!==String(isSmall())){v.dataset.small=String(isSmall());v.poster=vurl(key,'-first.jpg');v.src=vurl(key,'.mp4');v.dataset.src='1';try{v.load()}catch(e){}}
+ if(!v.dataset.src||v.dataset.tier!==tier()){v.dataset.tier=tier();v.preload=key===filmKey?'auto':'metadata';v.poster=vurl(key,'-first.jpg');v.src=vurl(key,'.mp4');v.dataset.src='1';try{v.load()}catch(e){}}
  return v}
 function freeVid(key){const v=vids[key];if(!v||!v.dataset.src)return;try{v.pause()}catch(e){}v.removeAttribute('src');v.dataset.src='';try{v.load()}catch(e){}}
 const painters=new Map();
@@ -70,7 +72,7 @@ class Painter{ // the film currently on screen (or fading out)
   v.poster=vurl(this.key,'-first.jpg');try{if(v.currentTime>0.01)v.currentTime=0}catch(e){}
   this.play();
   clearTimeout(this.guard);this.guard=setTimeout(()=>{if(this.state==='wait'&&painters.get(v)===this&&front===this)this.finish(true)},6500)} // never stuck: if it cannot play, show the last frame
- play(){const v=this.v;if(v.playbackRate!==1)v.playbackRate=1;const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{pendingPlay=this})}   // e.g. iOS Low Power Mode blocks autoplay until a tap
+ play(){const v=this.v;v.preload='auto';if(v.playbackRate!==1)v.playbackRate=1;const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{pendingPlay=this})}   // e.g. iOS Low Power Mode blocks autoplay until a tap
  finish(failed){if(this.done)return;this.done=true;this.state='end';clearTimeout(this.guard);if(failed)this.v.poster=vurl(this.key,'-last.jpg');onFilmEnd(this)}
  stop(){clearTimeout(this.guard);this.done=true;const v=this.v;if(OWN.has(this.key)){ownAudio.leave(v);return}setTimeout(()=>{if(front.v!==v)try{v.pause()}catch(e){}},800)}
 }
@@ -128,11 +130,8 @@ const BASE_TITLE=document.title;
 
 /* ---------- navigation ---------- */
 let cur=-1;
-function preload(i){const keys=new Set([filmOf(NODES[i])]);[i-1,i+1].forEach(j=>{if(NODES[j])keys.add(filmOf(NODES[j]))});
- const k=NODES[i].key;if(ORDER.includes(k)){const o=ORDER.indexOf(k);if(ORDER[o-1])keys.add(ORDER[o-1]);if(ORDER[o+1])keys.add(ORDER[o+1])}
- if(k==='options'||k==='intro')['hotels','holidays'].forEach(x=>keys.add(x)); // the first cards people tap
- keys.add('flights'); // the main service stays warm (about 120 KB on phones)
- setTimeout(()=>{if(cur!==i)return;keys.forEach(key=>vid(key));   // neighbours: src set, preload=auto (a couple of hundred KB each)
+function preload(i){const keys=new Set([filmOf(NODES[i])]);const nxt=NODES[i+1];if(nxt)keys.add(filmOf(nxt));
+ setTimeout(()=>{if(cur!==i)return;keys.forEach(key=>{const v=vid(key);v.preload=key===filmKey?'auto':'metadata'});
   for(const key of Object.keys(vids)){if(!keys.has(key)&&key!==filmKey)freeVid(key)}},80)}
 function show(i,opt={}){
  i=clamp(i,0,NODES.length-1);if(i===cur&&!opt.force)return;
@@ -246,7 +245,7 @@ const sound=(()=>{const btn=$('#snd'),txt=$('span',btn);let pref=localStorage.ge
 /* ---------- loader + layout ---------- */
 const loader=$('#loader');
 setInterval(()=>{const w=front.state==='wait'&&now()-front.since>700;loader.classList.toggle('wait',w);if(w)$('#loadTxt').textContent='Loading film'},250);
-layout();addEventListener('resize',()=>{const was=front.v&&front.v.dataset.small;layout();if(was!==undefined&&was!==String(isSmall())){const k=filmKey;filmKey=null;filmTo(k,1,true,true)}},{passive:true});
+layout();addEventListener('resize',()=>{const was=front.v&&front.v.dataset.tier;layout();if(was!==undefined&&was!==tier()){const k=filmKey;filmKey=null;filmTo(k,1,true,true)}},{passive:true});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&front.v&&front.state==='play')front.v.play().catch(()=>{})});
 loader.classList.remove('done');
 window.__sv={snd:()=>sound.debug(),node:()=>NODES[cur],idx:()=>cur,film:()=>front.key,state:()=>front.state,films:()=>Object.keys(vids).filter(k=>vids[k].dataset.src),vel:()=>front.v,video:()=>front.v?{t:front.v.currentTime,paused:front.v.paused,rs:front.v.readyState}:null};
