@@ -13,7 +13,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 [hidden]{display:none!important}
 
 /* ---------- fixed film stage ---------- */
-#stage{position:fixed;inset:0;z-index:0;background:#cdb98a url(video/intro-d-first.jpg?v=8) center/cover no-repeat;overflow:hidden}
+#stage{position:fixed;inset:0;z-index:0;background:#cdb98a url(video/intro-d-first.jpg?v=9) center/cover no-repeat;overflow:hidden}
 #stage.svc-stage{background:#1a1114}
 #film{position:absolute;inset:0;width:100%;height:100%;display:block;opacity:1;transition:opacity .35s ease}
 #film.fade{opacity:0}
@@ -192,7 +192,7 @@ footer button{min-height:44px;padding:0 24px;border-radius:40px;border:1px solid
 }
 noscript .ns{position:relative;z-index:5;padding:90px 24px 40px;max-width:900px;margin:0 auto}
 noscript .ns a{color:var(--gold-bright)}
-@media(max-width:760px){#stage{background-image:url(video/intro-m-first.jpg?v=8)}#options{background-image:linear-gradient(rgba(12,7,9,.84),rgba(12,7,9,.9)),url(intro/m/f050.webp)}}
+@media(max-width:760px){#stage{background-image:url(video/intro-m-first.jpg?v=9)}#options{background-image:linear-gradient(rgba(12,7,9,.84),rgba(12,7,9,.9)),url(intro/m/f050.webp)}}
 #introBrand::before{content:"";position:absolute;left:50%;top:50%;width:150%;height:170%;transform:translate(-50%,-50%);background:radial-gradient(closest-side,rgba(20,10,6,.55),rgba(20,10,6,.28) 55%,transparent);z-index:-1;pointer-events:none}
 #stage::after{background:radial-gradient(120% 90% at 50% 45%,transparent 60%,rgba(10,6,8,.3) 100%),linear-gradient(to bottom,rgba(10,6,8,.42),transparent 20%,transparent 74%,rgba(10,6,8,.45))}
 @media(max-width:600px){.arrow.next{right:auto;left:62px}.dots{left:calc(50% + 40px)}}
@@ -235,9 +235,7 @@ body.part-film.film-done .hint,body.intro.film-done .hint{opacity:1;pointer-even
 #introBrand{opacity:0;transition:opacity 1s ease}
 body.intro.film-done #introBrand{opacity:1}
 body.svc-brand #filmLabel{display:none}
-/* Sarathi chat on the home page: plain static button, no motion */
-.sx-orb,.sx-orb *,.sx-tip,.sx-panel,.sx-panel *{animation:none!important}
-.sx-orb::before,.sx-orb::after,.sx-orb-face::before,.sx-orb-face::after{animation:none!important;display:none!important}
+/* Sarathi keeps a quiet gold ring. The film itself stays still. */
 .sx-wave{display:none!important}
 /* inline form confirmation */
 .sent{display:flex;gap:14px;align-items:flex-start;margin-top:14px;padding:16px 18px;border-radius:14px;border:1px solid rgba(224,192,106,.55);background:linear-gradient(160deg,rgba(60,40,20,.55),rgba(30,18,16,.6));color:#fff3d6;animation:sentIn .5s var(--ease2) both}

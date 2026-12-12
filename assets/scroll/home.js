@@ -5,7 +5,7 @@
 'use strict';
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches; // calms slide/fade effects only; the films ALWAYS play (many phones turn this on via battery saver / remove animations)
-const VER='8'; // bump to bust caches for films + player
+const VER='9'; // bump to bust caches for films + player
 const isSmall=()=>innerWidth<=760;
 /* m = phone (1280 wide), d = computer (1920 wide). The original picture is 1140 wide, so this is as sharp as it can be. */
 const tier=()=>innerWidth<=760?'m':'d';
