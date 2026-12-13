@@ -124,8 +124,7 @@ function hud(n){const inSvc=ORDER.includes(n.key);B.classList.toggle('in-svc',in
  $('#hintTxt').textContent=n.key==='flights'?'Book flights now':n.key==='courier'?'Book a courier now':n.key==='intro'?(matchMedia('(pointer:coarse)').matches?'Swipe up':'Scroll'):(matchMedia('(pointer:coarse)').matches?'Swipe up for details':'Scroll for details');
  arrowsFor();
  if(!inSvc){document.title=BASE_TITLE;return}
- const i=ORDER.indexOf(n.key),prev=ORDER[i-1],next=ORDER[i+1];
- $('#flEyebrow').textContent=String(i+1).padStart(2,'0')+' · '+NAME[n.key];$('#flTitle').textContent=NAME[n.key];
+ $('#flEyebrow').textContent='';$('#flTitle').textContent=NAME[n.key];
 $$('#menu a').forEach(a=>a.dataset.nav===n.key?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
  document.title=NAME[n.key]+' | Sarvadhara Travels'}
 const BASE_TITLE=document.title;
@@ -202,6 +201,7 @@ const menu=$('#menu'),mb=$('#menuBtn');
 function closeMenu(){menu.classList.remove('open');mb.setAttribute('aria-expanded','false')}
 mb.addEventListener('click',e=>{e.stopPropagation();const o=!menu.classList.contains('open');menu.classList.toggle('open',o);mb.setAttribute('aria-expanded',o)});
 document.addEventListener('click',e=>{if(!e.target.closest('#menu,#menuBtn'))closeMenu()});
+menu.addEventListener('click',e=>{if(e.target.closest('a'))closeMenu()});
 
 /* ---------- reveal ---------- */
 function reveal(s){if(!s)return;const els=$$('.rv',s);if(reduce){els.forEach(e=>e.classList.add('in'));return}
