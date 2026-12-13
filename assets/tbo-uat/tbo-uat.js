@@ -1922,7 +1922,15 @@
           }
         }
         const niceDate = (iso) => prettyWhen(whenParts(iso + "T12:00")) || iso;
-        $("searchErr").innerHTML = `I could not find flights for that search.${next.length ? " You could try <button type=\"button\" class=\"text-btn alt-date\" data-date=\"${next[0]}\">${niceDate(next[0])}</button>, <button type=\"button\" class=\"text-btn alt-date\" data-date=\"${next[1]}\">${niceDate(next[1])}</button> or <button type=\"button\" class=\"text-btn alt-date\" data-date=\"${next[2]}\">${niceDate(next[2])}</button>." : " Try another date, airline source, or special return."}`;
+        let html = "I could not find flights for that search.";
+        if (next.length) {
+          const buttons = next.map((iso) => '<button type="button" class="text-btn alt-date" data-date="' + esc(iso) + '">' + esc(niceDate(iso)) + "</button>");
+          const last = buttons.pop();
+          html += " You could try " + (buttons.length ? buttons.join(", ") + " or " + last : last) + ".";
+        } else {
+          html += " Try another date, airline source, or special return.";
+        }
+        $("searchErr").innerHTML = html;
         $("searchErr").querySelectorAll(".alt-date").forEach((b) => b.addEventListener("click", () => {
           $("departInput").value = b.dataset.date;
           $("searchForm").requestSubmit();
