@@ -1890,9 +1890,11 @@
       infants: Number(fd.get("infants") || 0),
       cabin: Number(fd.get("cabin") || 1),
       direct: fd.get("direct") === "on",
-      sources: fd.get("source") ? [fd.get("source")] : null,
+      sources: null,
       fareType: fd.get("fareType") || "2",
     };
+    const airlinePick = String(fd.get("source") || "").toUpperCase();
+    state.airlinePick = airlinePick;
     if (payload.journeyType === 3) {
       payload.legs = readLegs();
       const le = legsError(payload.legs);
@@ -1901,6 +1903,14 @@
     }
     if (!payload.origin || !payload.dest) {
       $("searchErr").textContent = "Please choose the From and To airports from the list.";
+      return;
+    }
+    if (payload.origin === payload.dest) {
+      $("searchErr").textContent = "From and To must be different airports.";
+      return;
+    }
+    if (payload.returnDate && payload.depart && payload.returnDate < payload.depart) {
+      $("searchErr").textContent = "The return date cannot be before the departure date.";
       return;
     }
     const paxMsg = paxError(payload);
@@ -1940,6 +1950,11 @@
       state.group = null; state.payRef = null;
       state.lists = combinedOrSeparate(res.results);
       state.results = state.lists.combined.length ? state.lists.combined : [...(state.lists.ob||[]), ...(state.lists.ib||[])];
+      const allCount = state.results.length;
+      if (airlinePick) {
+        state.results = state.results.filter((r) => String(airlineOf(r) || "").toUpperCase() === airlinePick);
+        state.lists = { combined: state.results, ob: [], ib: [] };
+      }
       if (res.traceAt) startTraceClock(res.traceAt, res.traceTtlMs);
       if (!state.results.length) {
         const d = payload.depart;
@@ -1952,13 +1967,17 @@
           }
         }
         const niceDate = (iso) => prettyWhen(whenParts(iso + "T12:00")) || iso;
-        let html = "I could not find flights for that search.";
-        if (next.length) {
+        const airlineName = { "6E": "IndiGo", AI: "Air India", IX: "Air India Express", SG: "SpiceJet", QP: "Akasa Air" }[airlinePick];
+        let html;
+        if (airlineName && allCount) {
+          html = airlineName + " has no flights for this search. Choose All airlines to see the other carriers.";
+        } else if (next.length) {
+          html = "I could not find flights for that search.";
           const buttons = next.map((iso) => '<button type="button" class="text-btn alt-date" data-date="' + esc(iso) + '">' + esc(niceDate(iso)) + "</button>");
           const last = buttons.pop();
           html += " You could try " + (buttons.length ? buttons.join(", ") + " or " + last : last) + ".";
         } else {
-          html += " Try another date, airline source, or special return.";
+          html = "I could not find flights for that search. Try another date, airline, or special return.";
         }
         $("searchErr").innerHTML = html;
         $("searchErr").querySelectorAll(".alt-date").forEach((b) => b.addEventListener("click", () => {
@@ -2033,6 +2052,7 @@
       if (state.search && state.search.fareType == null) state.search.fareType = p.fareType;
       state.lists = combinedOrSeparate(res.results);
       state.results = state.lists.combined.length ? state.lists.combined : [...(state.lists.ob || []), ...(state.lists.ib || [])];
+      if (state.airlinePick) state.results = state.results.filter((r) => String(airlineOf(r) || "").toUpperCase() === state.airlinePick);
       state.searchAt = Date.now();
       if (!state.results.length) { $("searchErr").textContent = "Please search again to see fresh fares."; showStep("search"); return; }
       renderResults();
@@ -2060,6 +2080,7 @@
     if (state.search && state.search.fareType == null) state.search.fareType = p.fareType;
     state.lists = combinedOrSeparate(res.results);
     state.results = state.lists.combined.length ? state.lists.combined : [...(state.lists.ob || []), ...(state.lists.ib || [])];
+    if (state.airlinePick) state.results = state.results.filter((r) => String(airlineOf(r) || "").toUpperCase() === state.airlinePick);
     state.searchAt = Date.now();
     return state.results;
   }
