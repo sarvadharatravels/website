@@ -61,17 +61,18 @@
 body.sx-lock{overflow:hidden}
 @media (max-width:420px){.sx-med{width:56px;height:56px}@keyframes sxFly{0%{transform:translate(4px,6px) rotate(-6deg)}25%{transform:translate(55px,-26px) rotate(5deg)}50%{transform:translate(120px,2px) rotate(-4deg)}75%{transform:translate(185px,-24px) rotate(5deg)}100%{transform:translate(240px,6px) rotate(-6deg)}}}
 @media (prefers-reduced-motion:reduce){
-  .sx-med,.sx-cloud,.sx-trail i,.sx-letter,.sx-conf i,.sx-bar i{animation:none}
+  .sx-med,.sx-cloud,.sx-trail i,.sx-letter,.sx-conf i,.sx-bar i,.sx-portrait{animation:none}
   .sx-med{left:calc(50% - 33px)}
   .sx-done-sky .sx-med{left:50%}
   .sx-bar i{width:100%}
   .sx-tick circle,.sx-tick path{animation:none;stroke-dashoffset:0}
 }
 
-/* lifelike Sarathi hero (replaces the old flying medallion) */
+/* Host portrait while an enquiry is on its way. */
 .sx-hero{position:relative;height:170px;margin:-6px -6px 4px;border-radius:16px;overflow:hidden;display:flex;justify-content:center;align-items:flex-start;
   background:linear-gradient(180deg,#fff6df 0%,#f6e6bd 70%,#efd9a0 100%)}
-.sx-hero .sv-sar{--sar-h:300px;margin-top:-6px;flex:none}
+.sx-portrait{width:128px;height:128px;margin-top:20px;border-radius:50%;object-fit:cover;object-position:center 16%;border:3px solid var(--g);background:#fff;box-shadow:0 10px 24px rgba(122,31,43,.28);position:relative;z-index:1}
+.sx-send[data-state=done] .sx-portrait{animation:sxCheer 1.1s ease-in-out infinite}
 .sx-hero .sx-cloud{top:14%}
 .sx-hero .sx-conf{opacity:0;transition:opacity .3s}
 .sx-send[data-state=done] .sx-hero .sx-conf{opacity:1}

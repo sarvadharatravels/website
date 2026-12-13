@@ -13,26 +13,35 @@
   var VID = BASE + "../3d/sarathi/launch";
   var AJAX = "https://formsubmit.co/ajax/info@sarvadharatravels.in";
   var PHONE = "+91 99402 99543", TEL = "tel:+919940299543", WA = "https://wa.me/919940299543";
-  var root = null, slowTimer = 0, lastForm = null, sar = null;
-  function loadSarathi() {
-    if (window.SVSarathi || document.getElementById("sx-sarathi-js")) return;
-    var l = document.createElement("link"); l.rel = "stylesheet"; l.href = BASE + "sarathi/sarathi.css?v=2"; document.head.appendChild(l);
-    var s = document.createElement("script"); s.id = "sx-sarathi-js"; s.src = BASE + "sarathi/sarathi.js?v=2"; s.async = true;
-    s.onload = function () { if (root) mountSarathi(); };
-    document.head.appendChild(s);
-  }
-  function mountSarathi() {
-    if (sar || !window.SVSarathi || !root) return;
+  var root = null, slowTimer = 0, lastForm = null;
+  var PORTRAIT = "3d/sarathi/launch";
+  function mountPortrait() {
+    if (!root) return;
     var box = root.querySelector(".sx-hero");
-    if (box) sar = SVSarathi.mount(box, { act: "think" });
+    if (!box || box.querySelector(".sx-portrait")) return;
+    var el;
+    if (reduced) {
+      el = document.createElement("img");
+      el.src = PORTRAIT + ".jpg?v=guide1";
+    } else {
+      el = document.createElement("video");
+      el.muted = true;
+      el.defaultMuted = true;
+      el.loop = true;
+      el.autoplay = true;
+      el.playsInline = true;
+      el.setAttribute("muted", "");
+      el.setAttribute("playsinline", "");
+      el.poster = PORTRAIT + ".jpg?v=guide1";
+      el.src = PORTRAIT + ".mp4?v=guide1";
+    }
+    el.className = "sx-portrait";
+    el.setAttribute("aria-hidden", "true");
+    el.width = 128;
+    el.height = 128;
+    box.appendChild(el);
+    if (el.play) { var p = el.play(); if (p && p.catch) p.catch(function () {}); }
   }
-  function pose(state) {
-    if (!sar) return;
-    if (state === "sending") { sar.act("think"); sar.smile(false); }       // head tilts left and right while we wait
-    else if (state === "done") { sar.act("thumbs"); sar.smile(true); }      // smile + thumbs-up
-    else { sar.act("present"); sar.smile(false); }
-  }
-  (window.requestIdleCallback || function (f) { setTimeout(f, 900); })(loadSarathi);
 
   function isFS(form) {
     return form && form.tagName === "FORM" && /formsubmit\.co/.test(form.getAttribute("action") || "") && form.getAttribute("data-sx") !== "off";
@@ -66,7 +75,7 @@
       '<h2>Thank you! Enquiry received</h2><p>Our desk will call or WhatsApp you shortly.</p>' +
       '<div class="sx-ref" id="sxRef" hidden></div>' +
       '<div class="sx-act"><a class="alt" id="sxWa" href="' + WA + '">WhatsApp us</a><button type="button" id="sxClose">Close</button></div></div>' +
-      '<div class="sx-view v-error"><div class="sx-err" aria-hidden="true">🙏</div><h2>Sorry, we could not send it</h2>' +
+      '<div class="sx-view v-error"><div class="sx-err" aria-hidden="true">!</div><h2>Sorry, we could not send it</h2>' +
       '<p>Please try once more, or call us on <a href="' + TEL + '">' + PHONE + '</a> or message us on <a href="' + WA + '">WhatsApp</a>. Your details are still in the form.</p>' +
       '<div class="sx-act"><button type="button" id="sxRetry">Try again</button><button type="button" class="alt" id="sxClose2">Close</button></div></div>' +
       "</div>";
@@ -81,7 +90,7 @@
     ensure();
     root.hidden = false;
     root.setAttribute("data-state", state);
-    loadSarathi(); mountSarathi(); pose(state);
+    mountPortrait();
     document.body.classList.add("sx-lock");
     requestAnimationFrame(function () { root.classList.add("on"); });
     var vids = root.querySelectorAll("video");

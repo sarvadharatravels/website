@@ -123,12 +123,14 @@
     $("loading").classList.add("scanning");
     $("loadingText").textContent = text || "Sarathi is scanning the skies…";
     playGuide(mode || (/pay|razorpay|ccavenue/i.test(text || "") ? "pay" : /ticket|hold|book/i.test(text || "") ? "book" : "search"));
+    const face = $("loadingFace");
+    if (face && !reduced) { const p = face.play(); if (p && p.catch) p.catch(() => {}); }
     $("sarathi").classList.add("busy");
     $("sxPanel")?.classList.add("think");
   }
   function hideLoading() {
     $("loading").hidden = true;
-    [$("guideSarva"), $("guideDhara")].forEach((v) => { if (v) v.pause(); });
+    [$("guideSarva"), $("guideDhara"), $("loadingFace")].forEach((v) => { if (v) v.pause(); });
     $("loading").classList.remove("scanning");
     $("sxPanel")?.classList.remove("think");
     $("sarathi").classList.remove("busy");
@@ -1768,22 +1770,46 @@
   /* ---------- Sarathi ---------- */
   const SX = {
     login: `${greeting()}. I am Sarathi. Welcome to Sarvadhara Travels.`,
-    search: `${greeting()}. Watch the seal open into the gold arc — that is the Sarvadhara Path. Choose one way, return, or special return, then airports and dates.`,
-    results: "These are live fares. Use the gold chips to filter, then pick the flight that suits you.",
-    quote: "I have re-priced this fare. If the price changed, please read the amber note before you continue.",
-    ssr: "If TBO offers a seat map, start with a seat near the front or over the wing for an easier walk. Aisle seats are kind if you may need to move. Some special fares require a free meal or seat.",
-    pax: "Enter passenger details carefully. Children and infants need a date of birth. SpiceJet needs distinct names. I will check the rules before we book.",
-    review: "One last look at your journey. Next is the secure payment page.",
-    pay: "Here is your fare breakdown. Pay securely with Razorpay; your ticket is issued once the payment is confirmed.",
-    confirm: "Your journey is confirmed! Wishing you a wonderful trip. Go gently — Sarathi, for Sarvadhara.",
+    search: `${greeting()}. Choose one way, return, or special return. Pick From and To from the list, so you see the airport code, city and country, then set the dates. Open me for help with airlines, a return trip, or a booking you already hold.`,
+    results: "These are the fares for your search. If the airline you named is missing, choose All airlines. Back to search keeps your cities and dates. Then pick a flight.",
+    quote: "I have re-priced this fare with the airline. If the price changed, please read the note before you continue.",
+    ssr: "Seats, meals and bags follow this fare. Add only what you need. Some special fares already include a meal or a seat.",
+    pax: "Enter each passenger's name as it appears on the passport or ID. Children and infants need a date of birth. I will check the rules before we book.",
+    review: "One last look at the route, the passengers and the total. Next is payment. Pay only once.",
+    pay: "Check the fare breakdown, then pay once. The ticket is issued after payment is confirmed. If this page hesitates, do not pay again. WhatsApp the desk on +91 99402 99543.",
+    confirm: "Your journey is confirmed. Your PNR is on this page and in your email. To see it later, use Manage booking.",
   };
-  function sarathiSay(text) {
+  const SX_HELP = {
+    search: { text: "Choose From and To from the list, so the line shows the airport code, city and country. Set the departure date. For a return, set the return date too. All airlines shows every carrier for that search. Back to search on the next page keeps what you typed." },
+    airlines: { text: "Leave Airline on All airlines, or pick IndiGo, Air India, Air India Express, SpiceJet or Akasa Air. If that carrier has no flight for your date, I will say so. Choose All airlines to see the others." },
+    return: { text: "A return trip within India is issued as two tickets. I show the onward flight first. After it is confirmed, use Book another flight for the journey home. The back button returns to this search and keeps your cities and dates." },
+    manage: { text: "Already booked? Open Manage booking and keep your PNR and booking id ready.", link: { href: "manage-booking.html", label: "Manage booking" } },
+    contact: { text: "The desk is open 24×7. Call or WhatsApp +91 99402 99543, or email info@sarvadharatravels.in. For a grievance about our website or our booking process, ask for Mr Deepak. We acknowledge a complete grievance within 48 hours.", link: { href: "https://wa.me/919940299543", label: "WhatsApp the desk", external: true } },
+  };
+  function sarathiSay(text, link) {
     const log = $("sxLog");
+    if (!log) return;
     const m = document.createElement("div");
     m.className = "sx-m";
     m.textContent = text;
+    if (link && link.href && link.label) {
+      m.appendChild(document.createTextNode(" "));
+      const a = document.createElement("a");
+      a.href = link.href;
+      a.textContent = link.label;
+      if (link.external) { a.target = "_blank"; a.rel = "noopener"; }
+      m.appendChild(a);
+    }
     log.appendChild(m);
     log.scrollTop = log.scrollHeight;
+  }
+  function sarathiAnswer(key) {
+    const item = SX_HELP[key];
+    if (!item) return;
+    const panel = $("sxPanel");
+    if (panel) panel.hidden = false;
+    $("sxToggle")?.setAttribute("aria-expanded", "true");
+    sarathiSay(item.text, item.link);
   }
   function sarathiFor(step) {
     if (step === "confirm" && state.group && !state.group.ok) { sarathiSay(state.group.error); return; }
@@ -2753,7 +2779,7 @@
         const step = document.querySelector(".step:not([hidden])")?.dataset.step;
         if (!step || step === "login" || step === "confirm") return;
         nudged = true;
-        sarathiSay("I am still here if you would like a hand with this folio. Take your time — there is no rush.");
+        sarathiSay("I am still here. I can walk you through the search, the airlines, or a return trip. Take your time.");
         $("sxPanel").hidden = false;
         $("sxToggle").setAttribute("aria-expanded", "true");
       }, 50000);
@@ -3055,12 +3081,39 @@
         $("confirmErr").textContent = res.ok ? "The hold was released (or a cancel request was sent)." : (res.error || "Could not release.");
       } catch (err) { hideLoading(); $("confirmErr").textContent = err.message; }
     });
+    const face = document.querySelector("#sxToggle .sx-face");
+    if (face && !face.dataset.ready) {
+      face.dataset.ready = "1";
+      const img = document.createElement("img");
+      img.src = "3d/sarathi/launch.jpg?v=guide1";
+      img.alt = "";
+      img.width = 62;
+      img.height = 62;
+      face.appendChild(img);
+      if (!reduced) {
+        const v = document.createElement("video");
+        v.muted = true;
+        v.defaultMuted = true;
+        v.loop = true;
+        v.autoplay = true;
+        v.playsInline = true;
+        v.setAttribute("muted", "");
+        v.setAttribute("playsinline", "");
+        v.poster = "3d/sarathi/launch.jpg?v=guide1";
+        v.src = "3d/sarathi/launch.mp4?v=guide1";
+        v.addEventListener("error", () => v.remove());
+        face.appendChild(v);
+        const p = v.play();
+        if (p && p.catch) p.catch(() => {});
+      }
+    }
     $("sxToggle").addEventListener("click", () => {
       const open = $("sxPanel").hidden;
       $("sxPanel").hidden = !open;
       $("sxToggle").setAttribute("aria-expanded", String(open));
     });
     $("sxClose").addEventListener("click", () => { $("sxPanel").hidden = true; $("sxToggle").setAttribute("aria-expanded", "false"); });
+    document.querySelectorAll("[data-sx]").forEach((b) => b.addEventListener("click", () => sarathiAnswer(b.dataset.sx)));
     bindSarathiMotion();
     bindIdleNudge();
     bindExitIntent();

@@ -9,7 +9,7 @@
   <meta name="theme-color" content="#7A1F2B" />
   <meta name="tbo-api" content="https://sarvadhara-tbo-uat.sarvadhara.workers.dev/api" />
   <link rel="icon" href="https://sarvadharatravels.in/favicon.ico" />
-  <link rel="stylesheet" href="assets/tbo-uat/tbo-uat.css?v=live28" />
+  <link rel="stylesheet" href="assets/tbo-uat/tbo-uat.css?v=live29" />
 </head>
 <body>
   <a class="skip" href="#main">Skip to booking</a>
@@ -235,10 +235,12 @@
   </main>
 
   <div class="loading" id="loading" hidden>
-    <div class="scan" aria-hidden="true">
-      <svg class="scan-arc" viewBox="0 0 200 80" width="200" height="80" focusable="false"><path class="scan-line" d="M10 70 C 60 -10, 140 -10, 190 70" fill="none" stroke="#c9a24d" stroke-width="2.4" stroke-linecap="round"/><circle class="scan-dot" r="5" fill="#7A1F2B"/></svg>
-      <div class="radar"></div>
-    </div>
+    <figure class="guide" id="loadingGuide">
+      <video id="loadingFace" muted loop playsinline preload="none" poster="3d/sarathi/launch.jpg?v=guide1">
+        <source src="3d/sarathi/launch.mp4?v=guide1" type="video/mp4" />
+      </video>
+      <figcaption>Sarathi</figcaption>
+    </figure>
     <p id="loadingText">Sarathi is scanning the skies…</p>
   </div>
 
@@ -276,6 +278,13 @@
         <button type="button" class="sx-x" id="sxClose" aria-label="Close Sarathi">×</button>
       </header>
       <div class="sx-log" id="sxLog" aria-live="polite"></div>
+      <div class="sx-asks">
+        <button type="button" data-sx="search">How to search</button>
+        <button type="button" data-sx="airlines">Airlines</button>
+        <button type="button" data-sx="return">Return trip</button>
+        <button type="button" data-sx="manage">Manage booking</button>
+        <button type="button" data-sx="contact">Contact the desk</button>
+      </div>
     </div>
   </aside>
 
@@ -288,6 +297,6 @@
   </div>
   <div class="exit-veil" id="exitVeil" hidden></div>
   <script src="assets/airports.js?v=13"></script>
-  <script src="assets/tbo-uat/tbo-uat.js?v=live29"></script>
+  <script src="assets/tbo-uat/tbo-uat.js?v=live30"></script>
 </body>
 </html>

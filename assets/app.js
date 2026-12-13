@@ -1143,6 +1143,34 @@ function sarathiAutoLink(text) {
 
 const SARATHI_FAQS = [
 {
+    keys: ["manage booking", "my booking", "existing booking", "booking id", "my ticket", "pnr"],
+    reply: `To see a ticket you already hold, open <a href="manage-booking.html">Manage booking</a> and keep your PNR and booking id ready. You can also call ${SARATHI_TEL_A} or message ${SARATHI_WA_A}.`,
+  },
+{
+    keys: ["grievance", "complaint", "complain", "deepak", "officer"],
+    reply: `For a grievance about our website or our booking process, write to the Grievance Officer, Mr Deepak, at ${SARATHI_MAIL_A}, or call or WhatsApp ${SARATHI_TEL_A}. The desk is open 24×7. We acknowledge a complete grievance within 48 hours and aim to resolve it within one month. A complaint about the airline, hotel or courier itself still goes to that supplier. We will assist you with their process.`,
+  },
+{
+    keys: ["24x7", "24 7", "opening hours", "hours", "timings", "timing"],
+    reply: `The desk is open 24×7 by phone and WhatsApp on ${SARATHI_TEL_A}, and by email at ${SARATHI_MAIL_A}. Service area: Chennai, Tamil Nadu, India.`,
+  },
+{
+    keys: ["indigo", "spicejet", "akasa", "air india", "air india express", "airline", "airlines", "6e"],
+    reply: `On the <a href="flights.html">flight search</a>, leave Airline on All airlines to see every carrier the desk returns for that route and date. You can also pick IndiGo, Air India, Air India Express, SpiceJet or Akasa Air. If that airline has no flight for your search, the page says so. Choose All airlines to see the others.`,
+  },
+{
+    keys: ["return trip", "round trip", "roundtrip", "one way", "special return"],
+    reply: `A return trip within India is issued as two tickets. Search the onward flight first. After it is confirmed, use Book another flight for the return. From the results, Back to search keeps your cities and dates. The search is on the <a href="flights.html">flight page</a>.`,
+  },
+{
+    keys: ["baggage", "luggage", "cabin bag", "seat", "meal", "meals"],
+    reply: `Baggage, seats and meals follow the airline fare you pick. The fare page shows what is included before you pay. For a special meal or an extra bag, message ${SARATHI_WA_A} with the route and date.`,
+  },
+{
+    keys: ["car", "cab", "taxi", "rental", "driver"],
+    reply: `We arrange car rentals with a driver. Share the city, date and how many people on ${SARATHI_WA_A} and the desk will quote you. I do not keep a fixed rate here.`,
+  },
+{
     keys: ["cancel", "cancellation", "refund", "rebook", "reschedule", "date change"],
     reply: `Write to SARVADHARA TRAVELS at ${SARATHI_MAIL_A} and we will respond to you shortly. Refunds and changes follow the airline's fare rules. Sarvadhara Travels acts only as a booking agent and will assist you with the airline's process.`,
   },
@@ -1180,7 +1208,7 @@ const SARATHI_FAQS = [
   },
 {
     keys: ["hello", "hi", "hey", "namaste", "vanakkam"],
-    reply: "Namaste — I'm Sarathi, your journey guide for SARVADHARA TRAVELS. Ask about Flights, Visa & Passport, Holidays, Export & Import, or Contact. I'm an on-site assistant, not a human.",
+    reply: "I am Sarathi, your journey guide for Sarvadhara Travels. Ask about flights, a booking you already hold, visa, holidays, courier, or the desk. I answer from this website. I am not a person.",
   },
 ];
 
@@ -1192,7 +1220,11 @@ function wireSarathi() {
   const msgs = document.getElementById("sarathiMsgs");
   const input = document.getElementById("sarathiInput");
   const send = document.getElementById("sarathiSend");
-  const chips = root.querySelectorAll(".sarathi-chip");
+  function sarathiHello() {
+    const h = new Date().getHours();
+    const g = h < 5 ? "Hello" : h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+    return g + " — I am Sarathi, your journey guide for Sarvadhara Travels. Ask about flights, a booking you already hold, visa, holidays, courier, or the desk. I answer from this website. I am not a person.";
+  }
   const panelEl = root.querySelector(".sarathi-panel");
   const mediaBase = "3d/sarathi/";
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -1344,7 +1376,7 @@ function wireSarathi() {
     fab.setAttribute("aria-expanded", "true");
     if (!msgs.dataset.greeted) {
       playGreet();
-      addBubble("Namaste — I'm Sarathi, your journey guide. I answer from our website FAQs. I'm not a human. Pick a topic or type a question.", "bot");
+      addBubble(sarathiHello() + " Pick a topic or type a question.", "bot");
       msgs.dataset.greeted = "1";
     } else if (greetVid && greetVid.paused && greetVid.currentTime > 0 && greetVid.currentTime < greetVid.duration - 0.05) {
       greetVid.muted = !canPlaySound();
@@ -1497,6 +1529,10 @@ function wireSarathi() {
       addBubble("Of course. Leave your number and the reason below, and our desk will call or WhatsApp you.", "bot");
       return;
     }
+    if (/^(hi|hello|hey|namaste|vanakkam|good morning|good evening|good afternoon)[.! ]*$/.test(q.toLowerCase())) {
+      addBubble(sarathiHello(), "bot");
+      return;
+    }
     const ans = matchFaq(q);
     if (ans) addBubble(ans, "bot");
     else startLead(q);
@@ -1516,7 +1552,16 @@ function wireSarathi() {
     });
   }
 
-  chips.forEach((chip) => {
+  const chipRow = root.querySelector(".sarathi-chips");
+  if (chipRow && !chipRow.querySelector('[data-q="Manage booking"]')) {
+    const extra = document.createElement("button");
+    extra.type = "button";
+    extra.className = "sarathi-chip";
+    extra.dataset.q = "Manage booking";
+    extra.textContent = "Manage booking";
+    chipRow.appendChild(extra);
+  }
+  root.querySelectorAll(".sarathi-chip").forEach((chip) => {
     chip.addEventListener("click", () => {
       openPanel();
       handleUser(chip.dataset.q || chip.textContent.trim());
