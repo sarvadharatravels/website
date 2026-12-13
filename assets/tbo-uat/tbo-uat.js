@@ -890,11 +890,8 @@
   }
 
   function renderResults() {
-    const { combined } = state.lists || { combined: state.results };
-    let list = combined && combined.length ? combined : state.results;
-    list = applyFilters(list);
-    const groups = groupResults(list);
-    $("resultsTitle").textContent = `${groups.length} flight${groups.length === 1 ? "" : "s"} found`;
+    const lists = state.lists || { combined: state.results || [], ob: [], ib: [] };
+    const split = !(lists.combined && lists.combined.length) && lists.ob && lists.ob.length && lists.ib && lists.ib.length;
     const s = state.search || {};
     $("resultsLead").textContent = routeLabel(s) + " · " + datesLabel(s) + " · " + paxSummary(s);
     if (state.returnNote) $("resultsLead").textContent += " — " + state.returnNote;
@@ -905,6 +902,33 @@
       ["refundable", "Refundable"],
       ["morning", "Morning departures"],
     ].map(([k, l]) => `<button type="button" class="${state.filters[k] ? "on" : ""}" data-filter="${k}">${l}</button>`).join("");
+    if (split) {
+      const obGroups = groupResults(applyFilters(lists.ob));
+      const ibGroups = groupResults(applyFilters(lists.ib));
+      state.viewGroups = obGroups.concat(ibGroups);
+      state.selIdx = state.viewGroups.map(() => 0);
+      state.viewList = state.viewGroups.map((g) => g[0]);
+      $("resultsTitle").textContent = `${state.viewGroups.length} flight${state.viewGroups.length === 1 ? "" : "s"} found`;
+      if (!state.viewGroups.length) {
+        $("resultList").innerHTML = `<p class="lead">No flights match these filters. Try clearing a chip, or search again.</p>`;
+        return;
+      }
+      let n = 0;
+      const block = (title, groups) => {
+        let html = `<h3 class="leg-head">${esc(title)}</h3>`;
+        if (!groups.length) html += `<p class="lead">No flights match these filters.</p>`;
+        groups.forEach((g) => { html += renderCard(g[0], n, n, { fares: g, sel: 0 }); n += 1; });
+        return html;
+      };
+      const retWhen = s.ret || (state.lastSearchPayload && state.lastSearchPayload.returnDate) || "";
+      $("resultList").innerHTML = block("Onward · " + (s.origin || "") + " → " + (s.dest || ""), obGroups)
+        + block("Return · " + (s.dest || "") + " → " + (s.origin || "") + (retWhen ? " · " + retWhen : "") + " · second ticket", ibGroups);
+      return;
+    }
+    let list = lists.combined && lists.combined.length ? lists.combined : state.results;
+    list = applyFilters(list);
+    const groups = groupResults(list);
+    $("resultsTitle").textContent = `${groups.length} flight${groups.length === 1 ? "" : "s"} found`;
     if (!groups.length) {
       $("resultList").innerHTML = `<p class="lead">No flights match these filters. Try clearing a chip, or search again.</p>`;
       return;
@@ -1900,6 +1924,38 @@
     note.hidden = !FARE_TYPE_NOTES[v];
   }
 
+  // Cabin codes follow the supplier: 1 all, 2 economy, 3 premium economy, 4 business, 6 first.
+  function cabinWanted() {
+    const c = Number((state.search && state.search.cabin) || (state.lastSearchPayload && state.lastSearchPayload.cabin) || 1);
+    return { 2: "economy", 3: "premium", 4: "business", 5: "business", 6: "first" }[c] || "";
+  }
+  function keepFare(r) {
+    if (state.airlinePick && String(airlineOf(r) || "").toUpperCase() !== state.airlinePick) return false;
+    const want = cabinWanted();
+    if (want && cabinOf(r) !== want) return false;
+    return true;
+  }
+  function rememberSearch(payload, echoed) {
+    const s = Object.assign({}, payload, echoed || {});
+    if (!s.dep) s.dep = payload.depart || "";
+    if (payload.returnDate && !s.ret) s.ret = payload.returnDate;
+    if (!s.legs && payload.legs) s.legs = payload.legs;
+    if (payload.fareType != null) s.fareType = payload.fareType;
+    s.cabin = payload.cabin;
+    return s;
+  }
+  function narrowLists() {
+    const keep = (list) => (list || []).filter(keepFare);
+    const L = state.lists || { combined: [], ob: [], ib: [] };
+    if (L.combined && L.combined.length) state.lists = { combined: keep(L.combined), ob: [], ib: [] };
+    else state.lists = { combined: [], ob: keep(L.ob), ib: keep(L.ib) };
+    const next = state.lists;
+    state.results = next.combined.length ? next.combined : [...next.ob, ...next.ib];
+    state.returnNote = next.ob.length && next.ib.length
+      ? "Onward and return are two separate tickets. Book the onward flight first. After it is confirmed, choose Book another flight for the return."
+      : "";
+  }
+
   /* ---------- wiring ---------- */
   async function onSearch(ev) {
     ev.preventDefault();
@@ -1949,16 +2005,8 @@
     sarathiSay("Sarathi is scanning the skies for this route. A moment, please.");
     try {
       let res = await api("/search", payload);
-      let usedPayload = payload;
+      const usedPayload = payload;
       state.returnNote = "";
-      // Live: when airlines price each way separately (domestic return), one card would buy only one way.
-      // Search the onward flight as one-way and ask the customer to book the return as a second booking.
-      if (state.live && res && res.ok && Number(payload.journeyType) === 2 && Array.isArray(res.results) && res.results.length >= 2 && Array.isArray(res.results[0]) && Array.isArray(res.results[1])) {
-        const retDate = payload.returnDate;
-        usedPayload = Object.assign({}, payload, { journeyType: 1, returnDate: "" });
-        res = await api("/search", usedPayload);
-        state.returnNote = "Return trips within India are issued as two separate tickets. Book this onward flight first; after it is confirmed, choose Book another flight to book your return " + payload.dest + " to " + payload.origin + (retDate ? " on " + retDate : "") + ".";
-      }
       // Multi-city must come back as one ticket for all flights; if the airlines price each flight separately, say so.
       if (res && res.ok && Number(payload.journeyType) === 3 && Array.isArray(res.results) && res.results.length >= 2 && Array.isArray(res.results[0]) && Array.isArray(res.results[1])) {
         hideLoading();
@@ -1969,18 +2017,15 @@
       if (!res.ok) { $("searchErr").textContent = res.error || "Search failed."; if (res.paxLimit) syncPax(null, res.error); if (res.timeout) sarathiSay("The search timed out. Try a slightly different date."); return; }
       state.lastSearchPayload = usedPayload;
       state.searchAt = Date.now();
-      state.search = res.search || payload;
-      if (state.search.fareType == null) state.search.fareType = payload.fareType;
+      state.search = rememberSearch(payload, res.search);
       state.filters.corporate = String(payload.fareType) === "corporate";
+      state.filters.direct = !!payload.direct;
       state.pax = [];
       state.group = null; state.payRef = null;
       state.lists = combinedOrSeparate(res.results);
-      state.results = state.lists.combined.length ? state.lists.combined : [...(state.lists.ob||[]), ...(state.lists.ib||[])];
-      const allCount = state.results.length;
-      if (airlinePick) {
-        state.results = state.results.filter((r) => String(airlineOf(r) || "").toUpperCase() === airlinePick);
-        state.lists = { combined: state.results, ob: [], ib: [] };
-      }
+      const rawList = state.lists.combined.length ? state.lists.combined : [...(state.lists.ob || []), ...(state.lists.ib || [])];
+      const allCount = rawList.length;
+      narrowLists();
       if (res.traceAt) startTraceClock(res.traceAt, res.traceTtlMs);
       if (!state.results.length) {
         const d = payload.depart;
@@ -1994,11 +2039,14 @@
         }
         const niceDate = (iso) => prettyWhen(whenParts(iso + "T12:00")) || iso;
         const airlineName = { "6E": "IndiGo", AI: "Air India", IX: "Air India Express", SG: "SpiceJet", QP: "Akasa Air" }[airlinePick];
+        const cabinName = { 2: "Economy", 3: "Premium economy", 4: "Business", 6: "First" }[Number(payload.cabin)];
         let html;
         if (airlineName && allCount) {
           html = airlineName + " has no flights for this search. Choose All airlines to see the other carriers.";
+        } else if (cabinName && allCount) {
+          html = cabinName + " has no flights for this search. Choose All cabins to see the other cabins.";
         } else if (next.length) {
-          html = "I could not find flights for that search.";
+          html = (cabinName ? "No " + cabinName + " flights for that search." : "I could not find flights for that search.");
           const buttons = next.map((iso) => '<button type="button" class="text-btn alt-date" data-date="' + esc(iso) + '">' + esc(niceDate(iso)) + "</button>");
           const last = buttons.pop();
           html += " You could try " + (buttons.length ? buttons.join(", ") + " or " + last : last) + ".";
@@ -2074,11 +2122,10 @@
       const res = await api("/search", p);
       hideLoading();
       if (!res.ok || !Array.isArray(res.results)) { $("searchErr").textContent = "Please search again to see fresh fares."; showStep("search"); return; }
-      state.search = res.search || state.search;
-      if (state.search && state.search.fareType == null) state.search.fareType = p.fareType;
+      state.search = rememberSearch(p, res.search);
       state.lists = combinedOrSeparate(res.results);
-      state.results = state.lists.combined.length ? state.lists.combined : [...(state.lists.ob || []), ...(state.lists.ib || [])];
-      if (state.airlinePick) state.results = state.results.filter((r) => String(airlineOf(r) || "").toUpperCase() === state.airlinePick);
+      state.filters.direct = !!p.direct;
+      narrowLists();
       state.searchAt = Date.now();
       if (!state.results.length) { $("searchErr").textContent = "Please search again to see fresh fares."; showStep("search"); return; }
       renderResults();
@@ -2102,11 +2149,10 @@
     if (!p) return null;
     const res = await api("/search", p);
     if (!res || !res.ok || !Array.isArray(res.results)) return null;
-    state.search = res.search || state.search;
-    if (state.search && state.search.fareType == null) state.search.fareType = p.fareType;
+    state.search = rememberSearch(p, res.search);
     state.lists = combinedOrSeparate(res.results);
-    state.results = state.lists.combined.length ? state.lists.combined : [...(state.lists.ob || []), ...(state.lists.ib || [])];
-    if (state.airlinePick) state.results = state.results.filter((r) => String(airlineOf(r) || "").toUpperCase() === state.airlinePick);
+    state.filters.direct = !!p.direct;
+    narrowLists();
     state.searchAt = Date.now();
     return state.results;
   }
