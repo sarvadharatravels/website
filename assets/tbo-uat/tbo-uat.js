@@ -911,6 +911,7 @@
       $("resultsTitle").textContent = `${state.viewGroups.length} flight${state.viewGroups.length === 1 ? "" : "s"} found`;
       if (!state.viewGroups.length) {
         $("resultList").innerHTML = `<p class="lead">No flights match these filters. Try clearing a chip, or search again.</p>`;
+        updateFareAlert();
         return;
       }
       let n = 0;
@@ -923,6 +924,7 @@
       const retWhen = s.ret || (state.lastSearchPayload && state.lastSearchPayload.returnDate) || "";
       $("resultList").innerHTML = block("Onward · " + (s.origin || "") + " → " + (s.dest || ""), obGroups)
         + block("Return · " + (s.dest || "") + " → " + (s.origin || "") + (retWhen ? " · " + retWhen : "") + " · second ticket", ibGroups);
+      updateFareAlert();
       return;
     }
     let list = lists.combined && lists.combined.length ? lists.combined : state.results;
@@ -930,13 +932,41 @@
     const groups = groupResults(list);
     $("resultsTitle").textContent = `${groups.length} flight${groups.length === 1 ? "" : "s"} found`;
     if (!groups.length) {
+      state.viewGroups = [];
       $("resultList").innerHTML = `<p class="lead">No flights match these filters. Try clearing a chip, or search again.</p>`;
+      updateFareAlert();
       return;
     }
     state.viewGroups = groups;
     state.selIdx = groups.map(() => 0);
     state.viewList = groups.map((g) => g[0]);
     $("resultList").innerHTML = groups.map((g, i) => renderCard(g[0], i, i, { fares: g, sel: 0 })).join("");
+    updateFareAlert();
+  }
+  function lowestShown() {
+    let low = 0;
+    (state.viewGroups || []).forEach((g) => {
+      const n = Math.round(resTotal(g[0]));
+      if (n > 0 && (!low || n < low)) low = n;
+    });
+    return low;
+  }
+  function updateFareAlert() {
+    const box = $("fareAlertForm");
+    if (!box) return;
+    const low = lowestShown();
+    const s = state.search || {};
+    const key = routeLabel(s) + "|" + datesLabel(s) + "|" + low;
+    box.hidden = !(low > 0);
+    const lead = $("fareAlertLead");
+    if (lead && low > 0) lead.textContent = "Lowest fare on this list is " + inr(low) + ". Leave your WhatsApp number. The desk will message you if a similar fare drops.";
+    if (box.dataset.key !== key) {
+      box.dataset.key = key;
+      const btn = box.querySelector("button");
+      if (btn) btn.disabled = false;
+      const msg = $("fareAlertMsg");
+      if (msg) msg.textContent = "";
+    }
   }
 
   // "More fares": side-by-side comparison of every fare type for one flight.
@@ -3002,6 +3032,50 @@
     });
     $("logoutBtn").addEventListener("click", async () => { await api("/logout", {}); state.user = null; showStep("login"); });
     $("searchForm").addEventListener("submit", onSearch);
+    const fareAlertForm = $("fareAlertForm");
+    if (fareAlertForm) fareAlertForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const msg = $("fareAlertMsg");
+      const btn = fareAlertForm.querySelector("button");
+      const fd = new FormData(fareAlertForm);
+      const phone = String(fd.get("phone") || "").trim();
+      const digits = phone.replace(/\D/g, "");
+      if (digits.length < 10) { msg.textContent = "Enter a WhatsApp number with at least 10 digits."; return; }
+      const target = Number(String(fd.get("target") || "").replace(/[^\d]/g, "") || 0);
+      const low = lowestShown();
+      const s = state.search || {};
+      const p = state.lastSearchPayload || {};
+      const cabinLabel = { 1: "All cabins", 2: "Economy", 3: "Premium economy", 4: "Business", 6: "First" }[Number(p.cabin || s.cabin || 1)] || "All cabins";
+      msg.textContent = "Sending your fare alert to the desk…";
+      if (btn) btn.disabled = true;
+      const body = new FormData();
+      body.set("enquiry_type", "Fare alert");
+      body.set("phone", phone);
+      body.set("route", routeLabel(s));
+      body.set("dates", datesLabel(s));
+      body.set("passengers", paxSummary(s));
+      body.set("cabin", cabinLabel);
+      body.set("airline", state.airlinePick || "All airlines");
+      body.set("lowest_fare_inr", low ? String(low) : "");
+      body.set("alert_below_inr", target ? String(target) : "any drop");
+      body.set("_subject", "Fare alert — Sarvadhara Travels");
+      body.set("_captcha", "false");
+      body.set("_template", "table");
+      body.set("_honey", "");
+      try {
+        const res = await fetch("https://formsubmit.co/ajax/info@sarvadharatravels.in", {
+          method: "POST",
+          headers: { Accept: "application/json" },
+          body,
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || data.success === "false") throw new Error(data.message || "Could not reach the desk just now.");
+        msg.textContent = "Fare alert set. The desk will WhatsApp you if this fare drops.";
+      } catch (err) {
+        if (btn) btn.disabled = false;
+        msg.textContent = (err && err.message) || "Could not send just now. You can WhatsApp the desk on 99402 99543.";
+      }
+    });
     $("filters").addEventListener("click", (e) => {
       const b = e.target.closest("[data-filter]");
       if (!b) return;

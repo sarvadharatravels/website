@@ -9,7 +9,7 @@
   <meta name="theme-color" content="#7A1F2B" />
   <meta name="tbo-api" content="https://sarvadhara-tbo-uat.sarvadhara.workers.dev/api" />
   <link rel="icon" href="https://sarvadharatravels.in/favicon.ico" />
-  <link rel="stylesheet" href="assets/tbo-uat/tbo-uat.css?v=live30" />
+  <link rel="stylesheet" href="assets/tbo-uat/tbo-uat.css?v=live31" />
 </head>
 <body>
   <a class="skip" href="#main">Skip to booking</a>
@@ -157,6 +157,20 @@
         <div class="filters" id="filters" role="group" aria-label="Smart filters"></div>
       </div>
       <div id="resultList" class="result-list"></div>
+      <form class="fare-alert" id="fareAlertForm" hidden>
+        <p class="eyebrow">Fare alert</p>
+        <p class="lead" id="fareAlertLead">Leave your WhatsApp number. The desk will message you if a similar fare drops.</p>
+        <div class="fare-alert-row">
+          <label>WhatsApp number
+            <input name="phone" type="tel" inputmode="tel" autocomplete="tel" required placeholder="10-digit mobile" />
+          </label>
+          <label>Alert me below ₹
+            <input name="target" inputmode="numeric" placeholder="Optional" />
+          </label>
+          <button type="submit" class="ghost">Set fare alert</button>
+        </div>
+        <p class="form-err" id="fareAlertMsg" aria-live="polite"></p>
+      </form>
       <p class="form-err" id="resultsErr" aria-live="polite"></p>
       <div class="actions">
         <button type="button" class="ghost" data-go="search">Back to search</button>
@@ -298,6 +312,6 @@
   </div>
   <div class="exit-veil" id="exitVeil" hidden></div>
   <script src="assets/airports.js?v=13"></script>
-  <script src="assets/tbo-uat/tbo-uat.js?v=live31"></script>
+  <script src="assets/tbo-uat/tbo-uat.js?v=live32"></script>
 </body>
 </html>

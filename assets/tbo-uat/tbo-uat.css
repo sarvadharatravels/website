@@ -161,6 +161,12 @@ label input:focus,label select:focus,label textarea:focus{border-color:var(--gol
 @keyframes sxRing{from{transform:scale(.85);opacity:.9}to{transform:scale(1.45);opacity:0}}
 .sx-face{position:absolute;inset:0;display:block;width:auto;height:auto;margin:0;border-radius:50%;overflow:hidden;background:#f4e6c3}
 .sx-face img,.sx-face video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 16%;border-radius:50%;display:block}
+.fare-alert{margin:16px 0;padding:14px 16px;border:1px solid var(--gold);border-radius:14px;background:#fffaf0;display:grid;gap:8px}
+.fare-alert[hidden]{display:none!important}
+.fare-alert .lead{margin:0}
+.fare-alert-row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+.fare-alert-row label{flex:1;min-width:160px;margin:0}
+.fare-alert-row .ghost{min-height:42px}
 .leg-head{margin:18px 0 10px;font:800 .95rem var(--font);color:var(--maroon)}
 .leg-head:first-child{margin-top:0}
 .sx-asks{display:flex;flex-wrap:wrap;gap:6px;padding:8px 12px 12px;border-top:1px solid var(--line)}
