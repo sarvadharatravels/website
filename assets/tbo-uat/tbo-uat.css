@@ -32,7 +32,11 @@ button{cursor:pointer}
 .timeline li.on{color:var(--maroon)}
 .timeline li.on b i,.timeline li.done b i{transform:scaleX(1)}
 .timeline li.done{color:var(--gold-deep)}
-.top-actions{display:flex;align-items:center;gap:10px}
+.top-actions{display:flex;align-items:center;gap:10px;margin-left:auto}
+.svc-menu{position:fixed;top:68px;right:max(16px,4vw);z-index:40;min-width:230px;padding:8px;border-radius:16px;border:1px solid var(--gold);background:var(--paper);box-shadow:var(--shadow)}
+.svc-menu[hidden]{display:none!important}
+.svc-menu a{display:block;padding:11px 14px;border-radius:10px;text-decoration:none;font:700 .92rem var(--font);color:var(--maroon)}
+.svc-menu a:hover,.svc-menu a[aria-current=page]{background:rgba(201,162,77,.16)}
 .trace-chip{font-size:.72rem;color:var(--maroon);border:1px solid var(--gold);border-radius:99px;padding:4px 10px;background:#fff}
 .text-btn,.ghost{background:none;border:1px solid var(--line);border-radius:99px;padding:8px 14px;font-weight:700;font-size:.82rem;color:var(--ink-soft)}
 .ghost:hover,.text-btn:hover{border-color:var(--maroon);color:var(--maroon)}

@@ -9,7 +9,7 @@
   <meta name="theme-color" content="#7A1F2B" />
   <meta name="tbo-api" content="https://sarvadhara-tbo-uat.sarvadhara.workers.dev/api" />
   <link rel="icon" href="https://sarvadharatravels.in/favicon.ico" />
-  <link rel="stylesheet" href="assets/tbo-uat/tbo-uat.css?v=live32" />
+  <link rel="stylesheet" href="assets/tbo-uat/tbo-uat.css?v=live33" />
 </head>
 <body>
   <a class="skip" href="#main">Skip to booking</a>
@@ -24,10 +24,21 @@
       <span>Sarvadhara <small>Travels · Flights</small></span>
     </a>
     <div class="top-actions">
-      <a class="manage-link" href="manage-booking.html" style="color:var(--maroon);font-weight:700;text-decoration:none;margin-right:10px">Manage booking</a>
+      <button type="button" class="text-btn svc-btn" id="svcBtn" aria-expanded="false" aria-controls="svcMenu">Services</button>
       <button type="button" class="text-btn" id="logoutBtn" hidden>Sign out</button>
     </div>
   </header>
+  <nav class="svc-menu" id="svcMenu" hidden aria-label="Services">
+    <a href="flights.html" aria-current="page">Flights</a>
+    <a href="manage-booking.html">Manage booking</a>
+    <a href="index.html#hotels">Hotels</a>
+    <a href="index.html#holidays">Holidays &amp; Tours</a>
+    <a href="index.html#car-rentals">Car Rentals</a>
+    <a href="index.html#visa">Passport &amp; Visa</a>
+    <a href="courier.html">Courier</a>
+    <a href="export-import.html">Export &amp; Import</a>
+    <a href="contact.html">About &amp; contact</a>
+  </nav>
 
   <main id="main">
     <section class="step" id="step-login" data-step="login" hidden>
@@ -300,5 +311,25 @@
   <script src="assets/airports.js?v=13"></script>
   <script src="assets/tbo-uat/tbo-uat.js?v=live33"></script>
   <script src="assets/sv-insights.js?v=1128p"></script>
+  <script>
+  (function () {
+    var btn = document.getElementById("svcBtn");
+    var menu = document.getElementById("svcMenu");
+    if (!btn || !menu) return;
+    function shut() { menu.hidden = true; btn.setAttribute("aria-expanded", "false"); }
+    btn.addEventListener("click", function (e) {
+      e.stopPropagation();
+      var open = menu.hidden;
+      menu.hidden = !open;
+      btn.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+    document.addEventListener("click", function (e) {
+      if (e.target.closest && e.target.closest("#svcMenu,#svcBtn")) return;
+      shut();
+    });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") shut(); });
+    menu.addEventListener("click", function (e) { if (e.target.closest && e.target.closest("a")) shut(); });
+  })();
+  </script>
 </body>
 </html>
