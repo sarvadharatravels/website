@@ -3129,28 +3129,14 @@
       } catch (err) { hideLoading(); $("confirmErr").textContent = err.message; }
     });
     const face = document.querySelector("#sxToggle .sx-face");
-    if (face && !face.dataset.ready) {
-      face.dataset.ready = "1";
-      const img = document.createElement("img");
-      img.src = "3d/sarathi/launch.jpg?v=guide1";
-      img.alt = "";
-      img.width = 62;
-      img.height = 62;
-      face.appendChild(img);
-      if (!reduced) {
-        const v = document.createElement("video");
-        v.muted = true;
-        v.defaultMuted = true;
-        v.loop = true;
-        v.autoplay = true;
-        v.playsInline = true;
-        v.setAttribute("muted", "");
-        v.setAttribute("playsinline", "");
-        v.poster = "3d/sarathi/launch.jpg?v=guide1";
-        v.src = "3d/sarathi/launch.mp4?v=guide1";
-        v.addEventListener("error", () => v.remove());
-        face.appendChild(v);
-        const p = v.play();
+    const faceVid = face && face.querySelector("video");
+    if (faceVid) {
+      const showFace = () => faceVid.classList.add("is-on");
+      faceVid.addEventListener("playing", showFace);
+      faceVid.addEventListener("error", () => faceVid.remove());
+      if (reduced) faceVid.remove();
+      else {
+        const p = faceVid.play();
         if (p && p.catch) p.catch(() => {});
       }
     }

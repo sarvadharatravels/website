@@ -40,7 +40,7 @@ const panel=el(`<section class="sx-panel" role="dialog" aria-label="Sarathi AI a
 document.body.append(orb,tip,panel);
 const log=panel.querySelector('.sx-log'),chips=panel.querySelector('.sx-chips'),inp=panel.querySelector('input');
 const launchVid=orb.querySelector('video'),greet=panel.querySelector('.sx-greet'),muteBtn=panel.querySelector('.sx-mute');
-if(launchVid){launchVid.muted=true;launchVid.defaultMuted=true;launchVid.playsInline=true;launchVid.poster=base+'launch.jpg?v=guide1';src('launch',launchVid,types);launchVid.play().catch(()=>{})}
+if(launchVid){launchVid.muted=true;launchVid.defaultMuted=true;launchVid.playsInline=true;launchVid.poster=base+'launch.jpg?v=guide1';src('launch',launchVid,types);launchVid.addEventListener('playing',()=>launchVid.classList.add('is-on'));launchVid.addEventListener('error',()=>launchVid.remove());launchVid.play().catch(()=>{})}
 FAQ.filter(f=>f.chip).forEach(f=>{const b=document.createElement('button');b.type='button';b.textContent=f.chip;b.onclick=()=>ask(f.chip.replace(/^\S+\s/,''));chips.append(b)});
 const visitor=()=>{try{return (JSON.parse(localStorage.getItem('sv-visitor')||'{}').name||'').trim()}catch(e){return ''}};
 function typeUnits(html){const parts=String(html).split(/(<a\b[^>]*>[\s\S]*?<\/a>)/i);const units=[];parts.forEach(p=>{if(/^<a\b/i.test(p))units.push(p);else units.push(...p.split(/(\s+)/))});return units}

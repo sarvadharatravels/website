@@ -163,8 +163,11 @@ label input:focus,label select:focus,label textarea:focus{border-color:var(--gol
 .sx-orb:before,.sx-orb:after{content:"";position:absolute;inset:-8px;border-radius:50%;border:1px solid rgba(201,162,77,.55);animation:sxRing 3.6s ease-out infinite;pointer-events:none}
 .sx-orb:after{animation-delay:1.2s}
 @keyframes sxRing{from{transform:scale(.85);opacity:.9}to{transform:scale(1.45);opacity:0}}
-.sx-face{position:absolute;inset:0;display:block;width:auto;height:auto;margin:0;border-radius:50%;overflow:hidden;background:#f4e6c3}
-.sx-face img,.sx-face video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 16%;border-radius:50%;display:block}
+.sx-face{position:absolute;inset:0;z-index:1;display:block;width:100%;height:100%;margin:0;border-radius:50%;overflow:hidden;background:#f4e6c3}
+.sx-face img,.sx-face video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 18%;border-radius:50%;display:block}
+.sx-face video{opacity:0}
+.sx-face video.is-on{opacity:1}
+.sx-mini{width:36px;height:36px;border-radius:50%;object-fit:cover;object-position:center 18%;border:1.5px solid var(--gold);flex:none}
 .leg-head{margin:18px 0 10px;font:800 .95rem var(--font);color:var(--maroon)}
 .leg-head:first-child{margin-top:0}
 .sx-asks{display:flex;flex-wrap:wrap;gap:6px;padding:8px 12px 12px;border-top:1px solid var(--line)}
@@ -345,7 +348,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,.s
 .guide-stage{display:flex;gap:18px;align-items:flex-end;justify-content:center}
 .guide{margin:0;text-align:center;animation:svGuideBob 3.2s ease-in-out infinite}
 .guide.g-dhara{animation-delay:.6s}
-.guide video{width:min(34vw,190px);height:min(34vw,190px);object-fit:cover;border-radius:50%;border:3px solid var(--gold);background:#fff;box-shadow:0 14px 34px rgba(122,31,43,.22)}
+.guide video{width:min(34vw,190px);height:min(34vw,190px);object-fit:cover;object-position:center 18%;border-radius:50%;border:3px solid var(--gold);background:#fff;box-shadow:0 14px 34px rgba(122,31,43,.22)}
 .guide figcaption{font-weight:700;color:var(--maroon);margin-top:6px;letter-spacing:.04em}
 .guide-bar{width:min(70vw,320px);height:5px;border-radius:5px;background:rgba(201,162,77,.25);overflow:hidden}
 .guide-bar span{display:block;height:100%;width:40%;background:linear-gradient(90deg,var(--gold),var(--maroon));animation:svGuideBar 1.4s ease-in-out infinite}

@@ -1259,6 +1259,8 @@ function wireSarathi() {
       v.setAttribute("aria-hidden", "true");
       v.poster = mediaBase + "launch.jpg?v=guide1";
       fillSources(v, "launch");
+      v.addEventListener("playing", () => v.classList.add("is-on"));
+      v.addEventListener("error", () => v.remove());
       face.appendChild(v);
       v.play().catch(() => {});
     }
