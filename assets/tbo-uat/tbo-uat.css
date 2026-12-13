@@ -504,6 +504,9 @@ body.has-cart{padding-bottom:64px}
   .fm-labels .fm-row{font-size:.78rem}
   .fm-arrow{top:34px}
 }
+.step-back{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border-radius:99px;border:1px solid var(--gold);background:#fff;color:var(--maroon);font:800 .78rem var(--font);text-decoration:none}
+.step-back[hidden],.home-globe[hidden]{display:none!important}
+.results-back{margin:0 0 14px}
 .home-globe{display:flex;flex-direction:column;align-items:center;gap:1px;text-decoration:none;color:var(--maroon);flex:0 0 auto;margin-right:8px}
 .home-globe .sv-seal img{animation:spin 24s linear infinite}
 .home-lbl{font:800 .58rem var(--font);letter-spacing:.14em;text-transform:uppercase;color:var(--gold-deep)}

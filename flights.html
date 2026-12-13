@@ -9,13 +9,14 @@
   <meta name="theme-color" content="#7A1F2B" />
   <meta name="tbo-api" content="https://sarvadhara-tbo-uat.sarvadhara.workers.dev/api" />
   <link rel="icon" href="https://sarvadharatravels.in/favicon.ico" />
-  <link rel="stylesheet" href="assets/tbo-uat/tbo-uat.css?v=live26" />
+  <link rel="stylesheet" href="assets/tbo-uat/tbo-uat.css?v=live28" />
 </head>
 <body>
   <a class="skip" href="#main">Skip to booking</a>
 
   <header class="top">
-    <a class="home-globe" href="/" aria-label="Home, Sarvadhara Travels">
+    <button type="button" class="step-back" id="stepBack" hidden data-go="search">← Back</button>
+    <a class="home-globe" id="homeLink" href="/" aria-label="Home, Sarvadhara Travels">
       <span class="sv-seal sv-seal--nav" aria-hidden="true"><img src="assets/tbo-uat/emblem.png" width="46" height="46" alt="" /></span>
       <span class="home-lbl">Home</span>
     </a>
@@ -149,6 +150,7 @@
         <div class="cal-row" id="resRow" role="list"></div>
       </div>
       <div class="results-head">
+        <button type="button" class="step-back results-back" data-go="search">← Back to search</button>
         <h2 id="resultsTitle">Choose a folio</h2>
         <p class="lead" id="resultsLead"></p>
         <div class="filters" id="filters" role="group" aria-label="Smart filters"></div>
@@ -286,6 +288,6 @@
   </div>
   <div class="exit-veil" id="exitVeil" hidden></div>
   <script src="assets/airports.js?v=13"></script>
-  <script src="assets/tbo-uat/tbo-uat.js?v=live27"></script>
+  <script src="assets/tbo-uat/tbo-uat.js?v=live28"></script>
 </body>
 </html>

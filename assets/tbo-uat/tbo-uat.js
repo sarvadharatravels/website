@@ -227,6 +227,34 @@
     readSsr();
   }
 
+  const STEP_ORDER = ["login", "search", "results", "quote", "pax", "ssr", "review", "pay", "confirm"];
+  const STEP_BACK = { results: "search", quote: "results", pax: "quote", ssr: "pax", review: "ssr", pay: "review" };
+  let histQuiet = false;
+  function markStep(name) {
+    if (histQuiet) return;
+    try {
+      const st = history.state && history.state.svStep;
+      if (st === name) return;
+      if (!st) history.replaceState({ svStep: name }, "");
+      else if (STEP_ORDER.indexOf(name) > STEP_ORDER.indexOf(st)) history.pushState({ svStep: name }, "");
+      else history.replaceState({ svStep: name }, "");
+    } catch (e) {}
+  }
+  function syncStepBack(name) {
+    const back = $("stepBack"), home = $("homeLink");
+    if (!back || !home) return;
+    const prev = STEP_BACK[name];
+    if (prev) {
+      back.hidden = false;
+      home.hidden = true;
+      back.dataset.go = prev;
+      back.textContent = prev === "search" ? "← Search" : "← Back";
+      back.setAttribute("aria-label", prev === "search" ? "Back to destination search" : "Back");
+    } else {
+      back.hidden = true;
+      home.hidden = false;
+    }
+  }
   function showStep(name) {
     document.querySelectorAll(".step").forEach((s) => { s.hidden = s.dataset.step !== name; });
     if (name === "login") $("logoutBtn").hidden = true;
@@ -238,6 +266,8 @@
     updateCart();
     queueSave();
     if (name === "results") syncResCal();
+    syncStepBack(name);
+    markStep(name);
   }
   function syncResCal() {
     const rc = $("resCal");
@@ -2816,18 +2846,18 @@
     });
     document.addEventListener("visibilitychange", () => { if (document.hidden) open(); });
     window.addEventListener("popstate", () => {
-      // Back button on the phone / browser: step back inside the booking flow instead of leaving to the homepage.
-      const cur = document.querySelector(".step:not([hidden])")?.dataset.step;
+      // Phone or browser Back: return to the previous booking step. From the search page, Back leaves for the homepage.
       if (!veil.hidden) veil.hidden = true;
-      const prev = { results: "search", quote: "results", pax: "quote", ssr: "pax", review: "ssr", pay: "review" }[cur];
-      if (prev) {
-        const back = document.querySelector('.step[data-step="' + cur + '"] .actions [data-go]');
-        if (back) back.click(); else showStep(prev);
-      }
-      history.pushState({ sv: 1 }, "");
+      const name = (history.state && history.state.svStep) || "search";
+      histQuiet = true;
+      if (name === "quote") renderQuote();
+      if (name === "pax") { renderPaxForm(); renderGroupDeskBox(); }
+      if (name === "review") renderReview();
+      if (name === "pay") renderPay();
+      showStep(name);
+      histQuiet = false;
     });
     document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !veil.hidden) veil.hidden = true; });
-    history.pushState({ sv: 1 }, "");
   }
 
   function bind() {
@@ -2967,8 +2997,15 @@
     document.body.addEventListener("click", (e) => {
       const go = e.target.closest("[data-go]");
       if (!go) return;
+      if (go.tagName === "A") e.preventDefault();
       const step = go.dataset.go;
       const from = document.querySelector(".step:not([hidden])")?.dataset.step;
+      if (STEP_BACK[from] === step && history.state && history.state.svStep === from) {
+        if (from === "review") askWhyCancel("back");
+        if (from === "pax" && $("paxForm") && $("paxForm").querySelector("input,select")) { try { readPaxForm(); } catch {} }
+        history.back();
+        return;
+      }
       if (from === "review" && step !== "pay") askWhyCancel("back"); // cancelling just before payment
       if (from === "pax" && $("paxForm") && $("paxForm").querySelector("input,select")) { try { readPaxForm(); } catch {} }
       if (step === "pax") { renderPaxForm(); renderGroupDeskBox(); }
