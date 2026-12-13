@@ -16,11 +16,54 @@
     ["IXC","Chandigarh"],["TRV","Thiruvananthapuram"],["CJB","Coimbatore"],["IXM","Madurai"],["TRZ","Tiruchirappalli"],
     ["IXB","Bagdogra"],["GAU","Guwahati"],["PAT","Patna"],["VNS","Varanasi"],["NAG","Nagpur"],["IDR","Indore"],
     ["SXR","Srinagar"],["IXJ","Jammu"],["BBI","Bhubaneswar"],["RPR","Raipur"],["VTZ","Visakhapatnam"],["IXE","Mangaluru"],
+    ["SAG","Shirdi"],["AYJ","Ayodhya"],["HSR","Rajkot"],
     ["DXB","Dubai"],["AUH","Abu Dhabi"],["SHJ","Sharjah"],["DOH","Doha"],["BAH","Bahrain"],["RUH","Riyadh"],["JED","Jeddah"],
     ["MCT","Muscat"],["KWI","Kuwait"],["SIN","Singapore"],["KUL","Kuala Lumpur"],["BKK","Bangkok"],["HKG","Hong Kong"],
     ["LHR","London"],["JFK","New York"],["EWR","Newark"],["SFO","San Francisco"],["YYZ","Toronto"],["CDG","Paris"],
     ["FRA","Frankfurt"],["AMS","Amsterdam"],["IST","Istanbul"],["CMB","Colombo"],["MLE","Malé"],["KTM","Kathmandu"],["DAC","Dhaka"]
   ];
+  const POPULAR_CODES = ["MAA","BOM","DEL","BLR","HYD","CCU","COK","SAG","DXB","AUH","DOH","SIN","BKK","LHR","CMB"];
+  function airportIndex() {
+    const full = window.SARVADHARA_AIRPORTS;
+    if (Array.isArray(full) && full.length) {
+      return full.map((a) => ({ code: a.code, city: a.city, name: a.name || a.city, country: a.country || "", keywords: a.keywords || "" }));
+    }
+    return AIRPORTS.map(([code, city]) => ({ code, city, name: city, country: "", keywords: "" }));
+  }
+  function normAp(s) {
+    return String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+  }
+  function searchAirports(q, limit) {
+    const list = airportIndex();
+    const nq = normAp(q);
+    const cap = limit || 12;
+    if (!nq) {
+      const map = new Map(list.map((a) => [a.code, a]));
+      return POPULAR_CODES.map((c) => map.get(c)).filter(Boolean).slice(0, cap);
+    }
+    const scored = [];
+    for (const a of list) {
+      const code = a.code.toLowerCase();
+      const city = normAp(a.city);
+      const name = normAp(a.name);
+      const country = normAp(a.country);
+      const kw = normAp(a.keywords);
+      let s = 0;
+      if (code === nq) s = 1000;
+      else if (code.startsWith(nq)) s = 900;
+      else if (city === nq) s = 800;
+      else if (city.startsWith(nq)) s = 700;
+      else if (kw.split(/\s+/).some((w) => w === nq || w.startsWith(nq))) s = 650;
+      else if (name.startsWith(nq)) s = 500;
+      else if (city.includes(nq)) s = 400;
+      else if (name.includes(nq)) s = 300;
+      else if (country.startsWith(nq)) s = 200;
+      else if (kw.includes(nq)) s = 150;
+      if (s) scored.push({ a, s });
+    }
+    scored.sort((x, y) => y.s - x.s || x.a.city.localeCompare(y.a.city) || x.a.code.localeCompare(y.a.code));
+    return scored.slice(0, cap).map((x) => x.a);
+  }
 
   const state = {
     user: null,
@@ -215,34 +258,23 @@
     }).join("");
   }
 
-  function airportMatches(text) {
-    const q = String(text || "").trim().toLowerCase();
-    if (!q) return [];
-    const hits = AIRPORTS.filter(([c, n]) => {
-      const code = c.toLowerCase();
-      const city = n.toLowerCase();
-      const words = city.split(/[\s-]+/);
-      return code.startsWith(q) || city.startsWith(q) || words.some((w) => w.startsWith(q));
-    });
-    hits.sort((a, b) => {
-      const ap = a[0].toLowerCase().startsWith(q) ? 0 : 1;
-      const bp = b[0].toLowerCase().startsWith(q) ? 0 : 1;
-      return ap - bp || a[1].localeCompare(b[1]);
-    });
-    return hits;
+  function queryOf(v) {
+    const s = String(v || "").trim();
+    const cut = s.split("—")[0].split(" - ")[0].trim();
+    return cut || s;
   }
-
   function codeOf(v) {
     if (!v) return "";
     const raw = String(v).trim();
     const upper = raw.toUpperCase();
     const m = upper.match(/\b([A-Z]{3})\b/);
-    if (m && AIRPORTS.some((a) => a[0] === m[1])) return m[1];
-    const q = raw.toLowerCase();
-    const exact = AIRPORTS.find((a) => a[1].toLowerCase() === q || a[0].toLowerCase() === q);
-    if (exact) return exact[0];
-    const hits = airportMatches(raw);
-    if (hits.length === 1) return hits[0][0];
+    const list = airportIndex();
+    if (m && list.some((a) => a.code === m[1])) return m[1];
+    const q = normAp(queryOf(raw));
+    const exact = list.find((a) => normAp(a.city) === q || a.code.toLowerCase() === q);
+    if (exact) return exact.code;
+    const hits = searchAirports(queryOf(raw), 8);
+    if (hits.length === 1) return hits[0].code;
     if (m) return m[1];
     return "";
   }
@@ -267,34 +299,43 @@
       label.appendChild(box);
 
       const close = () => { box.hidden = true; box.innerHTML = ""; };
-      const choose = (code, name) => {
-        input.value = code + " — " + name;
+      const choose = (a) => {
+        const place = a.country ? a.city + ", " + a.country : a.city;
+        input.value = a.code + " — " + place;
         close();
         input.dispatchEvent(new Event("change", { bubbles: true }));
       };
       const show = () => {
-        const hits = airportMatches(input.value).slice(0, 8);
+        const hits = searchAirports(queryOf(input.value), 12);
         if (!hits.length) { close(); return; }
-        box.innerHTML = hits.map(([c, n]) => `<button type="button" role="option" data-code="${c}" data-name="${n}"><b>${c}</b><span>${n}</span></button>`).join("");
+        box.innerHTML = hits.map((a) => `<button type="button" role="option" data-idx="${esc(a.code)}"><b>${esc(a.code)}</b><span><strong>${esc(a.city)}</strong><small>${esc(a.name)}${a.country ? ", " + esc(a.country) : ""}</small></span></button>`).join("");
+        box._hits = hits;
         box.hidden = false;
       };
       input.addEventListener("input", show);
-      input.addEventListener("focus", () => { if (input.value.trim()) show(); });
+      input.addEventListener("focus", show);
       input.addEventListener("blur", () => { setTimeout(close, 150); });
       box.addEventListener("mousedown", (e) => {
         const b = e.target.closest("button");
         if (!b) return;
         e.preventDefault();
-        choose(b.dataset.code, b.dataset.name);
+        const hit = (box._hits || []).find((a) => a.code === b.dataset.idx);
+        if (hit) choose(hit);
       });
     }
   }
 
+  function isoLocal(x) {
+    const y = x.getFullYear();
+    const m = String(x.getMonth() + 1).padStart(2, "0");
+    const d = String(x.getDate()).padStart(2, "0");
+    return y + "-" + m + "-" + d;
+  }
   function defaultDates() {
     const d = new Date(); d.setDate(d.getDate() + 14);
     const r = new Date(d); r.setDate(r.getDate() + 5);
-    const iso = (x) => x.toISOString().slice(0, 10);
-    $("departInput").min = new Date().toISOString().slice(0, 10);
+    const iso = isoLocal;
+    $("departInput").min = isoLocal(new Date());
     $("departInput").value = iso(d);
     $("returnInput").value = iso(r);
   }
@@ -328,8 +369,8 @@
     $("legRows").appendChild(row);
     row.querySelector(".leg-from").value = prevTo || "";
     const d = row.querySelector(".leg-date");
-    d.min = new Date().toISOString().slice(0, 10);
-    if (prevDate) { const x = new Date(prevDate + "T00:00:00"); x.setDate(x.getDate() + 3); d.value = x.toISOString().slice(0, 10); }
+    d.min = isoLocal(new Date());
+    if (prevDate) { const x = new Date(prevDate + "T00:00:00"); x.setDate(x.getDate() + 3); d.value = isoLocal(x); }
     attachSuggest(row.querySelector(".leg-from"));
     attachSuggest(row.querySelector(".leg-to"));
     renumberLegs();
@@ -357,8 +398,9 @@
   }
   function datesLabel(s) {
     s = s || {};
-    if (Array.isArray(s.legs) && s.legs.length) return s.legs.map((l) => l.depart).join(" · ");
-    return (s.dep || "") + (s.ret ? " · " + s.ret : "");
+    const nice = (iso) => prettyWhen(whenParts(String(iso || "") + "T00:00")) || iso || "";
+    if (Array.isArray(s.legs) && s.legs.length) return s.legs.map((l) => nice(l.depart)).join(" · ");
+    return nice(s.dep) + (s.ret ? " · " + nice(s.ret) : "");
   }
 
   function syncTripType() {
@@ -430,11 +472,36 @@
     if (!node || typeof node === "string") return node || "";
     return node.CityName || node.Airport?.CityName || node.AirportName || airportCode(node);
   }
+  const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  function whenParts(t) {
+    const s = String(t || "");
+    const m = s.match(/(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/);
+    if (m) return { y: +m[1], mo: +m[2], d: +m[3], hm: m[4] + ":" + m[5] };
+    const ms = s.match(/\/Date\((-?\d+)/);
+    const dt = ms ? new Date(Number(ms[1])) : new Date(s);
+    if (Number.isNaN(dt.getTime())) return null;
+    const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(dt);
+    const g = (ty) => (parts.find((p) => p.type === ty) || {}).value || "";
+    const hour = g("hour") === "24" ? "00" : g("hour");
+    return { y: +g("year"), mo: +g("month"), d: +g("day"), hm: hour + ":" + g("minute") };
+  }
+  function prettyWhen(p) {
+    if (!p || !p.mo) return "";
+    const dt = new Date(p.y, p.mo - 1, p.d);
+    return WEEKDAYS[dt.getDay()] + ", " + p.d + " " + MONTHS[p.mo - 1];
+  }
+  function daySpan(a, b) {
+    if (!a || !b) return 0;
+    const da = Date.UTC(a.y, a.mo - 1, a.d);
+    const db = Date.UTC(b.y, b.mo - 1, b.d);
+    return Math.round((db - da) / 86400000);
+  }
   function hhmm(t) {
-    if (!t) return "";
-    const d = new Date(t);
-    if (!Number.isNaN(d.getTime())) return d.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false });
-    return String(t).slice(11, 16);
+    const p = whenParts(t);
+    if (p && p.hm && p.hm !== ":") return p.hm;
+    const m = String(t || "").match(/(\d{2}:\d{2})/);
+    return m ? m[1] : "";
   }
   function durationText(mins) {
     const n = Number(mins || 0);
@@ -470,7 +537,8 @@
     return trips;
   }
   function logo(code) {
-    return `https://pics.avs.io/120/120/${encodeURIComponent(code || "XX")}.png`;
+    const c = String(code || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 2);
+    return `https://www.gstatic.com/flights/airline_logos/70px/${encodeURIComponent(c || "XX")}.png`;
   }
   function inr(n) {
     try { return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(n || 0); }
@@ -525,11 +593,23 @@
     const stops = segs.length - 1;
     const via = segs.slice(0, -1).map((x) => airportCode(x.Destination)).join(", ");
     const term = (n) => { const t = n && n.Airport && n.Airport.Terminal; return t ? " · T" + esc(t) : ""; };
+    const dep = whenParts(depT(a));
+    const arr = whenParts(arrT(b));
+    const plus = daySpan(dep, arr);
+    const place = (node) => {
+      const code = airportCode(node);
+      const city = cityName(node);
+      return esc(code) + (city && city !== code ? " " + esc(city) : "") + term(node);
+    };
+    const when = (p, extra) => `<time>${p ? p.hm : ""}</time><span class="leg-day">${prettyWhen(p)}${extra || ""}</span>`;
     return `<div class="leg">
-      <div><time>${hhmm(depT(a))}</time><small>${airportCode(a.Origin)}${term(a.Origin)}</small></div>
+      <div class="leg-end">${when(dep)}<small>${place(a.Origin)}</small></div>
       <div><div class="bar"></div><div class="dur">${durationText(mins)} · ${stops ? stops + " stop" + (stops > 1 ? "s" : "") + " via " + via : "Non stop"}</div></div>
-      <div style="text-align:right"><time>${hhmm(arrT(b))}</time><small>${airportCode(b.Destination)}${term(b.Destination)}</small></div>
-    </div>${stops ? '<ul class="leg-segs">' + segs.map((x) => '<li><b>' + esc(((x.Airline && x.Airline.AirlineCode) || "") + " " + ((x.Airline && x.Airline.FlightNumber) || "")) + '</b> ' + airportCode(x.Origin) + ' ' + hhmm(depT(x)) + ' → ' + airportCode(x.Destination) + ' ' + hhmm(arrT(x)) + '</li>').join("") + '</ul>' : ""}`;
+      <div class="leg-end leg-end-arr">${when(arr, plus > 0 ? `<i class="plus1">+${plus}</i>` : "")}<small>${place(b.Destination)}</small></div>
+    </div>${stops ? '<ul class="leg-segs">' + segs.map((x) => {
+      const ac = (x.Airline && x.Airline.AirlineCode) || "";
+      return '<li><img class="seg-logo" alt="" width="18" height="18" src="' + logo(ac) + '" onerror="this.remove()" /><b>' + esc((ac + " " + ((x.Airline && x.Airline.FlightNumber) || "")).trim()) + '</b> ' + airportCode(x.Origin) + ' ' + hhmm(depT(x)) + ' <span class="seg-date">' + esc(prettyWhen(whenParts(depT(x)))) + '</span> → ' + airportCode(x.Destination) + ' ' + hhmm(arrT(x)) + ' <span class="seg-date">' + esc(prettyWhen(whenParts(arrT(x)))) + '</span></li>';
+    }).join("") + '</ul>' : ""}`;
   }
 
   function isCorporate(r) {
@@ -784,7 +864,7 @@
     const groups = groupResults(list);
     $("resultsTitle").textContent = `${groups.length} flight${groups.length === 1 ? "" : "s"} found`;
     const s = state.search || {};
-    $("resultsLead").textContent = routeLabel(s) + " · " + (Array.isArray(s.legs) && s.legs.length ? datesLabel(s) : (s.dep || "") + (s.ret ? " / " + s.ret : "")) + " · " + paxSummary(s);
+    $("resultsLead").textContent = routeLabel(s) + " · " + datesLabel(s) + " · " + paxSummary(s);
     if (state.returnNote) $("resultsLead").textContent += " — " + state.returnNote;
     $("filters").innerHTML = [
       ["lcc", "LCC only"],
@@ -1838,10 +1918,11 @@
           const base = new Date(d + "T00:00:00");
           for (const add of [1, 2, 3]) {
             const n = new Date(base); n.setDate(n.getDate() + add);
-            next.push(n.toISOString().slice(0, 10));
+            next.push(isoLocal(n));
           }
         }
-        $("searchErr").innerHTML = `I could not find flights for that search.${next.length ? " You could try <button type=\"button\" class=\"text-btn alt-date\" data-date=\"${next[0]}\">${next[0]}</button>, <button type=\"button\" class=\"text-btn alt-date\" data-date=\"${next[1]}\">${next[1]}</button> or <button type=\"button\" class=\"text-btn alt-date\" data-date=\"${next[2]}\">${next[2]}</button>." : " Try another date, airline source, or special return."}`;
+        const niceDate = (iso) => prettyWhen(whenParts(iso + "T12:00")) || iso;
+        $("searchErr").innerHTML = `I could not find flights for that search.${next.length ? " You could try <button type=\"button\" class=\"text-btn alt-date\" data-date=\"${next[0]}\">${niceDate(next[0])}</button>, <button type=\"button\" class=\"text-btn alt-date\" data-date=\"${next[1]}\">${niceDate(next[1])}</button> or <button type=\"button\" class=\"text-btn alt-date\" data-date=\"${next[2]}\">${niceDate(next[2])}</button>." : " Try another date, airline source, or special return."}`;
         $("searchErr").querySelectorAll(".alt-date").forEach((b) => b.addEventListener("click", () => {
           $("departInput").value = b.dataset.date;
           $("searchForm").requestSubmit();
@@ -1858,7 +1939,8 @@
   }
 
   // Calendar prices carry the same markup as every other price (domestic flat fee; international by cabin).
-  const INDIA_CODES = new Set(AIRPORTS.slice(0, 30).map((a) => a[0]));
+  const INDIA_CODES = new Set(airportIndex().filter((a) => a.country === "India").map((a) => a.code));
+  if (!INDIA_CODES.size) AIRPORTS.slice(0, 32).forEach((a) => INDIA_CODES.add(a[0]));
   function calShown(raw, o, d) {
     const f = Math.round(Number(raw || 0));
     if (!(f > 0)) return 0;

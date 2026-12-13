@@ -51,7 +51,8 @@ h1 em,h2 em{font-style:italic;color:var(--maroon);display:block}
 .cta:disabled{opacity:.6;cursor:wait}
 .form-err{color:var(--err);font-weight:700;font-size:.86rem;min-height:1.2em;margin-top:8px}
 label{display:block;font-size:.62rem;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:800}
-label input,label select,label textarea{display:block;width:100%;margin-top:4px;border:0;border-bottom:1px solid var(--line);background:transparent;padding:8px 0;font:600 1rem var(--font);outline:none}
+label input,label select,label textarea{display:block;width:100%;margin-top:4px;border:0;border-bottom:1px solid var(--line);background:transparent;padding:8px 0;font:600 1rem var(--font);outline:none;color:#1a1214}
+label input[type="date"]{color:#1a1214;color-scheme:light;font-weight:700;min-height:44px;background:#fff;border:1px solid var(--gold);border-radius:8px;padding:8px 10px}
 label input:focus,label select:focus,label textarea:focus{border-color:var(--gold)}
 .chk{display:flex;align-items:center;gap:8px;letter-spacing:0;text-transform:none;font-size:.85rem;color:var(--ink);text-transform:none}
 .chk input{width:auto;margin:0}
@@ -97,8 +98,14 @@ label input:focus,label select:focus,label textarea:focus{border-color:var(--gol
 .pill{display:inline-block;margin-left:6px;font:800 .58rem var(--font);letter-spacing:.08em;text-transform:uppercase;border:1px solid var(--line);border-radius:99px;padding:2px 7px;color:var(--muted)}
 .pill.lcc{color:var(--maroon);border-color:var(--gold)}
 .leg{display:grid;grid-template-columns:72px 1fr 72px;gap:8px;align-items:center;margin:6px 0}
-.leg time{font:600 1.15rem var(--display)}
-.leg small{display:block;font-size:.7rem;color:var(--muted);letter-spacing:.08em}
+.leg{align-items:start}
+.leg time{font:700 1.35rem var(--display);color:#1a1214;letter-spacing:-.02em}
+.leg-day{display:block;margin-top:1px;font:700 .78rem var(--font);color:var(--maroon);letter-spacing:.01em}
+.leg-day .plus1{font-style:normal;margin-left:4px;color:var(--maroon)}
+.leg small{display:block;margin-top:2px;font:600 .78rem var(--font);color:#3d322c;letter-spacing:.01em;text-transform:none}
+.leg-end-arr{text-align:right}
+.seg-logo{width:18px;height:18px;object-fit:contain;vertical-align:-3px;margin-right:4px;background:#fff;border-radius:3px}
+.seg-date{color:var(--maroon);font-weight:700}
 .bar{height:4px;background:linear-gradient(90deg,var(--maroon),var(--gold-bright));border-radius:4px;position:relative}
 .bar:after{content:"";position:absolute;right:-5px;top:-4px;border:5px solid transparent;border-left-color:var(--gold)}
 .dur{text-align:center;font-size:.7rem;color:var(--muted);margin-top:4px}
@@ -385,8 +392,10 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,.s
 .ap-suggest{position:absolute;left:0;right:0;top:100%;z-index:20;margin-top:4px;background:#fffdf8;border:1px solid var(--gold);border-radius:10px;box-shadow:0 12px 28px rgba(122,31,43,.12);max-height:240px;overflow:auto}
 .ap-suggest button{display:flex;align-items:center;gap:10px;width:100%;border:0;background:transparent;padding:9px 12px;text-align:left;cursor:pointer;color:var(--maroon)}
 .ap-suggest button:hover,.ap-suggest button:focus{background:rgba(166,133,58,.12)}
-.ap-suggest b{min-width:2.4em;font-weight:800}
-.ap-suggest span{font-weight:600;color:var(--ink, #1a1214);text-transform:none;letter-spacing:0}
+.ap-suggest b{flex:0 0 46px;min-width:46px;height:32px;display:grid;place-items:center;border-radius:8px;background:#fff8e8;border:1px solid var(--gold);font:800 .78rem var(--font);letter-spacing:.04em;color:var(--maroon)}
+.ap-suggest span{display:flex;flex-direction:column;gap:1px;font-weight:600;color:var(--ink, #1a1214);text-transform:none;letter-spacing:0}
+.ap-suggest strong{font:700 .92rem var(--font);color:#1a1214}
+.ap-suggest small{font:500 .72rem var(--font);color:#5c5148;letter-spacing:0;text-transform:none}
 
 /* multi-city rows (same maroon / gold style as the main search) */
 .legs-box{margin:0 0 12px}
@@ -439,9 +448,9 @@ body.has-cart{padding-bottom:64px}
 
 /* ===== live11: logos, TBO-style flight card, fare comparison, home globe, scan animation ===== */
 [hidden]{display:none!important}
-.alogo{position:relative;display:inline-grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#fff;border:1px solid var(--gold);overflow:hidden;flex:0 0 auto}
-.alogo b{font:800 .85rem var(--font);color:var(--gold-deep);letter-spacing:.04em}
-.alogo img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#fff;padding:3px}
+.alogo{position:relative;display:inline-grid;place-items:center;width:36px;height:36px;border-radius:8px;background:#fff;border:1px solid var(--line);overflow:hidden;flex:0 0 auto}
+.alogo b{font:800 .72rem var(--font);color:var(--gold-deep);letter-spacing:.04em}
+.alogo img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#fff;padding:2px}
 .fcard.tbo{padding:16px 16px 14px}
 .fc-head{display:flex;gap:12px;align-items:center;margin-bottom:6px}
 .al-block{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:62px}

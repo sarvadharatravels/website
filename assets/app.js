@@ -1200,19 +1200,17 @@ function wireSarathi() {
   const openingOn = () => { try { return typeof window.__svOpening === "function" && !!window.__svOpening(); } catch (e) { return false; } };
 
   function fillSources(video, name) {
-    ["webm", "mp4"].forEach((ext) => {
-      const s = document.createElement("source");
-      s.src = mediaBase + name + "." + ext;
-      s.type = ext === "webm" ? "video/webm" : "video/mp4";
-      video.appendChild(s);
-    });
+    const s = document.createElement("source");
+    s.src = mediaBase + name + ".mp4?v=guide1";
+    s.type = "video/mp4";
+    video.appendChild(s);
   }
 
   if (fab) {
     const face = document.createElement("span");
     face.className = "sarathi-fab-face";
     const still = document.createElement("img");
-    still.src = mediaBase + "launch.jpg";
+    still.src = mediaBase + "launch.jpg?v=guide1";
     still.alt = "";
     still.width = 60;
     still.height = 60;
@@ -1227,7 +1225,7 @@ function wireSarathi() {
       v.setAttribute("playsinline", "");
       v.setAttribute("muted", "");
       v.setAttribute("aria-hidden", "true");
-      v.poster = mediaBase + "launch.jpg";
+      v.poster = mediaBase + "launch.jpg?v=guide1";
       fillSources(v, "launch");
       face.appendChild(v);
       v.play().catch(() => {});
@@ -1236,7 +1234,7 @@ function wireSarathi() {
     fab.appendChild(face);
   }
   const headImg = root.querySelector(".sarathi-head img");
-  if (headImg) headImg.src = mediaBase + "launch.jpg";
+  if (headImg) headImg.src = mediaBase + "launch.jpg?v=guide1";
 
   let greetVid = null;
   let greetLoaded = false;
@@ -1247,7 +1245,7 @@ function wireSarathi() {
     hero.className = "sarathi-hero";
     const poster = document.createElement("img");
     poster.className = "sarathi-poster";
-    poster.src = mediaBase + "greet.jpg";
+    poster.src = mediaBase + "greet.jpg?v=guide1";
     poster.alt = "Sarathi, AI assistant for Sarvadhara Travels";
     poster.width = 480;
     poster.height = 480;
@@ -1259,7 +1257,7 @@ function wireSarathi() {
       greetVid.setAttribute("playsinline", "");
       greetVid.preload = "none";
       greetVid.setAttribute("aria-hidden", "true");
-      greetVid.poster = mediaBase + "greet.jpg";
+      greetVid.poster = mediaBase + "greet.jpg?v=guide1";
       hero.appendChild(greetVid);
       muteBtn = document.createElement("button");
       muteBtn.type = "button";
@@ -1327,7 +1325,7 @@ function wireSarathi() {
     if (who === "bot") {
       const av = document.createElement("img");
       av.className = "sarathi-av";
-      av.src = mediaBase + "launch.jpg";
+      av.src = mediaBase + "launch.jpg?v=guide1";
       av.alt = "";
       av.width = 22;
       av.height = 22;

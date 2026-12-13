@@ -5,7 +5,7 @@
 'use strict';
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches; // calms slide/fade effects only; the films ALWAYS play (many phones turn this on via battery saver / remove animations)
-const VER='9'; // bump to bust caches for films + player
+const VER='10'; // bump to bust caches for films + player
 const isSmall=()=>innerWidth<=760;
 /* m = phone (1280 wide), d = computer (1920 wide). The original picture is 1140 wide, so this is as sharp as it can be. */
 const tier=()=>innerWidth<=760?'m':'d';
@@ -71,7 +71,9 @@ class Painter{ // the film currently on screen (or fading out)
    const seek=()=>{try{v.currentTime=Math.max(0,(v.duration||2.2)-.05)}catch(e){}};if(v.readyState>=1)seek();else v.addEventListener('loadedmetadata',seek,{once:true});return}
   v.poster=vurl(this.key,'-first.jpg');try{if(v.currentTime>0.01)v.currentTime=0}catch(e){}
   this.play();
-  clearTimeout(this.guard);this.guard=setTimeout(()=>{if(this.state==='wait'&&painters.get(v)===this&&front===this)this.finish(true)},6500)} // never stuck: if it cannot play, show the last frame
+  const armGuard=()=>{const d=v.duration;const ms=(Number.isFinite(d)&&d>0?Math.min(d*1000+3000,20000):20000);clearTimeout(this.guard);this.guard=setTimeout(()=>{if(this.state==='wait'&&painters.get(v)===this&&front===this)this.finish(true)},ms)};
+  armGuard();
+  if(!(Number.isFinite(v.duration)&&v.duration>0))v.addEventListener('loadedmetadata',()=>{if(!this.done&&this.state==='wait'&&painters.get(v)===this)armGuard()},{once:true})} // never stuck: if it cannot play, show the last frame after the film's own length
  play(){const v=this.v;v.preload='auto';if(v.playbackRate!==1)v.playbackRate=1;const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{pendingPlay=this})}   // e.g. iOS Low Power Mode blocks autoplay until a tap
  finish(failed){if(this.done)return;this.done=true;this.state='end';clearTimeout(this.guard);if(failed)this.v.poster=vurl(this.key,'-last.jpg');onFilmEnd(this)}
  stop(){clearTimeout(this.guard);this.done=true;const v=this.v;if(OWN.has(this.key)){ownAudio.leave(v);return}setTimeout(()=>{if(front.v!==v)try{v.pause()}catch(e){}},800)}

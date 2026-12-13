@@ -1,6 +1,6 @@
 /* Emirates-style IATA / city airport autocomplete — no external libs */
 (function (global) {
-  const MAX = 8;
+  const MAX = 12;
   const MOBILE_MQ = "(max-width: 760px)";
 
   function norm(s) {
@@ -100,11 +100,11 @@
       .map((a, i) => {
         const active = i === activeIdx ? " is-active" : "";
         return `<button type="button" class="ap-option${active}" role="option" data-idx="${i}" aria-selected="${i === activeIdx}">
+          <span class="ap-option-code">${escapeHtml(a.code)}</span>
           <span class="ap-option-main">
             <span class="ap-option-city">${escapeHtml(a.city)}</span>
-            <span class="ap-option-name">${escapeHtml(a.name)}, ${escapeHtml(a.country)}</span>
+            <span class="ap-option-name">${escapeHtml(a.name)}${a.country ? ", " + escapeHtml(a.country) : ""}</span>
           </span>
-          <span class="ap-option-code">${escapeHtml(a.code)}</span>
         </button>`;
       })
       .join("");
@@ -153,7 +153,7 @@
       if (hidden) hidden.value = a ? formatSubmit(a) : "";
       if (a) {
         if (codeEl) codeEl.textContent = a.code;
-        if (cityEl) cityEl.textContent = a.city;
+        if (cityEl) cityEl.textContent = a.country ? a.city + ", " + a.country : a.city;
         if (display) display.hidden = false;
         if (input) {
           input.value = "";

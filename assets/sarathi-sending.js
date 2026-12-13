@@ -40,8 +40,8 @@
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function medallion(extra) {
     var media = reduced
-      ? '<img src="' + VID + '.jpg" alt="" width="66" height="66">'
-      : '<video muted loop autoplay playsinline preload="auto" poster="' + VID + '.jpg"><source src="' + VID + '.webm" type="video/webm"><source src="' + VID + '.mp4" type="video/mp4"></video>';
+      ? '<img src="' + VID + '.jpg?v=guide1" alt="" width="66" height="66">'
+      : '<video muted loop autoplay playsinline preload="auto" poster="' + VID + '.jpg?v=guide1"><source src="' + VID + '.mp4?v=guide1" type="video/mp4"></video>';
     return '<div class="sx-med" aria-hidden="true">' + media + (extra || "") + "</div>";
   }
   function confetti() { var h = ""; for (var i = 0; i < 22; i++) h += '<i style="left:' + (3 + i * 4.4) + "%;animation-delay:" + ((i % 7) * 0.22).toFixed(2) + "s;animation-duration:" + (1.9 + (i % 5) * 0.3).toFixed(1) + 's"></i>'; return h; }

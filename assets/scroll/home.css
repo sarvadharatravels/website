@@ -13,7 +13,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 [hidden]{display:none!important}
 
 /* ---------- fixed film stage ---------- */
-#stage{position:fixed;inset:0;z-index:0;background:#cdb98a url(video/intro-d-first.jpg?v=9) center/cover no-repeat;overflow:hidden}
+#stage{position:fixed;inset:0;z-index:0;background:#cdb98a url(video/intro-d-first.jpg?v=10) center/cover no-repeat;overflow:hidden}
 #stage.svc-stage{background:#1a1114}
 #film{position:absolute;inset:0;width:100%;height:100%;display:block;opacity:1;transition:opacity .35s ease}
 #film.fade{opacity:0}
@@ -150,6 +150,18 @@ button{font:inherit;color:inherit;cursor:pointer}
 .pager .nx:hover b{color:var(--gold-bright)}
 .tag{font:600 clamp(2.4rem,6.4vw,5.2rem)/1.02 var(--serif);color:#fffaf0}
 .tag em{display:block;font:500 italic clamp(1.4rem,3.2vw,2.5rem)/1.2 var(--serif);color:var(--gold-bright);margin-top:12px}
+.meaning{max-width:40rem}
+.meaning .word{font:600 clamp(3rem,8vw,6.2rem)/.9 var(--serif);color:#fffaf0;letter-spacing:-.02em}
+.meaning .parts{display:flex;flex-wrap:wrap;gap:6px 22px;margin:12px 0 2px;font:600 1.02rem/1.2 var(--font);color:#f6ead8}
+.meaning .parts b{color:var(--gold-bright);font-weight:700}
+.meaning .tag{margin-top:8px;font-size:clamp(1.7rem,3.5vw,2.55rem);line-height:1.08}
+.meaning .tag em{font-size:.64em;margin-top:8px}
+.meaning .inspired{margin-top:16px;font:600 .68rem/1.35 var(--font);letter-spacing:.26em;text-transform:uppercase;color:var(--gold)}
+.meaning .house{margin-top:6px;font:600 .74rem/1.45 var(--font);letter-spacing:.12em;text-transform:uppercase;color:#f3dfa8}
+.choose{margin:28px 0 0;font:600 .68rem/1 var(--font);letter-spacing:.26em;text-transform:uppercase;color:var(--gold)}
+.chips{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;max-width:740px}
+.chips a{display:inline-flex;align-items:center;min-height:42px;padding:0 16px;border-radius:999px;border:1px solid rgba(201,162,77,.62);background:rgba(255,248,236,.08);color:#fffaf0;text-decoration:none;font:600 .88rem/1 var(--font)}
+.chips a:hover{border-color:var(--gold-bright);background:rgba(122,31,43,.72)}
 .contact-list{list-style:none;display:grid;gap:10px;margin-top:22px}
 .contact-list a{color:#fff3d6;text-decoration:none;border-bottom:1px solid rgba(201,162,77,.4)}
 .contact-list span{display:block;font:600 .6rem var(--font);letter-spacing:.24em;text-transform:uppercase;color:var(--gold)}
@@ -192,7 +204,7 @@ footer button{min-height:44px;padding:0 24px;border-radius:40px;border:1px solid
 }
 noscript .ns{position:relative;z-index:5;padding:90px 24px 40px;max-width:900px;margin:0 auto}
 noscript .ns a{color:var(--gold-bright)}
-@media(max-width:760px){#stage{background-image:url(video/intro-m-first.jpg?v=9)}#options{background-image:linear-gradient(rgba(12,7,9,.84),rgba(12,7,9,.9)),url(intro/m/f050.webp)}}
+@media(max-width:760px){#stage{background-image:url(video/intro-m-first.jpg?v=10)}#options{background-image:linear-gradient(rgba(12,7,9,.84),rgba(12,7,9,.9)),url(intro/m/f050.webp)}}
 #introBrand::before{content:"";position:absolute;left:50%;top:50%;width:150%;height:170%;transform:translate(-50%,-50%);background:radial-gradient(closest-side,rgba(20,10,6,.55),rgba(20,10,6,.28) 55%,transparent);z-index:-1;pointer-events:none}
 #stage::after{background:radial-gradient(120% 90% at 50% 45%,transparent 60%,rgba(10,6,8,.3) 100%),linear-gradient(to bottom,rgba(10,6,8,.42),transparent 20%,transparent 74%,rgba(10,6,8,.45))}
 @media(max-width:600px){.arrow.next{right:auto;left:62px}.dots{left:calc(50% + 40px)}}
