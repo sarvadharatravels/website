@@ -270,14 +270,22 @@ function sarathiKeepClear(host, opt) {
  if (!host) return;
  const btn = opt.button || host;
  const panel = opt.panel || null;
- let raf = 0, px = window.innerWidth - 48, py = window.innerHeight - 48;
+ let raf = 0, px = 0, py = 0, pt = null, home = null, backTimer = 0;
  const blocks = "input,textarea,select,button,a,label,.fcard,.fm-col,.frs,.card,.pax-card";
  function armed() { return host.classList.contains("is-follow"); }
+ function rest() {
+  if (backTimer) { clearTimeout(backTimer); backTimer = 0; }
+  home = null;
+  host.classList.remove("is-follow", "edge-left", "edge-top");
+  host.style.left = "";
+  host.style.top = "";
+ }
  function arm() {
   if (armed()) return true;
   if (getComputedStyle(host).display === "none") return false;
   const r = host.getBoundingClientRect();
   if (r.width < 2) return false;
+  home = { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width };
   host.style.left = r.left + "px";
   host.style.top = r.top + "px";
   host.classList.add("is-follow");
@@ -292,96 +300,56 @@ function sarathiKeepClear(host, opt) {
   }
   return false;
  }
- function place(x, y) {
+ function overHome(x, y) {
+  if (!home) return false;
+  return x >= home.left - 10 && x <= home.right + 10 && y >= home.top - 10 && y <= home.bottom + 10;
+ }
+ function place(x, y, target) {
+  if (getComputedStyle(host).display === "none") { rest(); return; }
+  if (panel && target && panel.contains(target)) return;
+  const shown = host.getBoundingClientRect();
+  if (shown.width < 2) { rest(); return; }
   if (!armed()) {
+   const pad = 10;
+   const onSpot = x >= shown.left - pad && x <= shown.right + pad && y >= shown.top - pad && y <= shown.bottom + pad;
+   if (!onSpot || !hitsDetail(x, y)) return;
    if (!arm()) return;
-   requestAnimationFrame(() => place(x, y));
+  } else if (!overHome(x, y)) {
+   if (!backTimer) backTimer = setTimeout(() => { backTimer = 0; rest(); }, 450);
    return;
   }
+  if (backTimer) { clearTimeout(backTimer); backTimer = 0; }
   const vw = window.innerWidth, vh = window.innerHeight;
   const pad = 10;
-  const topMin = opt.top || pad;
   const botMin = opt.floor ? opt.floor() : pad;
   const br = btn.getBoundingClientRect();
   const hr = host.getBoundingClientRect();
   const bw = br.width || 48, bh = br.height || 48;
   const ox = br.left - hr.left, oy = br.top - hr.top;
-  const minL = pad - ox, minT = topMin - oy;
-  const maxL = vw - pad - bw - ox, maxT = vh - botMin - bh - oy;
-  const loL = Math.min(minL, maxL), hiL = Math.max(minL, maxL);
-  const loT = Math.min(minT, maxT), hiT = Math.max(minT, maxT);
-  const open = opt.open && opt.open();
-  let cover = false;
-  if (open && panel) {
-   const p = panel.getBoundingClientRect();
-   if (p.width > 2) cover = x >= p.left - 16 && x <= p.right + 16 && y >= p.top - 16 && y <= p.bottom + 16;
-  }
-  const corners = [[loL, loT], [hiL, loT], [loL, hiT], [hiL, hiT]];
-  const farthest = () => {
-   let best = corners[0], score = -1;
-   for (let i = 0; i < corners.length; i++) {
-    const c = corners[i];
-    const dx = c[0] + ox + bw / 2 - x, dy = c[1] + oy + bh / 2 - y;
-    const d = dx * dx + dy * dy;
-    if (d > score && !hitsDetail(c[0] + ox + bw / 2, c[1] + oy + bh / 2)) { score = d; best = c; }
-   }
-   if (score < 0) {
-    score = -1;
-    for (let i = 0; i < corners.length; i++) {
-     const c = corners[i];
-     const dx = c[0] + ox + bw / 2 - x, dy = c[1] + oy + bh / 2 - y;
-     const d = dx * dx + dy * dy;
-     if (d > score) { score = d; best = c; }
-    }
-   }
-   return best;
-  };
-  let left = (vw - x) - bw / 2 - ox;
-  let top = (vh - y) - bh / 2 - oy;
-  const cx = left + ox + bw / 2, cy = top + oy + bh / 2;
-  const near = Math.hypot(cx - x, cy - y) < 160 || hitsDetail(cx, cy);
-  if (open) {
-   if (!cover) return;
-   const spot = farthest();
-   left = spot[0];
-   top = spot[1];
-  } else if (!near) {
-   left = Math.max(loL, Math.min(hiL, left));
-   top = Math.max(loT, Math.min(hiT, top));
-  } else {
-   const spot = farthest();
-   left = spot[0];
-   top = spot[1];
-   const onX = Math.abs(spot[0] - loL) < 2 || Math.abs(spot[0] - hiL) < 2;
-   const slideY = Math.max(loT, Math.min(hiT, (vh - y) - bh / 2 - oy));
-   const slideX = Math.max(loL, Math.min(hiL, (vw - x) - bw / 2 - ox));
-   if (onX && !hitsDetail(left + ox + bw / 2, slideY + oy + bh / 2)) top = slideY;
-   else if (!onX && !hitsDetail(slideX + ox + bw / 2, top + oy + bh / 2)) left = slideX;
-  }
+  const loL = pad - ox;
+  const hiL = vw - pad - bw - ox;
+  const top = vh - botMin - bh - oy;
+  const homeMid = home.left + home.width / 2;
+  const left = homeMid > vw / 2 ? Math.min(loL, hiL) : Math.max(loL, hiL);
   host.style.left = Math.round(left) + "px";
   host.style.top = Math.round(top) + "px";
-  const midX = left + ox + bw / 2, midY = top + oy + bh / 2;
-  host.classList.toggle("edge-left", midX < vw / 2);
-  host.classList.toggle("edge-top", midY < vh / 2);
+  host.classList.toggle("edge-left", left + ox + bw / 2 < vw / 2);
+  host.classList.remove("edge-top");
  }
- function queue(x, y) {
-  px = x; py = y;
+ function queue(x, y, target) {
+  px = x; py = y; pt = target;
   if (raf) return;
-  raf = requestAnimationFrame(() => { raf = 0; place(px, py); });
+  raf = requestAnimationFrame(() => { raf = 0; place(px, py, pt); });
  }
  window.addEventListener("pointermove", (e) => {
   if (e.pointerType === "touch") return;
-  if (host.contains(e.target)) return;
-  queue(e.clientX, e.clientY);
+  queue(e.clientX, e.clientY, e.target);
  }, { passive: true });
  document.addEventListener("pointerdown", (e) => {
-  if (e.pointerType !== "touch" || host.contains(e.target)) return;
-  const b = host.getBoundingClientRect();
-  if (b.width < 2) return;
-  if (Math.hypot(e.clientX - (b.left + b.width / 2), e.clientY - (b.top + b.height / 2)) < 150) queue(e.clientX, e.clientY);
+  if (e.pointerType !== "touch") return;
+  queue(e.clientX, e.clientY, e.target);
  }, { passive: true });
- if (btn) btn.addEventListener("click", (e) => queue(e.clientX, e.clientY));
- window.addEventListener("resize", () => queue(px, py));
+ window.addEventListener("resize", () => rest());
 }
 (function(){
  const root=$('#svPilot'),btn=$('#svPilotBtn'),card=$('#svPilotCard'),tuck=$('#svPilotTuck');
