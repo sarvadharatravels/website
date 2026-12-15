@@ -349,4 +349,9 @@ body.in-svc.part-content .sv-pilot{display:block;position:fixed;right:max(10px,e
 }
 @keyframes svPilot{0%,62%,100%{transform:translateY(0) rotate(0)}10%{transform:translateY(-3px) rotate(-8deg)}20%{transform:translateY(0) rotate(6deg)}}
 @keyframes svBlink{0%,91%,100%{opacity:0}94%,97%{opacity:1}}
-@media (prefers-reduced-motion:reduce){.sv-pilot-btn,.sv-pilot-btn .blink{animation:none}}
+@media (prefers-reduced-motion:reduce){.sv-pilot-btn,.sv-pilot-btn .blink{animation:none}.sv-pilot.is-follow{transition:none}}
+body.in-svc.part-content .sv-pilot.is-follow{right:auto;bottom:auto;pointer-events:none;transition:left .4s cubic-bezier(.22,.8,.2,1),top .4s cubic-bezier(.22,.8,.2,1)}
+.sv-pilot.is-follow .sv-pilot-btn,.sv-pilot.is-follow .sv-pilot-tuck,.sv-pilot.is-follow .sv-pilot-card{pointer-events:auto}
+.sv-pilot.is-follow.edge-left .sv-pilot-card{right:auto;left:0}
+.sv-pilot.is-follow.edge-top .sv-pilot-card{bottom:auto;top:62px}
+@media (prefers-reduced-motion:reduce){body.in-svc.part-content .sv-pilot.is-follow{transition:none}}

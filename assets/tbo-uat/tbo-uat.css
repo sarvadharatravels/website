@@ -293,12 +293,17 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,.s
 .sarathi.is-min{right:8px;bottom:12px}
 .sarathi.is-min .sx-orb{width:36px;height:36px;box-shadow:0 2px 8px rgba(122,31,43,.2)}
 .sarathi.is-min .sx-orb:before,.sarathi.is-min .sx-orb:after,.sarathi.is-min .sx-tuck,.sarathi.is-min .sx-panel{display:none}
+.sarathi.is-follow,body:has(.cart-bar) .sarathi.is-follow{right:auto!important;bottom:auto!important;transition:left .4s cubic-bezier(.22,.8,.2,1),top .4s cubic-bezier(.22,.8,.2,1);pointer-events:none}
+.sarathi.is-follow .sx-orb,.sarathi.is-follow .sx-tuck,.sarathi.is-follow .sx-panel{pointer-events:auto}
+.sarathi.is-follow.edge-left .sx-panel{right:auto;left:0}
+.sarathi.is-follow.edge-top .sx-panel{bottom:auto;top:76px}
 @keyframes sxLive{0%,62%,100%{transform:translateY(0) rotate(0)}10%{transform:translateY(-4px) rotate(-8deg)}20%{transform:translateY(-1px) rotate(6deg)}}
 @keyframes sxBlink{0%,91%,100%{opacity:0}94%,97%{opacity:1}}
 @keyframes confirmReveal{from{opacity:0;transform:translateY(18px) scale(.98)}to{opacity:1;transform:none}}
 .pass.is-reveal{animation:confirmReveal .7s cubic-bezier(.2,.8,.2,1) both}
 @media (prefers-reduced-motion: reduce){
   .sarathi.is-idle .sx-orb,.sarathi.is-min .sx-orb,.sx-face .face-blink,.pass.is-reveal,.exit-card{animation:none}
+  .sarathi.is-follow,body:has(.cart-bar) .sarathi.is-follow{transition:none}
 }
 
 /* Passenger limit (TBO: max 9 passengers per journey, infants included) */
@@ -601,6 +606,6 @@ body.has-cart{padding-bottom:64px}
 .frs-basis{margin:8px 0 0;font-size:.7rem;color:#9a938a}
 /* live20: floating assistant never covers the price bar */
 body:has(.cart-bar) .sv-sarathi,body:has(.cart-bar) .sarathi{bottom:calc(84px + env(safe-area-inset-bottom))!important;transition:bottom .2s}
-@media (max-width:640px){.sv-sarathi,.sarathi{transform:scale(.8);transform-origin:bottom right;opacity:.9}}
+@media (max-width:640px){.sv-sarathi,.sarathi{transform:scale(.8);transform-origin:bottom right;opacity:.9}.sarathi.is-follow{transform:none;opacity:1}}
 .leg-segs{list-style:none;margin:2px 0 6px;padding:6px 8px;border-left:2px solid var(--gold,#C9A24D);font-size:.78rem;color:var(--muted,#6b5b4b)}
 .leg-segs li{margin:2px 0}.leg-segs b{color:var(--maroon,#7A1F2B);font-weight:600}

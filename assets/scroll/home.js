@@ -266,6 +266,123 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&front.v&&
 loader.classList.remove('done');
 window.__sv={snd:()=>sound.debug(),node:()=>NODES[cur],idx:()=>cur,film:()=>front.key,state:()=>front.state,films:()=>Object.keys(vids).filter(k=>vids[k].dataset.src),vel:()=>front.v,video:()=>front.v?{t:front.v.currentTime,paused:front.v.paused,rs:front.v.readyState}:null};
 if(fromBooking&&!location.hash){history.replaceState(null,'','#options');show(nodeIndex('options'),{fromHash:true,instant:true})}else show(parse(),{fromHash:true,instant:true});  // coming back from the booking page lands on Options
+function sarathiKeepClear(host, opt) {
+ if (!host) return;
+ const btn = opt.button || host;
+ const panel = opt.panel || null;
+ let raf = 0, px = window.innerWidth - 48, py = window.innerHeight - 48;
+ const blocks = "input,textarea,select,button,a,label,.fcard,.fm-col,.frs,.card,.pax-card";
+ function armed() { return host.classList.contains("is-follow"); }
+ function arm() {
+  if (armed()) return true;
+  if (getComputedStyle(host).display === "none") return false;
+  const r = host.getBoundingClientRect();
+  if (r.width < 2) return false;
+  host.style.left = r.left + "px";
+  host.style.top = r.top + "px";
+  host.classList.add("is-follow");
+  return true;
+ }
+ function hitsDetail(x, y) {
+  const list = document.elementsFromPoint ? document.elementsFromPoint(x, y) : [document.elementFromPoint(x, y)];
+  for (let i = 0; i < list.length; i++) {
+   const el = list[i];
+   if (!el || el === host || host.contains(el)) continue;
+   return !!el.closest(blocks);
+  }
+  return false;
+ }
+ function place(x, y) {
+  if (!armed()) {
+   if (!arm()) return;
+   requestAnimationFrame(() => place(x, y));
+   return;
+  }
+  const vw = window.innerWidth, vh = window.innerHeight;
+  const pad = 10;
+  const topMin = opt.top || pad;
+  const botMin = opt.floor ? opt.floor() : pad;
+  const br = btn.getBoundingClientRect();
+  const hr = host.getBoundingClientRect();
+  const bw = br.width || 48, bh = br.height || 48;
+  const ox = br.left - hr.left, oy = br.top - hr.top;
+  const minL = pad - ox, minT = topMin - oy;
+  const maxL = vw - pad - bw - ox, maxT = vh - botMin - bh - oy;
+  const loL = Math.min(minL, maxL), hiL = Math.max(minL, maxL);
+  const loT = Math.min(minT, maxT), hiT = Math.max(minT, maxT);
+  const open = opt.open && opt.open();
+  let cover = false;
+  if (open && panel) {
+   const p = panel.getBoundingClientRect();
+   if (p.width > 2) cover = x >= p.left - 16 && x <= p.right + 16 && y >= p.top - 16 && y <= p.bottom + 16;
+  }
+  const corners = [[loL, loT], [hiL, loT], [loL, hiT], [hiL, hiT]];
+  const farthest = () => {
+   let best = corners[0], score = -1;
+   for (let i = 0; i < corners.length; i++) {
+    const c = corners[i];
+    const dx = c[0] + ox + bw / 2 - x, dy = c[1] + oy + bh / 2 - y;
+    const d = dx * dx + dy * dy;
+    if (d > score && !hitsDetail(c[0] + ox + bw / 2, c[1] + oy + bh / 2)) { score = d; best = c; }
+   }
+   if (score < 0) {
+    score = -1;
+    for (let i = 0; i < corners.length; i++) {
+     const c = corners[i];
+     const dx = c[0] + ox + bw / 2 - x, dy = c[1] + oy + bh / 2 - y;
+     const d = dx * dx + dy * dy;
+     if (d > score) { score = d; best = c; }
+    }
+   }
+   return best;
+  };
+  let left = (vw - x) - bw / 2 - ox;
+  let top = (vh - y) - bh / 2 - oy;
+  const cx = left + ox + bw / 2, cy = top + oy + bh / 2;
+  const near = Math.hypot(cx - x, cy - y) < 160 || hitsDetail(cx, cy);
+  if (open) {
+   if (!cover) return;
+   const spot = farthest();
+   left = spot[0];
+   top = spot[1];
+  } else if (!near) {
+   left = Math.max(loL, Math.min(hiL, left));
+   top = Math.max(loT, Math.min(hiT, top));
+  } else {
+   const spot = farthest();
+   left = spot[0];
+   top = spot[1];
+   const onX = Math.abs(spot[0] - loL) < 2 || Math.abs(spot[0] - hiL) < 2;
+   const slideY = Math.max(loT, Math.min(hiT, (vh - y) - bh / 2 - oy));
+   const slideX = Math.max(loL, Math.min(hiL, (vw - x) - bw / 2 - ox));
+   if (onX && !hitsDetail(left + ox + bw / 2, slideY + oy + bh / 2)) top = slideY;
+   else if (!onX && !hitsDetail(slideX + ox + bw / 2, top + oy + bh / 2)) left = slideX;
+  }
+  host.style.left = Math.round(left) + "px";
+  host.style.top = Math.round(top) + "px";
+  const midX = left + ox + bw / 2, midY = top + oy + bh / 2;
+  host.classList.toggle("edge-left", midX < vw / 2);
+  host.classList.toggle("edge-top", midY < vh / 2);
+ }
+ function queue(x, y) {
+  px = x; py = y;
+  if (raf) return;
+  raf = requestAnimationFrame(() => { raf = 0; place(px, py); });
+ }
+ window.addEventListener("pointermove", (e) => {
+  if (e.pointerType === "touch") return;
+  if (host.contains(e.target)) return;
+  queue(e.clientX, e.clientY);
+ }, { passive: true });
+ document.addEventListener("pointerdown", (e) => {
+  if (e.pointerType !== "touch" || host.contains(e.target)) return;
+  const b = host.getBoundingClientRect();
+  if (b.width < 2) return;
+  if (Math.hypot(e.clientX - (b.left + b.width / 2), e.clientY - (b.top + b.height / 2)) < 150) queue(e.clientX, e.clientY);
+ }, { passive: true });
+ if (btn) btn.addEventListener("click", (e) => queue(e.clientX, e.clientY));
+ window.addEventListener("resize", () => queue(px, py));
+}
 (function(){
  const root=$('#svPilot'),btn=$('#svPilotBtn'),card=$('#svPilotCard'),tuck=$('#svPilotTuck');
  if(!root||!btn||!card)return;
@@ -274,5 +391,6 @@ if(fromBooking&&!location.hash){history.replaceState(null,'','#options');show(no
  btn.addEventListener('click',()=>{if(root.classList.contains('is-min')){setMin(false);card.hidden=false;btn.setAttribute('aria-expanded','true');return}const open=card.hidden;card.hidden=!open;btn.setAttribute('aria-expanded',open?'true':'false')});
  if(tuck)tuck.addEventListener('click',e=>{e.stopPropagation();setMin(true)});
  const close=$('#svPilotClose');if(close)close.addEventListener('click',()=>setMin(true));
+ sarathiKeepClear(root,{button:btn,panel:card,top:78,floor:()=>92,open:()=>!card.hidden&&!root.classList.contains('is-min')});
 })();
 })();
