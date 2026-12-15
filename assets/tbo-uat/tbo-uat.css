@@ -82,7 +82,7 @@ label input:focus,label select:focus,label textarea:focus{border-color:var(--gol
 .search-grid.slim{grid-template-columns:repeat(6,1fr)}
 .search-grid .wide{min-width:0}
 .field-k{display:inline-flex;align-items:center;gap:6px}
-.dir-ico{width:18px;height:18px;flex:none;color:var(--maroon)}
+.dir-ico{width:22px;height:22px;flex:none;color:var(--maroon);overflow:visible}
 .swap{height:42px;width:42px;border-radius:50%;border:1px solid var(--gold);background:#fff;color:var(--maroon);font-size:1.1rem}
 .cal-strip{margin:8px 0 14px}
 .cal-row{display:flex;gap:8px;overflow:auto;padding-bottom:6px;scroll-snap-type:x mandatory}
