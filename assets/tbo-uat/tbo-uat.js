@@ -302,12 +302,41 @@
 
   function queryOf(v) {
     const s = String(v || "").trim();
-    const cut = s.split("—")[0].split(" - ")[0].trim();
-    return cut || s;
+    const em = s.indexOf("—");
+    const hy = em < 0 ? s.indexOf(" - ") : -1;
+    if (em < 0 && hy < 0) return s.split(",")[0].trim() || s;
+    const at = em >= 0 ? em : hy;
+    const before = s.slice(0, at).trim();
+    const after = s.slice(at + (em >= 0 ? 1 : 3)).trim();
+    if (!after) return before || s;
+    const hit = airportIndex().find((a) => a.code === before.toUpperCase());
+    if (hit) {
+      const place = hit.country ? hit.city + ", " + hit.country : hit.city;
+      if (after === place) return before;
+    }
+    return after.split(",")[0].trim() || after;
+  }
+  function pickedAirport(v) {
+    const s = String(v || "");
+    const at = s.indexOf(" — ");
+    if (at < 3) return null;
+    const code = s.slice(0, at).trim().toUpperCase();
+    const after = s.slice(at + 3).trim();
+    const hit = airportIndex().find((a) => a.code === code);
+    if (!hit) return null;
+    const place = hit.country ? hit.city + ", " + hit.country : hit.city;
+    return after === place ? hit : null;
   }
   function codeOf(v) {
     if (!v) return "";
     const raw = String(v).trim();
+    const picked = pickedAirport(raw);
+    if (picked) return picked.code;
+    const em = raw.indexOf("—");
+    if (em >= 0) {
+      const after = raw.slice(em + 1).trim();
+      if (after) return codeOf(after);
+    }
     const upper = raw.toUpperCase();
     const m = upper.match(/\b([A-Z]{3})\b/);
     const list = airportIndex();
@@ -355,7 +384,27 @@
         box.hidden = false;
       };
       input.addEventListener("input", show);
-      input.addEventListener("focus", show);
+      // A click on the field label selects the whole city. Keep a caret at the end so Backspace deletes one character.
+      const releaseSelection = () => {
+        if (document.activeElement !== input || !input.value) return;
+        if (input.selectionStart === 0 && input.selectionEnd === input.value.length && input.value.includes("—")) {
+          const end = input.value.length;
+          try { input.setSelectionRange(end, end); } catch (err) {}
+        }
+      };
+      input.addEventListener("focus", () => { show(); setTimeout(releaseSelection, 0); });
+      input.addEventListener("keydown", (e) => {
+        if (e.key !== "Backspace" && e.key !== "Delete") return;
+        if (input.selectionStart !== 0 || input.selectionEnd !== input.value.length) return;
+        const picked = pickedAirport(input.value);
+        if (!picked) return;
+        e.preventDefault();
+        const text = e.key === "Backspace" ? picked.city.slice(0, -1) : picked.city.slice(1);
+        input.value = text;
+        const pos = e.key === "Backspace" ? text.length : 0;
+        try { input.setSelectionRange(pos, pos); } catch (err) {}
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      });
       input.addEventListener("blur", () => { setTimeout(close, 150); });
       box.addEventListener("mousedown", (e) => {
         const b = e.target.closest("button");
