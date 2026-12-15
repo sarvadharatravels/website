@@ -375,14 +375,13 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,.s
 .guide-bar{width:min(70vw,320px);height:5px;margin:2px auto 0;border-radius:5px;background:rgba(201,162,77,.25);overflow:hidden}
 .guide-bar span{display:block;height:100%;width:40%;background:linear-gradient(90deg,var(--gold),var(--maroon));animation:svGuideBar 1.4s ease-in-out infinite}
 #loadingText{font-weight:600;color:var(--maroon);text-align:center;max-width:90vw}
-.loading.scanning .guide{animation:svSearchLook 2.4s ease-in-out infinite}
-.loading.scanning .guide-face:not(:has(video.is-on)) .face-glad{animation:svLook 2.2s ease-in-out infinite}
-.loading.scanning .guide-face:not(:has(video.is-on)) .face-blink{animation:sxBlink 2.8s infinite,svLook 2.2s ease-in-out infinite}
+.loading.scanning .guide{animation:svSearchBreathe 3.2s ease-in-out infinite}
+.loading.scanning .guide-face .face-glad,.loading.scanning .guide-face .face-blink{animation:none}
+.loading.scanning .guide-face .face-blink{opacity:0}
 .sarathi.busy .sx-orb{animation:sxLive 1.5s ease-in-out infinite}
 .sarathi.busy .sx-face .face-blink{animation-duration:2.2s}
 @keyframes svGuideBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
-@keyframes svSearchLook{0%,100%{transform:translateY(0) rotate(0)}25%{transform:translateY(-8px) rotate(-7deg)}55%{transform:translateY(-3px) rotate(6deg)}80%{transform:translateY(-9px) rotate(-2deg)}}
-@keyframes svLook{0%,100%{object-position:center 32%}35%{object-position:40% 30%}70%{object-position:24% 34%}}
+@keyframes svSearchBreathe{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
 @keyframes guideSweep{to{transform:translateX(-50%) rotate(360deg)}}
 @keyframes svGuideBar{0%{transform:translateX(-100%)}100%{transform:translateX(260%)}}
 @media (prefers-reduced-motion: reduce){.guide,.guide-bar span,.guide-ring,.loading.scanning .guide,.loading.scanning .guide-face img,.sarathi.busy .sx-orb{animation:none}.guide-face video,.sx-face video{display:none}}
