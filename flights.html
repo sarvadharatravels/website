@@ -9,7 +9,7 @@
   <meta name="theme-color" content="#7A1F2B" />
   <meta name="tbo-api" content="https://sarvadhara-tbo-uat.sarvadhara.workers.dev/api" />
   <link rel="icon" href="https://sarvadharatravels.in/favicon.ico" />
-  <link rel="stylesheet" href="assets/tbo-uat/tbo-uat.css?v=live38" />
+  <link rel="stylesheet" href="assets/tbo-uat/tbo-uat.css?v=live39" />
 </head>
 <body>
   <a class="skip" href="#main">Skip to booking</a>
@@ -250,9 +250,15 @@
 
   <div class="loading" id="loading" hidden>
     <figure class="guide" id="loadingGuide">
-      <img id="loadingFace" src="3d/sarathi/pilot.jpg?v=pilot1" alt="" width="160" height="160" />
+      <span class="guide-ring" aria-hidden="true"></span>
+      <span class="guide-face">
+        <img class="face-glad" id="loadingFace" src="3d/sarathi/pilot.jpg?v=pilot1" alt="" width="200" height="200" />
+        <img class="face-blink" src="3d/sarathi/pilot-blink.jpg?v=pilot1" alt="" />
+        <video id="loadingVid" muted loop playsinline poster="3d/sarathi/pilot.jpg?v=pilot1"><source src="3d/sarathi/pilot.mp4?v=pilot1" type="video/mp4" /></video>
+      </span>
       <figcaption>Sarathi</figcaption>
     </figure>
+    <div class="guide-bar" aria-hidden="true"><span></span></div>
     <p id="loadingText">Sarathi is scanning the skies…</p>
   </div>
 
@@ -317,7 +323,7 @@
   </div>
   <div class="exit-veil" id="exitVeil" hidden></div>
   <script src="assets/airports.js?v=13"></script>
-  <script src="assets/tbo-uat/tbo-uat.js?v=live38"></script>
+  <script src="assets/tbo-uat/tbo-uat.js?v=live39"></script>
   <script src="assets/sv-insights.js?v=1128p"></script>
   <script>
   (function () {

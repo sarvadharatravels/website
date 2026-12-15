@@ -361,16 +361,31 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,.s
 /* ---- local preview: animated Sarva & Dhara guide, group plan, payment summary ---- */
 .guide-loading,.loading{background:rgba(250,247,242,.94)}
 .guide-stage{display:flex;gap:18px;align-items:flex-end;justify-content:center}
-.guide{margin:0;text-align:center;animation:svGuideBob 3.2s ease-in-out infinite}
+.guide{position:relative;margin:0;text-align:center;animation:svGuideBob 3.2s ease-in-out infinite}
 .guide.g-dhara{animation-delay:.6s}
 .guide video,.guide img{width:min(34vw,190px);height:min(34vw,190px);object-fit:cover;object-position:center 32%;border-radius:50%;border:3px solid var(--gold);background:#fff;box-shadow:0 14px 34px rgba(122,31,43,.22)}
+.guide-face{position:relative;display:block;width:min(42vw,200px);height:min(42vw,200px);margin:0 auto;border-radius:50%;overflow:hidden;border:3px solid var(--gold);background:#fff;box-shadow:0 14px 34px rgba(122,31,43,.22)}
+.guide .guide-face img,.guide .guide-face video{position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:0;box-shadow:none;object-fit:cover;object-position:center 32%}
+.guide-face .face-blink{opacity:0;animation:sxBlink 2.8s infinite}
+.guide-face video{opacity:0}
+.guide-face video.is-on{opacity:1}
+.guide-face:has(video.is-on) .face-blink{opacity:0;animation:none}
+.guide-ring{position:absolute;left:50%;top:0;width:min(42vw,200px);height:min(42vw,200px);border-radius:50%;border:2px solid transparent;border-top-color:var(--maroon);border-right-color:var(--gold);transform:translateX(-50%);animation:guideSweep 1.5s linear infinite;pointer-events:none}
 .guide figcaption{font-weight:700;color:var(--maroon);margin-top:6px;letter-spacing:.04em}
-.guide-bar{width:min(70vw,320px);height:5px;border-radius:5px;background:rgba(201,162,77,.25);overflow:hidden}
+.guide-bar{width:min(70vw,320px);height:5px;margin:2px auto 0;border-radius:5px;background:rgba(201,162,77,.25);overflow:hidden}
 .guide-bar span{display:block;height:100%;width:40%;background:linear-gradient(90deg,var(--gold),var(--maroon));animation:svGuideBar 1.4s ease-in-out infinite}
 #loadingText{font-weight:600;color:var(--maroon);text-align:center;max-width:90vw}
+.loading.scanning .guide{animation:svSearchLook 2.4s ease-in-out infinite}
+.loading.scanning .guide-face:not(:has(video.is-on)) .face-glad{animation:svLook 2.2s ease-in-out infinite}
+.loading.scanning .guide-face:not(:has(video.is-on)) .face-blink{animation:sxBlink 2.8s infinite,svLook 2.2s ease-in-out infinite}
+.sarathi.busy .sx-orb{animation:sxLive 1.5s ease-in-out infinite}
+.sarathi.busy .sx-face .face-blink{animation-duration:2.2s}
 @keyframes svGuideBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+@keyframes svSearchLook{0%,100%{transform:translateY(0) rotate(0)}25%{transform:translateY(-8px) rotate(-7deg)}55%{transform:translateY(-3px) rotate(6deg)}80%{transform:translateY(-9px) rotate(-2deg)}}
+@keyframes svLook{0%,100%{object-position:center 32%}35%{object-position:40% 30%}70%{object-position:24% 34%}}
+@keyframes guideSweep{to{transform:translateX(-50%) rotate(360deg)}}
 @keyframes svGuideBar{0%{transform:translateX(-100%)}100%{transform:translateX(260%)}}
-@media (prefers-reduced-motion: reduce){.guide,.guide-bar span{animation:none}.sx-face video{display:none}}
+@media (prefers-reduced-motion: reduce){.guide,.guide-bar span,.guide-ring,.loading.scanning .guide,.loading.scanning .guide-face img,.sarathi.busy .sx-orb{animation:none}.guide-face video,.sx-face video{display:none}}
 .sx-face img{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block}
 .sx-orb{overflow:hidden;padding:0}
 .pay-summary{border:1px solid var(--gold);border-radius:14px;padding:14px 16px;margin:14px 0;background:#fff}

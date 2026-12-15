@@ -123,14 +123,24 @@
     $("loading").classList.add("scanning");
     $("loadingText").textContent = text || "Sarathi is scanning the skies…";
     playGuide(mode || (/pay|razorpay|ccavenue/i.test(text || "") ? "pay" : /ticket|hold|book/i.test(text || "") ? "book" : "search"));
-    const face = $("loadingFace");
-    if (face && face.play && !reduced) { const p = face.play(); if (p && p.catch) p.catch(() => {}); }
+    const vid = $("loadingVid");
+    if (vid && !reduced) {
+      const show = () => vid.classList.add("is-on");
+      if (!vid.dataset.wired) {
+        vid.dataset.wired = "1";
+        vid.addEventListener("playing", show);
+        vid.addEventListener("error", () => vid.remove());
+      }
+      const p = vid.play();
+      if (p && p.catch) p.catch(() => {});
+      if (vid.readyState >= 2) show();
+    }
     $("sarathi").classList.add("busy");
     $("sxPanel")?.classList.add("think");
   }
   function hideLoading() {
     $("loading").hidden = true;
-    [$("guideSarva"), $("guideDhara"), $("loadingFace")].forEach((v) => { if (v && v.pause) v.pause(); });
+    [$("guideSarva"), $("guideDhara"), $("loadingVid")].forEach((v) => { if (v && v.pause) v.pause(); });
     $("loading").classList.remove("scanning");
     $("sxPanel")?.classList.remove("think");
     $("sarathi").classList.remove("busy");
