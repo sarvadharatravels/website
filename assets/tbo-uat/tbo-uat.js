@@ -951,35 +951,24 @@
   }
 
   // "More fares": side-by-side comparison of every fare type for one flight.
-  const FM_LABELS = ["Baggage · Cabin", "Baggage · Check-in", "Cancellation (per pax)", "Date change (per pax)", "Seat", "Meal"];
+  const FM_LABELS = ["Baggage · Cabin", "Baggage · Check-in", "Cancellation (per pax)", "Date change (per pax)", "Seat", "Meal", "Airline note", "Fare basis"];
   const FM_NA = "As per airline rules";
   const fmRuleCache = {};   // ResultIndex -> Promise of compact rules (null when unavailable)
   const fmUpsellCache = {}; // flight key -> Promise of upsell options
   function fmIsoHours(d) { const m = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?$/.exec(String(d || "")); if (!m) return null; return Number(m[1] || 0) * 24 + Number(m[2] || 0) + Number(m[3] || 0) / 60; }
   function fmCompactRules(body) {
     const out = [];
-    ((body && body.FareRules) || []).forEach((fr) => ((fr.MiniFareRules && fr.MiniFareRules.Rules) || []).forEach((r) => {
-      if (!/BEFORE/i.test(String(r.DepartureType || ""))) return;
-      const fees = {}; (r.PaxPenalties || []).forEach((p) => { fees[Number(p.PassengerType)] = Number(p.AirlineFee); });
-      out.push({ t: Number(r.Type), from: fmIsoHours(r.FromDuration), to: r.ToDuration ? fmIsoHours(r.ToDuration) : null, fees });
-    }));
+    const basis = [];
+    ((body && body.FareRules) || []).forEach((fr) => {
+      if (fr && fr.FareBasisCode && basis.indexOf(String(fr.FareBasisCode)) < 0) basis.push(String(fr.FareBasisCode));
+      ((fr.MiniFareRules && fr.MiniFareRules.Rules) || []).forEach((r) => {
+        if (!/BEFORE/i.test(String(r.DepartureType || ""))) return;
+        const fees = {}; (r.PaxPenalties || []).forEach((p) => { fees[Number(p.PassengerType)] = Number(p.AirlineFee); });
+        out.push({ t: Number(r.Type), from: fmIsoHours(r.FromDuration), to: r.ToDuration ? fmIsoHours(r.ToDuration) : null, fees });
+      });
+    });
+    out.basis = basis;
     return out;
-  }
-  // Airline date-change fee for one adult, from the mini fare rules (Type 1 = reissue / date change). null = not given.
-  function fmChangeFee(rules, f) {
-    if (!Array.isArray(rules)) return null;
-    const list = rules.filter((r) => r.t === 1);
-    if (!list.length) return null;
-    const seg = iterSegs(f.Segments)[0] || {};
-    const dep = Date.parse(String(seg.DepTime || (seg.Origin && seg.Origin.DepTime) || "").slice(0, 19) + "+05:30");
-    let pick = list[0];
-    if (dep > 0) {
-      const h = (dep - Date.now()) / 3600000;
-      const m = list.find((x) => x.from != null && h >= x.from && (x.to == null || h < x.to));
-      if (m) pick = m;
-    }
-    const fee = pick.fees[1];
-    return fee == null || !Number.isFinite(fee) ? null : fee;
   }
   // Our date-change service charge for one passenger (same rules as Manage booking: domestic flat; international % of the fare).
   function fmOurCharge(f) {
@@ -1001,26 +990,73 @@
     const key = (x) => String((x && x.text) || "").split(/[|\-]/)[0].trim();
     return (services || []).find((x) => re.test(key(x))) || null;
   }
-  function fmCancelFee(rules, f) {
-    if (!Array.isArray(rules)) return null;
-    const list = rules.filter((r) => r.t === 0);
-    if (!list.length) return null;
-    const seg = iterSegs(f.Segments)[0] || {};
-    const dep = Date.parse(String(seg.DepTime || (seg.Origin && seg.Origin.DepTime) || "").slice(0, 19) + "+05:30");
-    let pick = list[0];
-    if (dep > 0) {
-      const h = (dep - Date.now()) / 3600000;
-      const m = list.find((x) => x.from != null && h >= x.from && (x.to == null || h < x.to));
-      if (m) pick = m;
-    }
-    const fee = pick.fees[1];
-    return fee == null || !Number.isFinite(fee) ? null : fee;
+  function fmSpan(hours) {
+    if (hours == null || !Number.isFinite(hours)) return "";
+    const total = Math.round(hours * 60);
+    const days = Math.floor(total / 1440);
+    const left = total - days * 1440;
+    const hrs = Math.floor(left / 60);
+    const mins = left - hrs * 60;
+    const bit = (n, one, many) => n + " " + (n === 1 ? one : many);
+    const parts = [];
+    if (days) parts.push(bit(days, "day", "days"));
+    if (hrs) parts.push(bit(hrs, "hour", "hours"));
+    if (mins) parts.push(bit(mins, "minute", "minutes"));
+    return parts.join(" ") || "0 hours";
+  }
+  function fmWhen(rule) {
+    const a = fmSpan(rule.from);
+    const b = rule.to == null ? "" : fmSpan(rule.to);
+    if (a && b) return a + " to " + b + " before departure";
+    if (a) return "More than " + a + " before departure";
+    if (b) return "Up to " + b + " before departure";
+    return "Before departure";
+  }
+  function fmOneFee(fee, f) {
+    if (fee == null || !Number.isFinite(fee)) return "fee not listed";
+    const ours = Math.round(fmOurCharge(f) || 0);
+    const airline = Math.round(fee);
+    return ours > 0 ? inr(airline) + " + our " + inr(ours) : inr(airline);
+  }
+  function fmWindowFee(rule, f) {
+    const fees = rule.fees || {};
+    const adult = fees[1];
+    const child = fees[2];
+    const infant = fees[3];
+    const hasChild = child != null && Number.isFinite(child);
+    const hasInfant = infant != null && Number.isFinite(infant);
+    if (!hasChild && !hasInfant) return fmOneFee(adult, f);
+    const parts = [];
+    if (adult != null && Number.isFinite(adult)) parts.push("adult " + fmOneFee(adult, f));
+    if (hasChild) parts.push("child " + fmOneFee(child, f));
+    if (hasInfant) parts.push("infant " + fmOneFee(infant, f));
+    return parts.length ? parts.join(", ") : "fee not listed";
+  }
+  function fmPenaltyText(rules, f, type) {
+    if (!Array.isArray(rules)) return "";
+    const list = rules.filter((r) => r.t === type).slice().sort((a, b) => (a.from || 0) - (b.from || 0));
+    if (!list.length) return "";
+    return list.map((r) => fmWhen(r) + ": " + fmWindowFee(r, f)).join(". ") + ".";
+  }
+  function fmRemark(f) {
+    const raw = String((f && f.AirlineRemark) || "").replace(/\s+/g, " ").trim();
+    if (!raw) return "";
+    const parts = raw.split(/\s*,?\s*Segment\s+\d+\s*:\s*/i).map((s) => s.trim()).filter(Boolean);
+    const seen = [];
+    parts.forEach((p) => { if (!seen.some((x) => x.toLowerCase() === p.toLowerCase())) seen.push(p); });
+    return seen.join(" ");
+  }
+  function fmRemarkBits(f, re) {
+    const note = fmRemark(f);
+    if (!note || !re.test(note)) return "";
+    return note.split(". ").map((p) => p.trim()).filter((p) => p && re.test(p)).join(". ").replace(/\.$/, "");
   }
   function fmCancelText(f, rules) {
-    if (f.IsRefundable === false) return "Non-refundable";
-    const airline = fmCancelFee(rules, f);
-    if (airline == null) return "Refundable. Fee not listed on this fare.";
-    return inr(Math.round(airline + fmOurCharge(f)));
+    const slabs = fmPenaltyText(rules, f, 0);
+    if (f && f.IsRefundable === false) return slabs ? "Non-refundable. " + slabs : "Non-refundable";
+    if (slabs) return slabs;
+    if (f && f.IsRefundable !== false) return "Refundable. Fee not listed on this fare.";
+    return "Not listed on this fare";
   }
   // Fare review page: summary of the CHOSEN fare, same data and caches as the More Fares popup.
   async function renderRuleSummary() {
@@ -1041,6 +1077,7 @@
         row("Check-in baggage", sg.Baggage || FM_NA) +
         row("Seat", L || fmSeatText(f, svcs)) +
         row("Meal", L || fmMealText(f, svcs)) +
+        row("Airline note", fmRemark(f) || "Not stated on this fare") +
         '</div>' +
         (full ? '<details class="frs-full"><summary>Full airline rules</summary><div>' + full + '</div></details>' : "") +
         (basis.length ? '<p class="frs-basis">Fare basis: ' + esc(basis.join(", ")) + '</p>' : "");
@@ -1056,32 +1093,42 @@
   }
   function fmSeatText(f, svcs) {
     const s = fmBenefit(svcs, /seat/i);
-    if (s && s.included) return /standard/i.test(String(s.text)) ? "Free standard seat" : /\ball\b/i.test(String(s.text)) ? "Free seat (all seats)" : "Free seat included";
-    if (s) return "Paid seat selection";
-    if (f && f.IsLCC) return "Not included. Choose a seat later if the airline sells one.";
+    const said = String((s && s.text) || "").replace(/\|/g, " ").trim();
+    if (s && s.included) {
+      if (/standard/i.test(said)) return "Free standard seat";
+      if (/\ball\b/i.test(said)) return "Free seat (all seats)";
+      if (said && !/^seat$/i.test(said)) return said;
+      return "Included with this fare";
+    }
+    if (s && s.chargeable) return said && !/^seat$/i.test(said) ? said : "Paid seat selection";
+    if (s) return "Not included";
+    const note = fmRemarkBits(f, /seat/i);
+    if (note) return note;
+    if (f && f.IsLCC) return "Not included";
     return "Not listed on this fare";
   }
   function fmMealText(f, svcs) {
     const s = fmBenefit(svcs, /meal/i);
-    if (s) return s.included ? "Included with this fare" : "Not included";
+    const said = String((s && s.text) || "").replace(/\|/g, " ").trim();
+    if (s && s.included) return said && !/^meal$/i.test(said) ? said : "Included with this fare";
+    if (s) return "Not included";
     if (f && f.IsFreeMealAvailable === true) return "Included with this fare";
-    if (f && f.IsFreeMealAvailable === false) return "Not included. Add a meal later if the airline sells one.";
+    if (f && f.IsFreeMealAvailable === false) return "Not included";
+    const note = fmRemarkBits(f, /meal|food/i);
+    if (note) return note;
     return "Not listed on this fare";
   }
   function fmChangeText(f, rules, svcs) {
-    const airline = fmChangeFee(rules, f);
-    if (airline != null) {
-      const total = Math.round(airline + fmOurCharge(f));
-      return total > 0 ? inr(total) + " + fare difference" : "Free (fare difference applies)";
-    }
+    const slabs = fmPenaltyText(rules, f, 1);
+    if (slabs) return slabs + " Fare difference is extra.";
     const s = fmBenefit(svcs, /rebook|change|reschedul/i);
-    if (s && s.included) return "Free (fare difference applies)";
+    if (s && s.included) return "Included. Fare difference is extra.";
     if (s && !s.included && !s.chargeable) return "Not allowed";
     return "Fee not listed on this fare";
   }
   function fmValues(f) {
     const sg = iterSegs(f.Segments)[0] || {};
-    return [sg.CabinBaggage || "Not listed", sg.Baggage || "Not listed", f.IsRefundable === false ? "Non-refundable" : "Refundable", "Checking the fee…", fmSeatText(f, []), fmMealText(f, [])];
+    return [sg.CabinBaggage || "Not listed", sg.Baggage || "Not listed", f.IsRefundable === false ? "Non-refundable" : "Refundable", "Checking the fee…", fmSeatText(f, []), fmMealText(f, []), fmRemark(f) || "Not stated on this fare", "Checking…"];
   }
   function fmUpsellMatch(f, ups, base) {
     const norm = (x) => String(x || "").toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -1103,7 +1150,22 @@
       const rows = col.querySelectorAll(".fm-row");
       const vals = [fmCancelText(f, rules), fmChangeText(f, rules, svcs), fmSeatText(f, svcs), fmMealText(f, svcs)];
       [2, 3, 4, 5].forEach((i, n) => { if (rows[i]) rows[i].textContent = vals[n]; });
+      if (rows[7]) rows[7].textContent = (rules && rules.basis && rules.basis.length) ? rules.basis.join(", ") : "Not listed";
     }));
+    fmSyncRowHeights();
+  }
+  function fmSyncRowHeights() {
+    const labelRows = $("fmLabels") ? $("fmLabels").querySelectorAll(".fm-row") : [];
+    const cols = $("fmCols") ? Array.from($("fmCols").children) : [];
+    for (let i = 0; i < labelRows.length; i++) {
+      const cells = [labelRows[i]];
+      cols.forEach((col) => { const row = col.querySelectorAll(".fm-row")[i]; if (row) cells.push(row); });
+      cells.forEach((el) => { el.style.height = "auto"; });
+      let h = 0;
+      cells.forEach((el) => { h = Math.max(h, el.scrollHeight); });
+      if (h < 64) h = 64;
+      cells.forEach((el) => { el.style.height = h + "px"; });
+    }
   }
   function openFareModal(i) {
     const g = (state.viewGroups || [])[i];
@@ -1117,6 +1179,7 @@
       fmValues(f).map((v) => '<div class="fm-row">' + esc(v) + "</div>").join("") +
       '<div class="fm-foot"><button type="button" class="cta" data-fmpick="' + k + '">Book now</button></div></div>').join("");
     $("fareModal").hidden = false;
+    fmSyncRowHeights();
     fmFillDetails(g);
     const col = $("fmCols").children[sel];
     if (col) $("fmCols").scrollLeft = col.offsetLeft - $("fmCols").offsetLeft;
@@ -1814,7 +1877,7 @@
   const SX = {
     login: `${greeting()}. I am Sarathi. Welcome to Sarvadhara Travels.`,
     search: `${greeting()}. Choose one way, return, or special return. The take-off mark is From and the landing mark is To. Pick both from the list, so you see the airport code, city and country, then set the dates. Open me if you want the next step.`,
-    results: "These are the fares for your search. Open More fares to see the cabin bag, the check-in bag, the cancellation fee and whether a meal is included. A seat is listed only when this fare includes one. If your airline is missing, choose All airlines. Back to search keeps your cities and dates.",
+    results: "These are the fares for your search. Open More fares for the cabin bag, the check-in bag, every cancellation and date-change window TBO sent, and whether a meal or a seat is included. If your airline is missing, choose All airlines. Back to search keeps your cities and dates.",
     quote: "I have re-priced this fare with the airline. Read the baggage, the cancellation fee and the meal line before you continue. If the price changed, the note on this page says so.",
     ssr: "This step is only for extras the airline is selling on this fare. A meal or a seat appears here with its price when the airline offers it. Skip anything you do not need.",
     pax: "Enter each passenger's name as it appears on the passport or ID. Children and infants need a date of birth. I will check the rules before we book.",
@@ -1828,7 +1891,7 @@
     return: { text: "A return trip within India is issued as two tickets. I show the onward flight first. After it is confirmed, use Book another flight for the journey home. The back button returns to this search and keeps your cities and dates." },
     manage: { text: "Already booked? Open Manage booking and keep your PNR and booking id ready.", link: { href: "manage-booking.html", label: "Manage booking" } },
     contact: { text: "The desk is open 24×7. Call or WhatsApp +91 99402 99543, or email info@sarvadharatravels.in. For a grievance about our website or our booking process, ask for Mr Deepak. We acknowledge a complete grievance within 48 hours.", link: { href: "https://wa.me/919940299543", label: "WhatsApp the desk", external: true } },
-    fare: { text: "On More fares, the cabin bag and check-in bag are the airline's figures for that fare. Cancellation and date change show the airline fee when the airline sends it, plus our charge. Meal says Included only when the airline marks a free meal. Not included means you can add a meal on the extras step if that airline sells one. A seat says Free only when the fare includes it. On an IndiGo Saver fare the seat is not included. Choose one later only if the airline offers seats." },
+    fare: { text: "On More fares, the cabin bag, the check-in bag, the airline note and the fare basis are what TBO sent for that fare. Cancellation and date change list every time window TBO sent. Each amount is the airline fee, then our charge. Meal says Included with this fare only when TBO marks a free meal, and Not included when it does not. Seat shows a seat only when TBO sends one on that fare. Not included means this fare does not include it." },
   };
   function sarathiMood(text) {
     const host = $("sarathi");

@@ -536,7 +536,7 @@ body.has-cart{padding-bottom:64px}
 .fm-col.on{border:2px solid var(--maroon)}
 .fm-hd{height:78px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;padding:0 6px}
 .fm-hd b{font:600 1.1rem var(--display);color:var(--maroon)}
-.fm-row{height:64px;display:flex;align-items:center;justify-content:center;text-align:center;padding:6px;font-size:.78rem;border-top:1px solid rgba(201,162,77,.25);line-height:1.25}
+.fm-row{min-height:64px;height:auto;display:flex;align-items:center;justify-content:center;text-align:center;padding:8px 6px;font-size:.78rem;border-top:1px solid rgba(201,162,77,.25);line-height:1.3}
 .fm-labels .fm-row{justify-content:flex-start;text-align:left;font-weight:700;color:var(--gold-deep);font-size:.72rem}
 .fm-foot{height:66px;display:flex;align-items:center;justify-content:center;padding:0 8px;border-top:1px solid rgba(201,162,77,.25)}
 .fm-foot .cta{padding:10px 14px;font-size:.8rem;width:100%}
@@ -611,9 +611,9 @@ body.has-cart{padding-bottom:64px}
 
 /* ===== live19: fare rules summary ===== */
 .frs{display:flex;flex-direction:column;margin-top:6px}
-.frs-row{display:flex;justify-content:space-between;gap:12px;padding:8px 2px;border-bottom:1px solid rgba(201,162,77,.25);font-size:.86rem}
+.frs-row{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:8px 2px;border-bottom:1px solid rgba(201,162,77,.25);font-size:.86rem}
 .frs-row span{color:var(--gold-deep);font-weight:700}
-.frs-row b{color:var(--maroon);text-align:right}
+.frs-row b{color:var(--maroon);text-align:right;max-width:68%;font-weight:700}
 .frs-full{margin-top:10px}
 .frs-full summary{cursor:pointer;font-weight:700;color:var(--maroon);font-size:.82rem}
 .frs-basis{margin:8px 0 0;font-size:.7rem;color:#9a938a}
