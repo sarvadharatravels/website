@@ -10,11 +10,11 @@
   try { reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) {}
   var SCRIPT = document.currentScript || document.querySelector('script[src*="sarathi-sending.js"]');
   var BASE = (SCRIPT && SCRIPT.src) ? SCRIPT.src.replace(/[^/]+$/, "") : "assets/";
-  var VID = BASE + "../3d/sarathi/launch";
+  var VID = BASE + "../3d/sarathi/pilot";
   var AJAX = "https://formsubmit.co/ajax/info@sarvadharatravels.in";
   var PHONE = "+91 99402 99543", TEL = "tel:+919940299543", WA = "https://wa.me/919940299543";
   var root = null, slowTimer = 0, lastForm = null;
-  var PORTRAIT = "3d/sarathi/launch";
+  var PORTRAIT = "3d/sarathi/pilot";
   function mountPortrait() {
     if (!root) return;
     var box = root.querySelector(".sx-hero");
@@ -22,7 +22,7 @@
     var el;
     if (reduced) {
       el = document.createElement("img");
-      el.src = PORTRAIT + ".jpg?v=guide1";
+      el.src = PORTRAIT + ".jpg?v=pilot1";
     } else {
       el = document.createElement("video");
       el.muted = true;
@@ -32,14 +32,21 @@
       el.playsInline = true;
       el.setAttribute("muted", "");
       el.setAttribute("playsinline", "");
-      el.poster = PORTRAIT + ".jpg?v=guide1";
-      el.src = PORTRAIT + ".mp4?v=guide1";
+      el.poster = PORTRAIT + ".jpg?v=pilot1";
+      el.src = PORTRAIT + ".mp4?v=pilot1";
     }
     el.className = "sx-portrait";
     el.setAttribute("aria-hidden", "true");
     el.width = 128;
     el.height = 128;
     box.appendChild(el);
+    var sad = document.createElement("img");
+    sad.className = "sx-portrait sx-sad";
+    sad.src = PORTRAIT + "-sad.jpg?v=pilot1";
+    sad.alt = "";
+    sad.width = 128;
+    sad.height = 128;
+    box.appendChild(sad);
     if (el.play) { var p = el.play(); if (p && p.catch) p.catch(function () {}); }
   }
 
@@ -49,8 +56,8 @@
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function medallion(extra) {
     var media = reduced
-      ? '<img src="' + VID + '.jpg?v=guide1" alt="" width="66" height="66">'
-      : '<video muted loop autoplay playsinline preload="auto" poster="' + VID + '.jpg?v=guide1"><source src="' + VID + '.mp4?v=guide1" type="video/mp4"></video>';
+      ? '<img src="' + VID + '.jpg?v=pilot1" alt="" width="66" height="66">'
+      : '<video muted loop autoplay playsinline preload="auto" poster="' + VID + '.jpg?v=pilot1"><source src="' + VID + '.mp4?v=pilot1" type="video/mp4"></video>';
     return '<div class="sx-med" aria-hidden="true">' + media + (extra || "") + "</div>";
   }
   function confetti() { var h = ""; for (var i = 0; i < 22; i++) h += '<i style="left:' + (3 + i * 4.4) + "%;animation-delay:" + ((i % 7) * 0.22).toFixed(2) + "s;animation-duration:" + (1.9 + (i % 5) * 0.3).toFixed(1) + 's"></i>'; return h; }

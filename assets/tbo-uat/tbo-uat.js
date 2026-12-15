@@ -124,13 +124,13 @@
     $("loadingText").textContent = text || "Sarathi is scanning the skies…";
     playGuide(mode || (/pay|razorpay|ccavenue/i.test(text || "") ? "pay" : /ticket|hold|book/i.test(text || "") ? "book" : "search"));
     const face = $("loadingFace");
-    if (face && !reduced) { const p = face.play(); if (p && p.catch) p.catch(() => {}); }
+    if (face && face.play && !reduced) { const p = face.play(); if (p && p.catch) p.catch(() => {}); }
     $("sarathi").classList.add("busy");
     $("sxPanel")?.classList.add("think");
   }
   function hideLoading() {
     $("loading").hidden = true;
-    [$("guideSarva"), $("guideDhara"), $("loadingFace")].forEach((v) => { if (v) v.pause(); });
+    [$("guideSarva"), $("guideDhara"), $("loadingFace")].forEach((v) => { if (v && v.pause) v.pause(); });
     $("loading").classList.remove("scanning");
     $("sxPanel")?.classList.remove("think");
     $("sarathi").classList.remove("busy");
@@ -1009,7 +1009,7 @@
   function fmCancelText(f, rules) {
     if (f.IsRefundable === false) return "Non-refundable";
     const airline = fmCancelFee(rules, f);
-    if (airline == null) return FM_NA;
+    if (airline == null) return "Refundable. Fee not listed on this fare.";
     return inr(Math.round(airline + fmOurCharge(f)));
   }
   // Fare review page: summary of the CHOSEN fare, same data and caches as the More Fares popup.
@@ -1029,7 +1029,7 @@
         row("Date change (per passenger)", L || fmChangeText(f, rules, svcs)) +
         row("Cabin baggage", sg.CabinBaggage || FM_NA) +
         row("Check-in baggage", sg.Baggage || FM_NA) +
-        row("Seat", L || fmSeatText(svcs)) +
+        row("Seat", L || fmSeatText(f, svcs)) +
         row("Meal", L || fmMealText(f, svcs)) +
         '</div>' +
         (full ? '<details class="frs-full"><summary>Full airline rules</summary><div>' + full + '</div></details>' : "") +
@@ -1044,18 +1044,19 @@
     const opt = (ups || []).find((u) => String(u.resultIndex) === String(f.ResultIndex)) || (ups || []).find((u) => norm(u.fareFamily) === norm(name));
     paint(rules, (opt && opt.services) || [], false);
   }
-  function fmSeatText(svcs) {
+  function fmSeatText(f, svcs) {
     const s = fmBenefit(svcs, /seat/i);
-    if (!s) return FM_NA;
-    if (s.included) return /standard/i.test(String(s.text)) ? "Free standard seat" : /\ball\b/i.test(String(s.text)) ? "Free seat (all)" : "Free seat";
-    return "Paid";
+    if (s && s.included) return /standard/i.test(String(s.text)) ? "Free standard seat" : /\ball\b/i.test(String(s.text)) ? "Free seat (all seats)" : "Free seat included";
+    if (s) return "Paid seat selection";
+    if (f && f.IsLCC) return "Not included. Choose a seat later if the airline sells one.";
+    return "Not listed on this fare";
   }
   function fmMealText(f, svcs) {
     const s = fmBenefit(svcs, /meal/i);
-    if (s) return s.included ? "Included" : "Not included";
-    if (f.IsFreeMealAvailable === true) return "Included";
-    if (f.IsFreeMealAvailable === false) return "Not included";
-    return FM_NA;
+    if (s) return s.included ? "Included with this fare" : "Not included";
+    if (f && f.IsFreeMealAvailable === true) return "Included with this fare";
+    if (f && f.IsFreeMealAvailable === false) return "Not included. Add a meal later if the airline sells one.";
+    return "Not listed on this fare";
   }
   function fmChangeText(f, rules, svcs) {
     const airline = fmChangeFee(rules, f);
@@ -1066,25 +1067,32 @@
     const s = fmBenefit(svcs, /rebook|change|reschedul/i);
     if (s && s.included) return "Free (fare difference applies)";
     if (s && !s.included && !s.chargeable) return "Not allowed";
-    return FM_NA;
+    return "Fee not listed on this fare";
   }
   function fmValues(f) {
     const sg = iterSegs(f.Segments)[0] || {};
-    return [sg.CabinBaggage || "0 KG", sg.Baggage || "0 KG", f.IsRefundable === false ? "Non-refundable" : "Refundable", "loading\u2026", "loading\u2026", "loading\u2026"];
+    return [sg.CabinBaggage || "Not listed", sg.Baggage || "Not listed", f.IsRefundable === false ? "Non-refundable" : "Refundable", "Checking the fee…", fmSeatText(f, []), fmMealText(f, [])];
+  }
+  function fmUpsellMatch(f, ups, base) {
+    const norm = (x) => String(x || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const list = ups || [];
+    return list.find((u) => String(u.resultIndex) === String(f.ResultIndex))
+      || list.find((u) => norm(u.fareFamily) === norm(resFareName(f)))
+      || (base && String(f.ResultIndex) === String(base.ResultIndex) ? list.find((u) => u.isBase) : null)
+      || null;
   }
   async function fmFillDetails(g) {
     const upsellP = fmUpsellFor(g[0]);
     await Promise.all(g.map(async (f, k) => {
       const [rules, ups] = await Promise.all([fmRulesFor(f), upsellP]);
       if (state.fmOpenGroup !== g) return;
-      const norm = (x) => String(x || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-      const opt = (ups || []).find((u) => String(u.resultIndex) === String(f.ResultIndex)) || (ups || []).find((u) => norm(u.fareFamily) === norm(resFareName(f)));
+      const opt = fmUpsellMatch(f, ups, g[0]);
       const svcs = (opt && opt.services) || [];
       const col = $("fmCols").children[k];
       if (!col) return;
       const rows = col.querySelectorAll(".fm-row");
-      const vals = [fmChangeText(f, rules, svcs), fmSeatText(svcs), fmMealText(f, svcs)];
-      [3, 4, 5].forEach((i, n) => { if (rows[i]) rows[i].textContent = vals[n]; });
+      const vals = [fmCancelText(f, rules), fmChangeText(f, rules, svcs), fmSeatText(f, svcs), fmMealText(f, svcs)];
+      [2, 3, 4, 5].forEach((i, n) => { if (rows[i]) rows[i].textContent = vals[n]; });
     }));
   }
   function openFareModal(i) {
@@ -1795,10 +1803,10 @@
   /* ---------- Sarathi ---------- */
   const SX = {
     login: `${greeting()}. I am Sarathi. Welcome to Sarvadhara Travels.`,
-    search: `${greeting()}. Choose one way, return, or special return. Pick From and To from the list, so you see the airport code, city and country, then set the dates. Open me for help with airlines, a return trip, or a booking you already hold.`,
-    results: "These are the fares for your search. If the airline you named is missing, choose All airlines. Back to search keeps your cities and dates. Then pick a flight.",
-    quote: "I have re-priced this fare with the airline. If the price changed, please read the note before you continue.",
-    ssr: "Seats, meals and bags follow this fare. Add only what you need. Some special fares already include a meal or a seat.",
+    search: `${greeting()}. Choose one way, return, or special return. The take-off mark is From and the landing mark is To. Pick both from the list, so you see the airport code, city and country, then set the dates. Open me if you want the next step.`,
+    results: "These are the fares for your search. Open More fares to see the cabin bag, the check-in bag, the cancellation fee and whether a meal is included. A seat is listed only when this fare includes one. If your airline is missing, choose All airlines. Back to search keeps your cities and dates.",
+    quote: "I have re-priced this fare with the airline. Read the baggage, the cancellation fee and the meal line before you continue. If the price changed, the note on this page says so.",
+    ssr: "This step is only for extras the airline is selling on this fare. A meal or a seat appears here with its price when the airline offers it. Skip anything you do not need.",
     pax: "Enter each passenger's name as it appears on the passport or ID. Children and infants need a date of birth. I will check the rules before we book.",
     review: "One last look at the route, the passengers and the total. Next is payment. Pay only once.",
     pay: "Check the fare breakdown, then pay once. The ticket is issued after payment is confirmed. If this page hesitates, do not pay again. WhatsApp the desk on +91 99402 99543.",
@@ -1810,8 +1818,17 @@
     return: { text: "A return trip within India is issued as two tickets. I show the onward flight first. After it is confirmed, use Book another flight for the journey home. The back button returns to this search and keeps your cities and dates." },
     manage: { text: "Already booked? Open Manage booking and keep your PNR and booking id ready.", link: { href: "manage-booking.html", label: "Manage booking" } },
     contact: { text: "The desk is open 24×7. Call or WhatsApp +91 99402 99543, or email info@sarvadharatravels.in. For a grievance about our website or our booking process, ask for Mr Deepak. We acknowledge a complete grievance within 48 hours.", link: { href: "https://wa.me/919940299543", label: "WhatsApp the desk", external: true } },
+    fare: { text: "On More fares, the cabin bag and check-in bag are the airline's figures for that fare. Cancellation and date change show the airline fee when the airline sends it, plus our charge. Meal says Included only when the airline marks a free meal. Not included means you can add a meal on the extras step if that airline sells one. A seat says Free only when the fare includes it. On an IndiGo Saver fare the seat is not included. Choose one later only if the airline offers seats." },
   };
+  function sarathiMood(text) {
+    const host = $("sarathi");
+    if (!host) return;
+    const bad = /sorry|could not|couldn.t|did not|failed|timed out|not confirm|no flights|not available|lost the connection/i.test(text || "");
+    host.classList.toggle("is-sad", bad);
+    host.classList.toggle("is-glad", !bad);
+  }
   function sarathiSay(text, link) {
+    sarathiMood(text);
     const log = $("sxLog");
     if (!log) return;
     const m = document.createElement("div");
@@ -2303,11 +2320,12 @@
     const svc = (re) => (o.services || []).find((s) => re.test(key(s)));
     const say = (s, yes, fee, no) => (!s ? null : s.included ? yes : s.chargeable ? fee : no);
     const refund = svc(/refund|cancel/i);
+    const src = (state.results || []).find((r) => String(r.ResultIndex) === String(o.resultIndex)) || (o.fromSearch || o.isBase ? state.chosen : null) || {};
     return {
       cabin: o.cabinBaggage || "Not included",
       check: o.baggage || "Not included",
-      meal: say(svc(/meal/i), "Included", "Charges apply", "Not included"),
-      seat: say(svc(/seat/i), "Included", "Charges apply", "Not included"),
+      meal: say(svc(/meal/i), "Included with this fare", "Charges apply", "Not included") || (src.IsFreeMealAvailable === true ? "Included with this fare" : src.IsFreeMealAvailable === false ? "Not included" : null),
+      seat: say(svc(/seat/i), "Free seat included", "Paid seat selection", "Not included") || (src.IsLCC ? "Not included" : null),
       change: say(svc(/rebook|change|reschedul/i), "Free", "Charges apply", "Not allowed"),
       refund: refund ? say(refund, "Refundable", "Charges apply", "Non-refundable") : (o.isRefundable === false ? "Non-refundable" : "Refundable"),
     };
@@ -2825,6 +2843,7 @@
       idleTimer = setTimeout(() => {
         const step = document.querySelector(".step:not([hidden])")?.dataset.step;
         if (!step || step === "login" || step === "confirm") return;
+        if ($("sarathi")?.classList.contains("is-min")) return;
         nudged = true;
         sarathiSay("I am still here. I can walk you through the search, the airlines, or a return trip. Take your time.");
         $("sxPanel").hidden = false;
@@ -3140,7 +3159,17 @@
         if (p && p.catch) p.catch(() => {});
       }
     }
+    const sarathiHost = $("sarathi");
+    const setSarathiMin = (on) => {
+      if (!sarathiHost) return;
+      sarathiHost.classList.toggle("is-min", on);
+      try { sessionStorage.setItem("sv_sarathi_min", on ? "1" : "0"); } catch {}
+      if (on) { $("sxPanel").hidden = true; $("sxToggle").setAttribute("aria-expanded", "false"); }
+    };
+    try { if (sessionStorage.getItem("sv_sarathi_min") === "1") setSarathiMin(true); } catch {}
+    $("sxTuck")?.addEventListener("click", (e) => { e.stopPropagation(); setSarathiMin(true); });
     $("sxToggle").addEventListener("click", () => {
+      if (sarathiHost && sarathiHost.classList.contains("is-min")) { setSarathiMin(false); return; }
       const open = $("sxPanel").hidden;
       $("sxPanel").hidden = !open;
       $("sxToggle").setAttribute("aria-expanded", String(open));

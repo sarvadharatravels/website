@@ -1164,7 +1164,7 @@ const SARATHI_FAQS = [
   },
 {
     keys: ["baggage", "luggage", "cabin bag", "seat", "meal", "meals"],
-    reply: `Baggage, seats and meals follow the airline fare you pick. The fare page shows what is included before you pay. For a special meal or an extra bag, message ${SARATHI_WA_A} with the route and date.`,
+    reply: `Open More fares on the flight you like. That table shows the cabin bag, the check-in bag, the cancellation fee and whether a meal is included. A meal says Included only when the airline marks one as free. A seat says Free only when that fare includes it. On many low-cost fares, such as IndiGo Saver, the meal and the seat are not included. You can add either later, only if that airline is selling it. For a special meal, message ${SARATHI_WA_A} with the route and date.`,
   },
 {
     keys: ["car", "cab", "taxi", "rental", "driver"],
@@ -1176,7 +1176,7 @@ const SARATHI_FAQS = [
   },
 {
     keys: ["flight", "flights", "plane", "airfare", "ticket"],
-    reply: `I can help you enquire about domestic and international flights. Share your route and dates here, or message us on ${SARATHI_WA_A}. I'm Sarathi, your on-site journey guide — not a human agent.`,
+    reply: `Open the <a href="flights.html">flight search</a>. The take-off mark is From and the landing mark is To. Pick both cities from the list, set the date, then Search. On the results, More fares shows bags, the cancellation fee and whether a meal is included. I do not invent a price. You can also message ${SARATHI_WA_A}. I am Sarathi, the on-site guide, not a person.`,
   },
 {
     keys: ["visa", "passport", "schengen", "embassy"],
@@ -1184,7 +1184,7 @@ const SARATHI_FAQS = [
   },
 {
     keys: ["holiday", "tour", "package", "honeymoon", "pilgrimage", "hotel"],
-    reply: `We arrange customised holidays — pilgrimage, honeymoon, family and group tours, plus hotel bookings. Share your destination and dates, or message us on ${SARATHI_WA_A}.`,
+    reply: `For a hotel, send the city, check-in date, nights and guests on the hotel form, or message ${SARATHI_WA_A}. For a holiday, send the destination, the start date and how many travellers. No payment on the form. The desk replies with stays or a plan. I do not invent a room rate.`,
   },
 {
     keys: ["export", "import", "spice", "spices", "coconut", "rice", "wheat", "trade", "iec"],
@@ -1227,48 +1227,55 @@ function wireSarathi() {
   }
   const panelEl = root.querySelector(".sarathi-panel");
   const mediaBase = "3d/sarathi/";
+  const FACE = "pilot.jpg?v=pilot1";
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function setMood(kind) {
+    root.classList.toggle("is-sad", kind === "sad");
+    root.classList.toggle("is-glad", kind !== "sad");
+    clearTimeout(setMood.t);
+    if (kind === "sad") setMood.t = setTimeout(() => root.classList.remove("is-sad"), 7000);
+  }
   const GREET_VOL = 0.22;
   const openingOn = () => { try { return typeof window.__svOpening === "function" && !!window.__svOpening(); } catch (e) { return false; } };
 
-  function fillSources(video, name) {
+  function addFace(into, withVideo) {
+    ["face-glad", "face-blink", "face-sad"].forEach((cls, i) => {
+      const img = document.createElement("img");
+      img.className = cls;
+      img.alt = "";
+      img.src = mediaBase + ["pilot.jpg?v=pilot1", "pilot-blink.jpg?v=pilot1", "pilot-sad.jpg?v=pilot1"][i];
+      into.appendChild(img);
+    });
+    if (!withVideo || reducedMotion) return;
+    const v = document.createElement("video");
+    v.muted = true;
+    v.defaultMuted = true;
+    v.loop = true;
+    v.autoplay = true;
+    v.playsInline = true;
+    v.setAttribute("playsinline", "");
+    v.setAttribute("muted", "");
+    v.setAttribute("aria-hidden", "true");
+    v.poster = mediaBase + FACE;
     const s = document.createElement("source");
-    s.src = mediaBase + name + ".mp4?v=guide1";
+    s.src = mediaBase + "pilot.mp4?v=pilot1";
     s.type = "video/mp4";
-    video.appendChild(s);
+    v.appendChild(s);
+    v.addEventListener("playing", () => v.classList.add("is-on"));
+    v.addEventListener("error", () => v.remove());
+    into.appendChild(v);
+    v.play().catch(() => {});
   }
 
   if (fab) {
     const face = document.createElement("span");
     face.className = "sarathi-fab-face";
-    const still = document.createElement("img");
-    still.src = mediaBase + "launch.jpg?v=guide1";
-    still.alt = "";
-    still.width = 60;
-    still.height = 60;
-    face.appendChild(still);
-    if (!reducedMotion) {
-      const v = document.createElement("video");
-      v.muted = true;
-      v.defaultMuted = true;
-      v.loop = true;
-      v.autoplay = true;
-      v.playsInline = true;
-      v.setAttribute("playsinline", "");
-      v.setAttribute("muted", "");
-      v.setAttribute("aria-hidden", "true");
-      v.poster = mediaBase + "launch.jpg?v=guide1";
-      fillSources(v, "launch");
-      v.addEventListener("playing", () => v.classList.add("is-on"));
-      v.addEventListener("error", () => v.remove());
-      face.appendChild(v);
-      v.play().catch(() => {});
-    }
+    addFace(face, true);
     fab.textContent = "";
     fab.appendChild(face);
   }
   const headImg = root.querySelector(".sarathi-head img");
-  if (headImg) headImg.src = mediaBase + "launch.jpg?v=guide1";
+  if (headImg) headImg.src = mediaBase + FACE;
 
   let greetVid = null;
   let greetLoaded = false;
@@ -1279,29 +1286,12 @@ function wireSarathi() {
     hero.className = "sarathi-hero";
     const poster = document.createElement("img");
     poster.className = "sarathi-poster";
-    poster.src = mediaBase + "greet.jpg?v=guide1";
-    poster.alt = "Sarathi, AI assistant for Sarvadhara Travels";
+    poster.src = mediaBase + FACE;
+    poster.alt = "Sarathi, journey guide for Sarvadhara Travels";
     poster.width = 480;
     poster.height = 480;
     hero.appendChild(poster);
-    if (!reducedMotion) {
-      greetVid = document.createElement("video");
-      greetVid.className = "sarathi-greet";
-      greetVid.playsInline = true;
-      greetVid.setAttribute("playsinline", "");
-      greetVid.preload = "none";
-      greetVid.setAttribute("aria-hidden", "true");
-      greetVid.poster = mediaBase + "greet.jpg?v=guide1";
-      hero.appendChild(greetVid);
-      muteBtn = document.createElement("button");
-      muteBtn.type = "button";
-      muteBtn.className = "sarathi-mute";
-      muteBtn.hidden = true;
-      muteBtn.setAttribute("aria-label", "Mute greeting music");
-      muteBtn.setAttribute("aria-pressed", "false");
-      muteBtn.textContent = "♪";
-      hero.appendChild(muteBtn);
-    }
+    greetVid = null;
     panelEl.insertBefore(hero, panelEl.firstChild);
   }
   function paintMute() {
@@ -1315,7 +1305,7 @@ function wireSarathi() {
   function canPlaySound() { return !reducedMotion && !preferMute && !openingOn(); }
   function playGreet() {
     if (reducedMotion || !greetVid) return;
-    if (!greetLoaded) { fillSources(greetVid, "greet"); greetLoaded = true; }
+    if (!greetLoaded) greetLoaded = true;
     greetVid.muted = !canPlaySound();
     greetVid.volume = GREET_VOL;
     greetVid.loop = false;
@@ -1359,7 +1349,7 @@ function wireSarathi() {
     if (who === "bot") {
       const av = document.createElement("img");
       av.className = "sarathi-av";
-      av.src = mediaBase + "launch.jpg?v=guide1";
+      av.src = mediaBase + FACE;
       av.alt = "";
       av.width = 22;
       av.height = 22;
@@ -1371,6 +1361,7 @@ function wireSarathi() {
     }
     msgs.appendChild(d);
     msgs.scrollTop = msgs.scrollHeight;
+    if (who === "bot") setMood(/sorry|could not|do not have that|failed|couldn.t send/i.test(text) ? "sad" : "glad");
   }
 
   function openPanel() {
@@ -1393,7 +1384,28 @@ function wireSarathi() {
     hushGreet();
   }
 
+  if (!root.querySelector(".sarathi-tuck")) {
+    const tuck = document.createElement("button");
+    tuck.type = "button";
+    tuck.className = "sarathi-tuck";
+    tuck.setAttribute("aria-label", "Minimise Sarathi");
+    tuck.textContent = "–";
+    root.appendChild(tuck);
+    tuck.addEventListener("click", (e) => {
+      e.stopPropagation();
+      closePanel();
+      root.classList.add("is-min");
+      try { sessionStorage.setItem("sv_sarathi_min", "1"); } catch (err) {}
+    });
+  }
+  try { if (sessionStorage.getItem("sv_sarathi_min") === "1") root.classList.add("is-min"); } catch (e) {}
   if (fab) fab.addEventListener("click", () => {
+    if (root.classList.contains("is-min")) {
+      root.classList.remove("is-min");
+      try { sessionStorage.setItem("sv_sarathi_min", "0"); } catch (err) {}
+      openPanel();
+      return;
+    }
     if (root.classList.contains("open")) closePanel();
     else openPanel();
   });
@@ -1421,7 +1433,7 @@ function wireSarathi() {
   function startLead(question) {
     lead = { name: "", phone: "", email: "", question: question || "" };
     leadMode = "name";
-    addBubble("I don't have that exact answer yet. Leave your details and our team will email you. What's your name?", "bot");
+    addBubble("I do not have that exact line on this page. For a flight, open the flight search and use More fares for bags, the cancellation fee and whether a meal is included. For a hotel, send the city, dates and guests. For a booking you already hold, open Manage booking with the PNR. If you would rather the desk reply, tell me your name.", "bot");
   }
 
   function handleLead(text) {

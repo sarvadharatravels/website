@@ -9,7 +9,7 @@
   <meta name="theme-color" content="#7A1F2B" />
   <meta name="tbo-api" content="https://sarvadhara-tbo-uat.sarvadhara.workers.dev/api" />
   <link rel="icon" href="https://sarvadharatravels.in/favicon.ico" />
-  <link rel="stylesheet" href="assets/tbo-uat/tbo-uat.css?v=live34" />
+  <link rel="stylesheet" href="assets/tbo-uat/tbo-uat.css?v=live35" />
 </head>
 <body>
   <a class="skip" href="#main">Skip to booking</a>
@@ -98,11 +98,13 @@
         </div>
         <p class="eyebrow leg-no" id="flight1Tag" hidden>Flight 1</p>
         <div class="search-grid">
-          <label class="wide">From
+          <label class="wide">
+            <span class="field-k"><svg class="dir-ico takeoff" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/></svg> From</span>
             <input id="originInput" name="origin" placeholder="City or code" autocomplete="off" required />
           </label>
           <button type="button" class="swap" id="swapBtn" aria-label="Swap origin and destination">⇄</button>
-          <label class="wide">To
+          <label class="wide">
+            <span class="field-k"><svg class="dir-ico land" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/></svg> To</span>
             <input id="destInput" name="dest" placeholder="City or code" autocomplete="off" required />
           </label>
           <label>Depart<input id="departInput" name="depart" type="date" required /></label>
@@ -248,9 +250,7 @@
 
   <div class="loading" id="loading" hidden>
     <figure class="guide" id="loadingGuide">
-      <video id="loadingFace" muted loop playsinline preload="none" poster="3d/sarathi/launch.jpg?v=guide1">
-        <source src="3d/sarathi/launch.mp4?v=guide1" type="video/mp4" />
-      </video>
+      <img id="loadingFace" src="3d/sarathi/pilot.jpg?v=pilot1" alt="" width="160" height="160" />
       <figcaption>Sarathi</figcaption>
     </figure>
     <p id="loadingText">Sarathi is scanning the skies…</p>
@@ -279,16 +279,19 @@
   </div>
 
   <aside class="sarathi" id="sarathi">
+    <button type="button" class="sx-tuck" id="sxTuck" aria-label="Minimise Sarathi">–</button>
     <button type="button" class="sx-orb" id="sxToggle" aria-expanded="false" aria-controls="sxPanel" title="Sarathi, your journey guide">
       <span class="sx-face" aria-hidden="true">
-        <img src="3d/sarathi/launch.jpg?v=guide1" alt="" width="62" height="62" />
-        <video muted loop playsinline autoplay poster="3d/sarathi/launch.jpg?v=guide1" aria-hidden="true"><source src="3d/sarathi/launch.mp4?v=guide1" type="video/mp4" /></video>
+        <img class="face-glad" src="3d/sarathi/pilot.jpg?v=pilot1" alt="" width="62" height="62" />
+        <img class="face-blink" src="3d/sarathi/pilot-blink.jpg?v=pilot1" alt="" />
+        <img class="face-sad" src="3d/sarathi/pilot-sad.jpg?v=pilot1" alt="" />
+        <video muted loop playsinline autoplay poster="3d/sarathi/pilot.jpg?v=pilot1" aria-hidden="true"><source src="3d/sarathi/pilot.mp4?v=pilot1" type="video/mp4" /></video>
       </span>
       <span class="visually-hidden">Open Sarathi</span>
     </button>
     <div class="sx-panel" id="sxPanel" hidden>
       <header>
-        <img class="sx-mini" src="3d/sarathi/launch.jpg?v=guide1" alt="" width="36" height="36" />
+        <img class="sx-mini" src="3d/sarathi/pilot.jpg?v=pilot1" alt="" width="36" height="36" />
         <strong>Sarathi</strong>
         <span>your journey guide</span>
         <button type="button" class="sx-x" id="sxClose" aria-label="Close Sarathi">×</button>
@@ -299,6 +302,7 @@
         <button type="button" data-sx="airlines">Airlines</button>
         <button type="button" data-sx="return">Return trip</button>
         <button type="button" data-sx="manage">Manage booking</button>
+        <button type="button" data-sx="fare">Seats and meals</button>
         <button type="button" data-sx="contact">Contact the desk</button>
       </div>
     </div>
@@ -313,7 +317,7 @@
   </div>
   <div class="exit-veil" id="exitVeil" hidden></div>
   <script src="assets/airports.js?v=13"></script>
-  <script src="assets/tbo-uat/tbo-uat.js?v=live34"></script>
+  <script src="assets/tbo-uat/tbo-uat.js?v=live35"></script>
   <script src="assets/sv-insights.js?v=1128p"></script>
   <script>
   (function () {

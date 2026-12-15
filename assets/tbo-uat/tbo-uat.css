@@ -81,6 +81,10 @@ label input:focus,label select:focus,label textarea:focus{border-color:var(--gol
 .search-grid{display:grid;grid-template-columns:1fr auto 1fr 1fr 1fr;gap:12px 10px;align-items:end;margin-bottom:12px}
 .search-grid.slim{grid-template-columns:repeat(6,1fr)}
 .search-grid .wide{min-width:0}
+.field-k{display:inline-flex;align-items:center;gap:6px}
+.dir-ico{width:16px;height:16px;flex:none;color:var(--maroon)}
+.dir-ico.takeoff{transform:rotate(-32deg)}
+.dir-ico.land{transform:rotate(28deg) scaleX(-1)}
 .swap{height:42px;width:42px;border-radius:50%;border:1px solid var(--gold);background:#fff;color:var(--maroon);font-size:1.1rem}
 .cal-strip{margin:8px 0 14px}
 .cal-row{display:flex;gap:8px;overflow:auto;padding-bottom:6px;scroll-snap-type:x mandatory}
@@ -164,10 +168,10 @@ label input:focus,label select:focus,label textarea:focus{border-color:var(--gol
 .sx-orb:after{animation-delay:1.2s}
 @keyframes sxRing{from{transform:scale(.85);opacity:.9}to{transform:scale(1.45);opacity:0}}
 .sx-face{position:absolute;inset:0;z-index:1;display:block;width:100%;height:100%;margin:0;border-radius:50%;overflow:hidden;background:#f4e6c3}
-.sx-face img,.sx-face video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 18%;border-radius:50%;display:block}
+.sx-face img,.sx-face video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 32%;border-radius:50%;display:block}
 .sx-face video{opacity:0}
 .sx-face video.is-on{opacity:1}
-.sx-mini{width:36px;height:36px;border-radius:50%;object-fit:cover;object-position:center 18%;border:1.5px solid var(--gold);flex:none}
+.sx-mini{width:36px;height:36px;border-radius:50%;object-fit:cover;object-position:center 32%;border:1.5px solid var(--gold);flex:none}
 .leg-head{margin:18px 0 10px;font:800 .95rem var(--font);color:var(--maroon)}
 .leg-head:first-child{margin-top:0}
 .sx-asks{display:flex;flex-wrap:wrap;gap:6px;padding:8px 12px 12px;border-top:1px solid var(--line)}
@@ -277,16 +281,24 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,.s
 @media (min-width:560px){.exit-grid.two{grid-template-columns:1fr 1fr}}
 
 /* Booking-page Sarathi float / fly (existing #sarathi orb) */
-.sarathi.is-idle .sx-orb{animation:svBob 3.6s ease-in-out infinite}
+.sx-tuck{position:absolute;top:-6px;left:-6px;z-index:3;width:20px;height:20px;border-radius:50%;border:1px solid var(--gold);background:#fff;color:var(--maroon);font:800 .85rem/18px var(--font);padding:0;cursor:pointer}
+.sx-face .face-blink,.sx-face .face-sad{opacity:0}
+.sx-face .face-blink{animation:sxBlink 4.8s infinite}
+.sarathi.is-sad .sx-face .face-glad,.sarathi.is-sad .sx-face .face-blink,.sarathi.is-sad .sx-face video{opacity:0!important}
+.sarathi.is-sad .sx-face .face-sad{opacity:1!important}
+.sx-face:has(video.is-on) .face-blink{animation:none;opacity:0}
+.sarathi.is-idle .sx-orb{animation:sxLive 4.8s ease-in-out infinite}
 .sarathi.is-fly{pointer-events:none}
 .sarathi.is-fly .sx-orb{animation:none;transition:transform 1.6s cubic-bezier(.22,.7,.2,1)}
-.sarathi.is-min{right:0;bottom:30%}
-.sarathi.is-min .sx-orb{width:22px;height:58px;border-radius:12px 0 0 12px}
-.sarathi.is-min .sx-panel{display:none}
+.sarathi.is-min{right:8px;bottom:12px}
+.sarathi.is-min .sx-orb{width:36px;height:36px;box-shadow:0 2px 8px rgba(122,31,43,.2)}
+.sarathi.is-min .sx-orb:before,.sarathi.is-min .sx-orb:after,.sarathi.is-min .sx-tuck,.sarathi.is-min .sx-panel{display:none}
+@keyframes sxLive{0%,62%,100%{transform:translateY(0) rotate(0)}10%{transform:translateY(-4px) rotate(-8deg)}20%{transform:translateY(-1px) rotate(6deg)}}
+@keyframes sxBlink{0%,91%,100%{opacity:0}94%,97%{opacity:1}}
 @keyframes confirmReveal{from{opacity:0;transform:translateY(18px) scale(.98)}to{opacity:1;transform:none}}
 .pass.is-reveal{animation:confirmReveal .7s cubic-bezier(.2,.8,.2,1) both}
 @media (prefers-reduced-motion: reduce){
-  .sarathi.is-idle .sx-orb,.pass.is-reveal,.exit-card{animation:none}
+  .sarathi.is-idle .sx-orb,.sarathi.is-min .sx-orb,.sx-face .face-blink,.pass.is-reveal,.exit-card{animation:none}
 }
 
 /* Passenger limit (TBO: max 9 passengers per journey, infants included) */
@@ -348,7 +360,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,.s
 .guide-stage{display:flex;gap:18px;align-items:flex-end;justify-content:center}
 .guide{margin:0;text-align:center;animation:svGuideBob 3.2s ease-in-out infinite}
 .guide.g-dhara{animation-delay:.6s}
-.guide video{width:min(34vw,190px);height:min(34vw,190px);object-fit:cover;object-position:center 18%;border-radius:50%;border:3px solid var(--gold);background:#fff;box-shadow:0 14px 34px rgba(122,31,43,.22)}
+.guide video,.guide img{width:min(34vw,190px);height:min(34vw,190px);object-fit:cover;object-position:center 32%;border-radius:50%;border:3px solid var(--gold);background:#fff;box-shadow:0 14px 34px rgba(122,31,43,.22)}
 .guide figcaption{font-weight:700;color:var(--maroon);margin-top:6px;letter-spacing:.04em}
 .guide-bar{width:min(70vw,320px);height:5px;border-radius:5px;background:rgba(201,162,77,.25);overflow:hidden}
 .guide-bar span{display:block;height:100%;width:40%;background:linear-gradient(90deg,var(--gold),var(--maroon));animation:svGuideBar 1.4s ease-in-out infinite}
@@ -506,7 +518,7 @@ body.has-cart{padding-bottom:64px}
 .fm-col.on{border:2px solid var(--maroon)}
 .fm-hd{height:78px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;padding:0 6px}
 .fm-hd b{font:600 1.1rem var(--display);color:var(--maroon)}
-.fm-row{height:48px;display:flex;align-items:center;justify-content:center;text-align:center;padding:0 6px;font-size:.78rem;border-top:1px solid rgba(201,162,77,.25);line-height:1.2}
+.fm-row{height:64px;display:flex;align-items:center;justify-content:center;text-align:center;padding:6px;font-size:.78rem;border-top:1px solid rgba(201,162,77,.25);line-height:1.25}
 .fm-labels .fm-row{justify-content:flex-start;text-align:left;font-weight:700;color:var(--gold-deep);font-size:.72rem}
 .fm-foot{height:66px;display:flex;align-items:center;justify-content:center;padding:0 8px;border-top:1px solid rgba(201,162,77,.25)}
 .fm-foot .cta{padding:10px 14px;font-size:.8rem;width:100%}

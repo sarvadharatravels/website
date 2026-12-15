@@ -266,7 +266,7 @@
   border-radius: 50%;
   border: 2px solid var(--gold);
   object-fit: cover;
-  object-position: center 18%;
+  object-position: center 32%;
   background: var(--maroon);
   box-shadow: 0 0 0 0 rgba(201,162,77,.5);
   animation: cfSarathiPulse 2.4s ease-out infinite;

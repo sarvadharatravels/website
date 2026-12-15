@@ -126,7 +126,21 @@ function hud(n){const inSvc=ORDER.includes(n.key);B.classList.toggle('in-svc',in
  if(!inSvc){document.title=BASE_TITLE;return}
  $('#flEyebrow').textContent='';$('#flTitle').textContent=NAME[n.key];
 $$('#menu a').forEach(a=>a.dataset.nav===n.key?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
- document.title=NAME[n.key]+' | Sarvadhara Travels'}
+ document.title=NAME[n.key]+' | Sarvadhara Travels';
+ const tip=$('#svPilotTip');
+ if(tip){
+  const T={
+   hotels:'For a hotel, fill in the city, check-in, nights and guests. No payment on this page. The desk replies on WhatsApp or by phone.',
+   holidays:'Tell us the destination, the start date and how many travellers. The desk shapes the trip and replies on WhatsApp.',
+   'car-rentals':'Share the pickup, the drop, the date and the car type. The desk confirms the car on WhatsApp.',
+   visa:'Tell us the country and how many applicants. We assist with the papers. We are not a government office.',
+   courier:'Courier prices and pickup are on the courier page. Or send the pickup city on WhatsApp.',
+   'export-import':'Share the product, the destination country and the quantity. SarvadharaSai Enterprises handles the trade desk.',
+   brand:'Call or WhatsApp +91 99402 99543. The desk is open 24×7. For a grievance, ask for Mr Deepak.',
+   flights:'Open the flight page. The take-off mark is From and the landing mark is To. More fares shows bags, fees and whether a meal is included.'
+  };
+  tip.textContent=T[n.key]||'Tell the desk what you need. WhatsApp or call +91 99402 99543. The desk is open 24×7.';
+ }}
 const BASE_TITLE=document.title;
 
 /* ---------- navigation ---------- */
@@ -168,7 +182,7 @@ $('#prevBtn').addEventListener('click',e=>{e.preventDefault();e.stopPropagation(
 let lockUntil=0;
 const activeScroller=()=>{const s=sceneOf(NODES[cur]);return s&&s.classList.contains('scroller')?s:null};
 const atTop=s=>s.scrollTop<=2,atBottom=s=>s.scrollTop+s.clientHeight>=s.scrollHeight-2;
-const ignore=t=>t&&t.closest&&t.closest('.sx-panel,.sx-orb,#menu,input,textarea,select,[contenteditable]');
+const ignore=t=>t&&t.closest&&t.closest('.sx-panel,.sx-orb,#menu,.sv-pilot,input,textarea,select,[contenteditable]');
 let wLast=0,wAcc=0,wPeak=0,wEdge=false,wLock=0,wFired=0,wDir=0;
 addEventListener('wheel',e=>{
  if(ignore(e.target)||e.ctrlKey)return;
@@ -184,7 +198,7 @@ addEventListener('wheel',e=>{
  if(Math.abs(wAcc)>=(sc?50:18)){const d=wAcc>0?1:-1;wAcc=0;wFired=t;wDir=d;wLock=t+200;step(d)}
 },{passive:false});
 let ts=null;
-const tIgnore=t=>t&&t.closest&&(t.closest('.sx-panel,.sx-orb,#menu,select,[contenteditable]')||(t.closest('input,textarea')&&t.closest('input,textarea')===document.activeElement)); // a field being typed in is never hijacked
+const tIgnore=t=>t&&t.closest&&(t.closest('.sx-panel,.sx-orb,#menu,.sv-pilot,select,[contenteditable]')||(t.closest('input,textarea')&&t.closest('input,textarea')===document.activeElement)); // a field being typed in is never hijacked
 addEventListener('touchstart',e=>{if(e.touches.length!==1||tIgnore(e.target)){ts=null;return}const sc=activeScroller();const p=e.touches[0];ts={x:p.clientX,y:p.clientY,t:now(),sc,top:sc?atTop(sc):true,bot:sc?atBottom(sc):true}},{passive:true});
 addEventListener('touchmove',e=>{if(ts&&!ts.sc&&e.cancelable)e.preventDefault()},{passive:false});
 addEventListener('touchend',e=>{if(!ts)return;const p=e.changedTouches[0],dx=ts.x-p.clientX,dy=ts.y-p.clientY,s=ts;ts=null;const ax=Math.abs(dx),ay=Math.abs(dy);
@@ -252,4 +266,13 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&front.v&&
 loader.classList.remove('done');
 window.__sv={snd:()=>sound.debug(),node:()=>NODES[cur],idx:()=>cur,film:()=>front.key,state:()=>front.state,films:()=>Object.keys(vids).filter(k=>vids[k].dataset.src),vel:()=>front.v,video:()=>front.v?{t:front.v.currentTime,paused:front.v.paused,rs:front.v.readyState}:null};
 if(fromBooking&&!location.hash){history.replaceState(null,'','#options');show(nodeIndex('options'),{fromHash:true,instant:true})}else show(parse(),{fromHash:true,instant:true});  // coming back from the booking page lands on Options
+(function(){
+ const root=$('#svPilot'),btn=$('#svPilotBtn'),card=$('#svPilotCard'),tuck=$('#svPilotTuck');
+ if(!root||!btn||!card)return;
+ const setMin=on=>{root.classList.toggle('is-min',on);if(on){card.hidden=true;btn.setAttribute('aria-expanded','false')}try{sessionStorage.setItem('sv_pilot_min',on?'1':'0')}catch(e){}};
+ try{if(sessionStorage.getItem('sv_pilot_min')==='0')root.classList.remove('is-min')}catch(e){}
+ btn.addEventListener('click',()=>{if(root.classList.contains('is-min')){setMin(false);card.hidden=false;btn.setAttribute('aria-expanded','true');return}const open=card.hidden;card.hidden=!open;btn.setAttribute('aria-expanded',open?'true':'false')});
+ if(tuck)tuck.addEventListener('click',e=>{e.stopPropagation();setMin(true)});
+ const close=$('#svPilotClose');if(close)close.addEventListener('click',()=>setMin(true));
+})();
 })();

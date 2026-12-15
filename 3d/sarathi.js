@@ -19,20 +19,20 @@ const FAQ=[
 const _src=((document.currentScript&&document.currentScript.src)||'').replace(/[^/]+(?:\?.*)?$/,'');const base=(_src||'3d/')+'sarathi/';
 const GREET_VOL=.22;
 const el=(h)=>{const d=document.createElement('div');d.innerHTML=h.trim();return d.firstChild};
-const src=(name,el,types)=>{const s=document.createElement('source');s.src=base+name+'.mp4?v=guide1';s.type=types.mp4;el.append(s)};
+const src=(name,el,types)=>{const s=document.createElement('source');s.src=base+name+'.mp4?v=pilot1';s.type=types.mp4;el.append(s)};
 const AV='video/mp4',WV='video/webm',types={webm:WV,mp4:AV};
 const icMute='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 5V4L8 9H4zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1A7.5 7.5 0 0 1 19.5 12 7.5 7.5 0 0 1 14 18.7v2.1A9.5 9.5 0 0 0 21.5 12 9.5 9.5 0 0 0 14 3.2z"/></svg>';
 const icOff='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 5V4L8 9H4zm12.7-.3 1.4 1.4-2.1 2.1 2.1 2.1-1.4 1.4-2.1-2.1-2.1 2.1-1.4-1.4 2.1-2.1-2.1-2.1 1.4-1.4 2.1 2.1 2.1-2.1z"/></svg>';
 
-const orb=el(`<button class="sx-orb" aria-label="Ask Sarathi" aria-expanded="false"><span class="sx-orb-face"><img src="${base}launch.jpg?v=guide1" alt="" width="64" height="64">${reduced?'':'<video class="sx-launch" muted loop playsinline autoplay preload="metadata" aria-hidden="true"></video>'}</span></button>`);
+const orb=el(`<button class="sx-orb" aria-label="Ask Sarathi" aria-expanded="false"><span class="sx-orb-face"><img src="${base}pilot.jpg?v=pilot1" alt="" width="64" height="64">${reduced?'':'<video class="sx-launch" muted loop playsinline autoplay preload="metadata" aria-hidden="true"></video>'}</span></button>`);
 const tip=el('<span class="sx-tip">Ask Sarathi</span>');
 const panel=el(`<section class="sx-panel" role="dialog" aria-label="Sarathi AI assistant">
   <div class="sx-hero">
-    <img class="sx-poster" src="${base}greet.jpg?v=guide1" alt="Sarathi, AI assistant for Sarvadhara Travels" width="480" height="480">
+    <img class="sx-poster" src="${base}pilot.jpg?v=pilot1" alt="Sarathi, AI assistant for Sarvadhara Travels" width="480" height="480">
     ${reduced?'':'<video class="sx-greet" playsinline preload="none" aria-hidden="true"></video>'}
     <button type="button" class="sx-mute" aria-label="Mute greeting music" aria-pressed="false" hidden>${icMute}</button>
   </div>
-  <div class="sx-head"><span class="mini"><img src="${base}launch.jpg?v=guide1" alt="" width="36" height="36"></span><div><h3>Sarathi</h3><small>Desk guide · open 24×7</small></div><span class="sx-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><button class="sx-x" aria-label="Close">×</button></div>
+  <div class="sx-head"><span class="mini"><img src="${base}pilot.jpg?v=pilot1" alt="" width="36" height="36"></span><div><h3>Sarathi</h3><small>Desk guide · open 24×7</small></div><span class="sx-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><button class="sx-x" aria-label="Close">×</button></div>
   <div class="sx-log" aria-live="polite"></div>
   <div class="sx-chips"></div>
   <form class="sx-form"><input placeholder="Ask about a flight, stay, visa or parcel…" aria-label="Your question"><button>Send</button></form>
@@ -40,12 +40,12 @@ const panel=el(`<section class="sx-panel" role="dialog" aria-label="Sarathi AI a
 document.body.append(orb,tip,panel);
 const log=panel.querySelector('.sx-log'),chips=panel.querySelector('.sx-chips'),inp=panel.querySelector('input');
 const launchVid=orb.querySelector('video'),greet=panel.querySelector('.sx-greet'),muteBtn=panel.querySelector('.sx-mute');
-if(launchVid){launchVid.muted=true;launchVid.defaultMuted=true;launchVid.playsInline=true;launchVid.poster=base+'launch.jpg?v=guide1';src('launch',launchVid,types);launchVid.addEventListener('playing',()=>launchVid.classList.add('is-on'));launchVid.addEventListener('error',()=>launchVid.remove());launchVid.play().catch(()=>{})}
+if(launchVid){launchVid.muted=true;launchVid.defaultMuted=true;launchVid.playsInline=true;launchVid.poster=base+'pilot.jpg?v=pilot1';src('pilot',launchVid,types);launchVid.addEventListener('playing',()=>launchVid.classList.add('is-on'));launchVid.addEventListener('error',()=>launchVid.remove());launchVid.play().catch(()=>{})}
 FAQ.filter(f=>f.chip).forEach(f=>{const b=document.createElement('button');b.type='button';b.textContent=f.chip;b.onclick=()=>ask(f.chip.replace(/^\S+\s/,''));chips.append(b)});
 const visitor=()=>{try{return (JSON.parse(localStorage.getItem('sv-visitor')||'{}').name||'').trim()}catch(e){return ''}};
 function typeUnits(html){const parts=String(html).split(/(<a\b[^>]*>[\s\S]*?<\/a>)/i);const units=[];parts.forEach(p=>{if(/^<a\b/i.test(p))units.push(p);else units.push(...p.split(/(\s+)/))});return units}
 function say(html,who){const m=document.createElement('div');m.className='sx-m '+who;let target=m;
- if(who==='bot'){const av=document.createElement('img');av.className='sx-av';av.src=base+'launch.jpg?v=guide1';av.alt='';av.width=22;av.height=22;const body=document.createElement('div');body.className='sx-txt';m.append(av,body);target=body}
+ if(who==='bot'){const av=document.createElement('img');av.className='sx-av';av.src=base+'pilot.jpg?v=pilot1';av.alt='';av.width=22;av.height=22;const body=document.createElement('div');body.className='sx-txt';m.append(av,body);target=body}
  log.append(m);
  if(who==='me'||reduced){target.innerHTML=html;log.scrollTop=1e6;return Promise.resolve()}
  panel.classList.add('think');const units=typeUnits(html);let i=0;
@@ -56,7 +56,7 @@ function ask(q){if(!q.trim())return;say(q.replace(/</g,'&lt;'),'me');if(window.s
 const openingOn=()=>{try{return typeof window.__svOpening==='function'&&!!window.__svOpening()}catch(e){return false}};
 let greeted=false,greetReady=false,preferMute=false;
 function paintMute(){if(!muteBtn)return;const muted=!greet||greet.muted||preferMute||openingOn();muteBtn.hidden=reduced||!greet;muteBtn.setAttribute('aria-pressed',muted?'true':'false');muteBtn.setAttribute('aria-label',muted?'Unmute greeting music':'Mute greeting music');muteBtn.innerHTML=muted?icOff:icMute}
-function loadGreet(){if(!greet||greetReady)return;greet.poster=base+'greet.jpg?v=guide1';src('greet',greet,types);greetReady=true}
+function loadGreet(){if(!greet||greetReady)return;greet.poster=base+'pilot.jpg?v=pilot1';src('pilot',greet,types);greetReady=true}
 function canPlaySound(){return !reduced&&!preferMute&&!openingOn()}
 function playGreet(withSound){if(reduced||!greet)return;loadGreet();const sound=!!withSound&&canPlaySound();greet.muted=!sound;greet.volume=GREET_VOL;greet.loop=false;greet.playsInline=true;
  const go=()=>{greet.currentTime=0;const p=greet.play();p&&p.catch(()=>{greet.muted=true;greet.play().catch(()=>{});paintMute()});paintMute()};
