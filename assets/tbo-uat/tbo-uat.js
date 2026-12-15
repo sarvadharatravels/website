@@ -380,8 +380,8 @@
   const MAX_LEGS = 5;
   function legRowHtml(n) {
     return '<div class="leg-row" data-leg="' + n + '"><p class="eyebrow leg-no">Flight ' + n + '</p>' +
-      '<label class="wide">From<input class="leg-from" placeholder="City or code" autocomplete="off" /></label>' +
-      '<label class="wide">To<input class="leg-to" placeholder="City or code" autocomplete="off" /></label>' +
+      '<label class="wide"><span class="field-k"><svg class="dir-ico takeoff" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M2.5 19h19v2h-19v-2zm19.57-9.36c-.21-.8-1.04-1.28-1.84-1.06L14.92 10l-6.9-6.43-1.93.51 4.14 7.17-4.97 1.33-1.97-1.54-1.45.39 2.59 4.49s7.12-1.9 16.57-4.43c.81-.23 1.28-1.05 1.07-1.85z"/></svg> From</span><input class="leg-from" placeholder="City or code" autocomplete="off" /></label>' +
+      '<label class="wide"><span class="field-k"><svg class="dir-ico land" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M2.5 19h19v2h-19v-2zm16.84-3.15c.8.21 1.62-.26 1.84-1.06.21-.8-.26-1.62-1.06-1.84l-5.31-1.42-2.76-9.02L10.12 2v8.28L5.15 8.95l-.93-2.32-1.45-.39v5.17l16.57 4.44z"/></svg> To</span><input class="leg-to" placeholder="City or code" autocomplete="off" /></label>' +
       '<label>Depart<input class="leg-date" type="date" /></label>' +
       '<button type="button" class="ghost leg-remove" aria-label="Remove flight ' + n + '">Remove</button></div>';
   }
