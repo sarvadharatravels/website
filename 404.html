@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Page not found | Sarvadhara Travels</title>
+  <meta name="robots" content="noindex" />
+  <link rel="icon" href="/favicon.ico" />
+  <style>
+    :root { --maroon: #7A1F2B; --gold: #c9a24d; --ink: #1a1214; --cream: #faf6ef; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px;
+      background: var(--cream); color: var(--ink); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    main { max-width: 520px; width: 100%; text-align: center; background: #fffdf8; border: 1px solid var(--gold);
+      border-radius: 18px; padding: 32px 24px; box-shadow: 0 12px 32px rgba(122,31,43,.08); }
+    img { width: 72px; height: 72px; border-radius: 50%; }
+    h1 { color: var(--maroon); font-size: 1.6rem; margin: 14px 0 6px; }
+    p { margin: 0 0 18px; }
+    nav { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 18px; }
+    nav a { display: block; padding: 12px; border: 1px solid var(--gold); border-radius: 12px; color: var(--maroon);
+      font-weight: 700; text-decoration: none; background: #fff; }
+    nav a.main { grid-column: 1 / -1; background: var(--maroon); color: #fff; border-color: var(--maroon); }
+    nav a:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+    .help a { color: var(--maroon); font-weight: 700; }
+  </style>
+</head>
+<body>
+  <main>
+    <img src="/logo-512.png" alt="Sarvadhara Travels" width="72" height="72" />
+    <h1>Sorry, this page isn't here</h1>
+    <p>The link may be old or mistyped. Choose where you'd like to go:</p>
+    <nav aria-label="Main pages">
+      <a class="main" href="/">Home</a>
+      <a href="/flights.html">Flights</a>
+      <a href="/courier.html">Courier</a>
+      <a href="/manage-booking.html">Manage booking</a>
+      <a href="/contact.html">Contact</a>
+    </nav>
+    <p class="help">Need help now? Call or WhatsApp <a href="tel:+919940299543">+91 99402 99543</a>, open 24×7.</p>
+  </main>
+</body>
+</html>
