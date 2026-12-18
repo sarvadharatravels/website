@@ -57,18 +57,82 @@
       .replace(/'/g, "&#39;");
   }
 
-  function sanitizeRateHtml(html) {
-    const div = document.createElement("div");
-    div.innerHTML = String(html || "");
-    div.querySelectorAll("script,style,iframe,object,embed").forEach((el) => el.remove());
-    div.querySelectorAll("*").forEach((el) => {
-      for (const attr of [...el.attributes]) {
-        if (attr.name.toLowerCase().startsWith("on") || attr.value.toLowerCase().includes("javascript:")) {
-          el.removeAttribute(attr.name);
+  // Turn TBO RateConditions / policy text (plain, HTML, or entity-encoded HTML such as
+  // &lt;ul&gt;&lt;li&gt;) into clean readable lines / bullet points built ONLY from safe DOM text nodes.
+  function rateConditionsNode(input) {
+    const wrap = document.createElement("div");
+    wrap.className = "rate-cond-item";
+    let src = String(input ?? "");
+    // Decode HTML entities (also handles double-encoding like &amp;lt;). textarea never executes scripts.
+    const ENT = /&(#x?[0-9a-f]+|[a-z][a-z0-9]*);/i;
+    for (let i = 0; i < 3 && ENT.test(src); i++) {
+      const ta = document.createElement("textarea");
+      ta.innerHTML = src;
+      if (ta.value === src) break;
+      src = ta.value;
+    }
+    const doc = new DOMParser().parseFromString(src, "text/html");
+    doc.body.querySelectorAll("script,style,iframe,object,embed,link,meta,noscript,svg,template").forEach((el) => el.remove());
+    const BLOCK = new Set(["P", "DIV", "UL", "OL", "BR", "TABLE", "TR", "H1", "H2", "H3", "H4", "H5", "H6", "SECTION", "BLOCKQUOTE"]);
+    const lines = [];
+    let cur = { bullet: false, text: "" };
+    const flush = () => {
+      const t = cur.text.replace(/\s+/g, " ").trim();
+      if (t) lines.push({ bullet: cur.bullet, text: t });
+      cur = { bullet: false, text: "" };
+    };
+    const walk = (node) => {
+      for (const child of node.childNodes) {
+        if (child.nodeType === Node.TEXT_NODE) {
+          cur.text += child.nodeValue;
+        } else if (child.nodeType === Node.ELEMENT_NODE) {
+          const tag = child.tagName;
+          if (tag === "BR") { flush(); continue; }
+          if (tag === "LI") {
+            flush();
+            cur.bullet = true;
+            walk(child);
+            flush();
+            continue;
+          }
+          const block = BLOCK.has(tag);
+          if (block) flush();
+          walk(child);
+          if (block) flush();
         }
       }
-    });
-    return div.innerHTML;
+    };
+    walk(doc.body);
+    flush();
+    let ul = null;
+    for (const ln of lines) {
+      if (ln.bullet) {
+        if (!ul) {
+          ul = document.createElement("ul");
+          ul.style.margin = "4px 0 4px 18px";
+          ul.style.padding = "0";
+          wrap.appendChild(ul);
+        }
+        const li = document.createElement("li");
+        li.appendChild(document.createTextNode(ln.text));
+        ul.appendChild(li);
+      } else {
+        ul = null;
+        const div = document.createElement("div");
+        div.appendChild(document.createTextNode(ln.text));
+        wrap.appendChild(div);
+      }
+    }
+    return wrap;
+  }
+
+  function fillRateConditions(container, items) {
+    container.textContent = "";
+    for (const it of items) {
+      const n = rateConditionsNode(it);
+      n.style.marginBottom = "8px";
+      container.appendChild(n);
+    }
   }
 
   function fmtMoney(val, currency = "INR") {
@@ -510,9 +574,12 @@
       ${rateConds.length ? `
         <div class="room-box" style="margin-top:10px;">
           <strong style="display:block;margin-bottom:6px;">Rate Conditions</strong>
-          <div class="rate-cond-box">${rateConds.map((rc) => `<div style="margin-bottom:8px;">${sanitizeRateHtml(rc)}</div>`).join("")}</div>
+          <div class="rate-cond-box" id="rateCondBox"></div>
         </div>` : ""}
     `;
+
+    // Rate Conditions rendered via safe DOM text nodes (decodes entity-encoded HTML)
+    if ($("rateCondBox")) fillRateConditions($("rateCondBox"), rateConds.map((rc) => (typeof rc === "string" ? rc : JSON.stringify(rc))));
 
     // Book form setup
     $("bookNationality").value = state.lastSearchMeta.guestNationality;
@@ -986,11 +1053,12 @@
         <h3>Cancellation Policy (UTC)</h3>
         <div style="font-size:13px;">
           ${cancelHtml}
-          ${d.HotelPolicyDetail ? `<div style="margin-top:6px;">${sanitizeRateHtml(d.HotelPolicyDetail)}</div>` : "<div>As per booked room cancellation terms (UTC).</div>"}
+          ${d.HotelPolicyDetail ? `<div style="margin-top:6px;" id="voucherPolicyBox"></div>` : "<div>As per booked room cancellation terms (UTC).</div>"}
         </div>
       </div>
     `;
 
+    if ($("voucherPolicyBox") && d.HotelPolicyDetail) fillRateConditions($("voucherPolicyBox"), [d.HotelPolicyDetail]);
     if ($("vGenVoucherBtn")) {
       $("vGenVoucherBtn").addEventListener("click", () => runGenerateVoucher(d.BookingId, $("vGenVoucherBtn")));
     }
