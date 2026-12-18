@@ -704,6 +704,18 @@ function wireThanksHash() {
       }
     }
   }
+  /* The thank-you box must always have a way out: close button, Back button, Escape key,
+     a tap outside the box, and the phone's own Back button (which would otherwise go to the form service). */
+  function closeThanks() {
+    if (!thanks || thanks.hidden) return;
+    thanks.hidden = true;
+    history.replaceState(null, "", location.pathname);
+  }
+  if (thanks && location.hash === "#thank-you" && !(history.state && history.state.svThanks)) {
+    const here = location.href;
+    history.replaceState(null, "", location.pathname);
+    history.pushState({ svThanks: 1 }, "", here);
+  }
   sync();
   window.addEventListener("hashchange", sync);
   window.addEventListener("popstate", sync);
@@ -712,6 +724,14 @@ function wireThanksHash() {
       if (thanks) thanks.hidden = true;
       history.replaceState(null, "", location.pathname);
     });
+  }
+  ["thanksClose", "thanksBack"].forEach((id) => {
+    const b = document.getElementById(id);
+    if (b) b.addEventListener("click", closeThanks);
+  });
+  if (thanks) {
+    thanks.addEventListener("click", (e) => { if (e.target === thanks) closeThanks(); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeThanks(); });
   }
 }
 
