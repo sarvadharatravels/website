@@ -551,6 +551,8 @@ function wireSearchPanel() {
     if (name && !String(name.value || "").trim()) mark(name);
     if (email && !String(email.value || "").trim()) mark(email);
     else if (email && email.value && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value)) mark(email);
+    const phone = form.querySelector('[name="phone"]');
+    if (phone && (phone.required || phone.value) && !/^\+?[\d\s()-]{10,20}$/.test(String(phone.value || "").trim())) mark(phone);
 
     const type = typeInput ? typeInput.value : "Flights";
     if (type === "Flights" || type === "Hotels") {

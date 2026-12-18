@@ -315,6 +315,8 @@ body.part-content #navui .arrow[aria-disabled=true]{opacity:0;pointer-events:non
 /* bottom bar reads clearly over panels; panels end above it */
 .bbar{background:linear-gradient(to top,rgba(12,7,9,.9) 60%,rgba(12,7,9,0))}
 @media (max-width:720px){#options.scroller{padding-bottom:140px}}
+/* phones: the fixed arrows sat on top of service cards and form fields; while reading, use Back to options / Services instead */
+@media (max-width:720px){body.part-content #navui .arrow{opacity:0;pointer-events:none}}
 
 /* v5: native video films */
 #stage video.film{object-fit:cover;object-position:center;background:#120c0e;pointer-events:none}
@@ -355,3 +357,5 @@ body.in-svc.part-content .sv-pilot.is-follow{right:auto;bottom:auto;pointer-even
 .sv-pilot.is-follow.edge-left .sv-pilot-card{right:auto;left:0}
 .sv-pilot.is-follow.edge-top .sv-pilot-card{bottom:auto;top:62px}
 @media (prefers-reduced-motion:reduce){body.in-svc.part-content .sv-pilot.is-follow{transition:none}}
+
+@media (max-width:760px){input:not([type=checkbox]):not([type=radio]),select,textarea{font-size:16px!important}}

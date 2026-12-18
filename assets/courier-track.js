@@ -17,7 +17,7 @@
     if (status) {
       status.textContent = current
         ? ('Status: ' + current + (data.courier_name ? (' · ' + data.courier_name) : ''))
-        : 'Tracking details are opening below.';
+        : 'No updates for this number yet. If you booked recently, the courier may not have scanned it. Check the number, or open full tracking below.';
     }
     var acts = (data && data.activities) || [];
     if (tl) {

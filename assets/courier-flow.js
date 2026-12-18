@@ -370,12 +370,10 @@
     var text = sarathiTipFor(step, stage);
     if (!text || sarathiHidden) { wrap.hidden = !text || sarathiHidden; if (text) tip.textContent = text; return; }
     tip.textContent = text;
+    /* On phones the tip bubble sits over the Continue / Book now buttons, so tips stay inside
+       the Sarathi chat there instead of popping up. The chat button is always available. */
+    if (window.matchMedia && window.matchMedia('(max-width: 700px)').matches) { wrap.hidden = true; return; }
     wrap.hidden = false;
-    /* On phones the tip covers the options, so it fades away after a few seconds. The chat button stays. */
-    clearTimeout(showSarathiTip.t);
-    if (window.matchMedia && window.matchMedia('(max-width: 700px)').matches) {
-      showSarathiTip.t = setTimeout(function () { wrap.hidden = true; }, 6000);
-    }
   }
   function syncSarathiTipWithChat() {
     var root = document.getElementById('sarathi');

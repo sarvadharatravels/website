@@ -22,7 +22,7 @@
   <meta property="og:url" content="https://sarvadharatravels.in/export-import.html" />
   <meta property="og:image" content="https://sarvadharatravels.in/assets/img/logo-full.png" />
   <meta name="twitter:card" content="summary" />
-  <link rel="stylesheet" href="assets/styles.css?v=1218b" />
+  <link rel="stylesheet" href="assets/styles.css?v=1218c" />
   <link rel="stylesheet" href="assets/polish.css?v=1128p" />
   <link rel="stylesheet" href="assets/confirm-popup.css?v=1129cp1" />
   <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Sarvadhara Travels", "item": "https://sarvadharatravels.in/"}, {"@type": "ListItem", "position": 2, "name": "Export & Import", "item": "https://sarvadharatravels.in/export-import.html"}]}</script>
@@ -393,7 +393,7 @@
           </div>
           <div class="form-row">
             <label>Your name<input type="text" name="name" required autocomplete="name" /></label>
-            <label>Phone<input type="tel" name="phone" required autocomplete="tel" /></label>
+            <label>Phone<input type="tel" name="phone" required autocomplete="tel" pattern="\+?[0-9][0-9 \-]{9,19}" title="Mobile number, at least 10 digits, for example 98765 43210" /></label>
           </div>
           <div class="form-row">
             <label class="full">Email<input type="email" name="email" required autocomplete="email" /></label>
@@ -489,7 +489,7 @@
     </button>
   </div>
 
-  <script src="assets/app.js?v=1218b"></script>
+  <script src="assets/app.js?v=1218c"></script>
   <script src="assets/confirm-popup.js?v=1218b"></script>
   <script src="assets/sv-insights.js?v=1128p"></script>
   <script>
@@ -504,6 +504,8 @@
       });
       const email = form.querySelector('[name=email]');
       if (email && email.value && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value)) { email.classList.add('invalid'); ok = false; }
+      const phone = form.querySelector('[name=phone]');
+      if (phone && phone.value && !/^\+?[0-9][0-9 \-]{9,19}$/.test(phone.value.trim())) { phone.classList.add('invalid'); ok = false; }
       if (!ok) { e.preventDefault(); const f = form.querySelector('.invalid'); if (f) f.focus(); return; }
       if (typeof prepareAndSendEnquiry === 'function') {
         e.preventDefault();

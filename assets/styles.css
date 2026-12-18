@@ -2194,3 +2194,8 @@ body.ap-sheet-open { overflow: hidden; }
 @media (max-width: 520px) {
   .page-courier .cx-tile--photo { padding-bottom: calc(5.25rem + env(safe-area-inset-bottom, 0px)); }
 }
+
+/* iPhones zoom into any form field smaller than 16px; keep fields at 16px on phones */
+@media (max-width: 760px) {
+  input:not([type=checkbox]):not([type=radio]), select, textarea { font-size: 16px !important; }
+}

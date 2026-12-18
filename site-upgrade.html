@@ -111,7 +111,7 @@
         <input type="text" name="_honey" style="display:none" tabindex="-1" autocomplete="off" />
         <div class="row">
           <label>Your name<input name="name" required autocomplete="name" /></label>
-          <label>Phone / WhatsApp<input name="phone" type="tel" required autocomplete="tel" /></label>
+          <label>Phone / WhatsApp<input name="phone" type="tel" required autocomplete="tel" pattern="\+?[0-9][0-9 \-]{9,19}" title="Mobile number, at least 10 digits, for example 98765 43210" /></label>
         </div>
         <label>What do you need?
           <select name="service">
