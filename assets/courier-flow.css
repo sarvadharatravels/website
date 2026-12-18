@@ -299,6 +299,8 @@
 }
 @media (max-width: 700px) {
   .cf { padding-bottom: 7.2rem; }
+  /* Keep the Sarathi chat button from sitting on top of Back / Book now */
+  .cf-actions--sticky { padding-right: calc(1rem + 58px); }
   .cf-sarathi { bottom: calc(max(0.7rem, env(safe-area-inset-bottom, 0px)) + 66px); max-width: calc(100vw - 1.4rem); }
   .cf-sarathi-bubble { font-size: .85rem; }
 }

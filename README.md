@@ -5,7 +5,7 @@ Premium airline-style static site (maroon + gold on cream). No backend payments.
 ## Brand
 
 Display name: **Sarvadhara Travels** (wordmark: SARVADHARA TRAVELS).  
-Hosting URL unchanged for now: https://sarisaitravels.netlify.app
+Live site: https://sarvadharatravels.in (GitHub Pages, see `CNAME`).
 
 ## Contact (`assets/app.js` → `CONTACT`)
 
