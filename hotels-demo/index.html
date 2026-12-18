@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Sarvadhara Travels — Hotel Booking Demo Portal (TBO Staging)</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar no-print">
+    <div class="brand">
+      <div class="brand-badge">ST</div>
+      <div>
+        <h1>Sarvadhara Travels</h1>
+        <small>Hotel Booking Demo Portal · TBO Staging</small>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <span class="pill">Isolated Staging Environment</span>
+      <span id="userPill" class="pill ok hidden">Signed in</span>
+      <button id="logoutBtn" class="btn btn-ghost btn-sm hidden" type="button">Sign out</button>
+    </div>
+  </header>
+
+  <!-- Dedicated Demo Login Gate -->
+  <main id="loginView" class="login-wrap">
+    <div class="login-card">
+      <span class="pill" style="margin-bottom:12px;">TBO Certification · Demo Access Only</span>
+      <h2>Hotel Demo Sign In</h2>
+      <p>Sign in with your dedicated TBO Hotel Staging demo credentials. This portal is completely isolated from Sarvadhara Travels live customer services.</p>
+      <div id="loginError" class="alert err hidden"></div>
+      <form id="loginForm">
+        <div style="margin-bottom:12px;">
+          <label for="loginUser">Demo Username</label>
+          <input id="loginUser" name="username" type="text" autocomplete="username" required placeholder="Enter demo username" />
+        </div>
+        <div style="margin-bottom:16px;">
+          <label for="loginPass">Demo Password</label>
+          <input id="loginPass" name="password" type="password" autocomplete="current-password" required placeholder="Enter demo password" />
+        </div>
+        <button id="loginSubmit" class="btn btn-gold" style="width:100%;" type="submit">Sign In to Hotel Portal</button>
+      </form>
+      <p style="margin-top:16px;font-size:12px;">
+        Customer looking to book? Visit <a href="/">sarvadharatravels.in</a> or call +91 99402 99543.
+      </p>
+    </div>
+  </main>
+
+  <!-- Authenticated Portal -->
+  <main id="portalView" class="container hidden">
+    <nav class="tabs no-print" aria-label="Portal sections">
+      <button class="tab-btn active" data-tab="search" type="button">1. Search &amp; Book Hotels</button>
+      <button class="tab-btn" data-tab="bookings" type="button">2. Booking Detail / Voucher / Cancel</button>
+      <button class="tab-btn" data-tab="logs" type="button">3. API Log Inspector</button>
+    </nav>
+
+    <!-- TAB 1: SEARCH & BOOK -->
+    <section id="tab-search">
+      <div class="card accent no-print">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+          <h2 style="margin:0;font-size:18px;">Search Hotels (City or Hotel Code)</h2>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-ghost btn-sm" id="presetChennai">Preset: Chennai (IN)</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="presetDubai">Preset: Dubai (AE)</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="presetRsp">Preset: RSP Staging Hotels</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="presetPub">Preset: Published Fare Hotels</button>
+          </div>
+        </div>
+
+        <div id="searchError" class="alert err hidden"></div>
+
+        <form id="searchForm">
+          <div class="grid-4" style="margin-bottom:12px;">
+            <div>
+              <label for="searchMode">Search Mode</label>
+              <select id="searchMode">
+                <option value="city">City-based Search (100-code parallel batches)</option>
+                <option value="hotel">Hotel-based Search (by Name or TBO Code)</option>
+              </select>
+            </div>
+            <div>
+              <label for="countrySelect">Destination Country</label>
+              <select id="countrySelect">
+                <option value="IN">India (IN)</option>
+                <option value="AE">United Arab Emirates (AE)</option>
+                <option value="SG">Singapore (SG)</option>
+                <option value="TH">Thailand (TH)</option>
+                <option value="GB">United Kingdom (GB)</option>
+                <option value="US">United States (US)</option>
+                <option value="MY">Malaysia (MY)</option>
+              </select>
+            </div>
+            <div id="cityFieldWrap">
+              <label for="citySelect">Destination City</label>
+              <select id="citySelect">
+                <option value="127343">Chennai (127343)</option>
+              </select>
+            </div>
+            <div id="hotelFieldWrap" class="hidden">
+              <label for="hotelCodesInput">Hotel Code(s) (comma-separated)</label>
+              <input id="hotelCodesInput" type="text" placeholder="e.g. 1000084,1088049,1012683" />
+            </div>
+          </div>
+
+          <div id="hotelPickerWrap" class="hidden" style="margin-bottom:12px;">
+            <label for="hotelNameSearch">Or filter hotels in selected city by name</label>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <input id="hotelNameSearch" type="text" placeholder="Type hotel name (e.g. Westin, Taj, Novotel)..." style="flex:1 1 240px;" />
+              <button type="button" class="btn btn-ghost btn-sm" id="loadCityHotelsBtn">Search City Hotels</button>
+            </div>
+            <div id="cityHotelMatches" class="tag-list" style="margin-top:8px;"></div>
+          </div>
+
+          <div class="grid-4" style="margin-bottom:12px;">
+            <div>
+              <label for="checkIn">Check-in Date</label>
+              <input id="checkIn" type="date" required />
+            </div>
+            <div>
+              <label for="checkOut">Check-out Date</label>
+              <input id="checkOut" type="date" required />
+            </div>
+            <div>
+              <label for="nationalitySelect">Guest Nationality</label>
+              <select id="nationalitySelect">
+                <option value="IN" selected>India (IN)</option>
+                <option value="AE">UAE (AE)</option>
+                <option value="US">United States (US)</option>
+                <option value="GB">United Kingdom (GB)</option>
+                <option value="SG">Singapore (SG)</option>
+              </select>
+              <small id="natHint" style="color:var(--muted);font-size:11px;display:block;margin-top:3px;">
+                Domestic: all nationalities allowed. International: Indian (IN) only.
+              </small>
+            </div>
+            <div>
+              <label for="currencyDisplay">Display Currency</label>
+              <input id="currencyDisplay" type="text" value="INR (₹)" readonly />
+            </div>
+          </div>
+
+          <div class="grid-4" style="margin-bottom:12px;">
+            <div>
+              <label for="apiMealFilter">API Meal Filter</label>
+              <select id="apiMealFilter">
+                <option value="All">All Meals</option>
+                <option value="Room_Only">Room Only</option>
+                <option value="BreakFast">Breakfast</option>
+                <option value="HalfBoard">Half Board</option>
+                <option value="FullBoard">Full Board</option>
+                <option value="All_Inclusive">All Inclusive</option>
+              </select>
+            </div>
+            <div>
+              <label for="apiStarFilter">API Star Rating</label>
+              <select id="apiStarFilter">
+                <option value="All">All Stars</option>
+                <option value="ThreeStarOrMore">3★ &amp; above</option>
+                <option value="FourStarOrMore">4★ &amp; above</option>
+                <option value="FiveStar">5★ only</option>
+              </select>
+            </div>
+            <div>
+              <label for="apiRefundable">API Refundable Filter</label>
+              <select id="apiRefundable">
+                <option value="false">All Rates (Refundable &amp; Non-Refundable)</option>
+                <option value="true">Refundable Only</option>
+              </select>
+            </div>
+            <div>
+              <label for="parallelBatches">Parallel Batches (100 codes/batch)</label>
+              <select id="parallelBatches">
+                <option value="2">2 parallel batches (200 codes)</option>
+                <option value="3" selected>3 parallel batches (300 codes)</option>
+                <option value="5">5 parallel batches (500 codes)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Rooms & Guests Builder (Max 6 rooms, Max 8 adults/room, Max 4 children/room, Child age 1-17) -->
+          <div style="margin-bottom:12px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+              <label style="margin:0;">Rooms &amp; Guests (Max 6 rooms · Max 8 adults/room · Max 4 children/room · Child age 1–17)</label>
+              <button type="button" id="addRoomBtn" class="btn btn-ghost btn-sm">+ Add Room</button>
+            </div>
+            <div id="roomsContainer"></div>
+          </div>
+
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+            <button id="searchBtn" class="btn btn-gold" type="submit">Search Hotels</button>
+            <span id="searchStatus" style="font-size:13px;color:var(--muted);"></span>
+          </div>
+        </form>
+      </div>
+
+      <!-- Search Meta Banner -->
+      <div id="searchMetaBanner" class="alert info hidden no-print"></div>
+
+      <!-- Search Results + Client Filters -->
+      <div id="resultsSection" class="results-layout hidden no-print">
+        <aside class="card">
+          <h3 style="font-size:15px;margin-bottom:12px;">Filter &amp; Sort Results</h3>
+          <div style="margin-bottom:10px;">
+            <label for="fName">Hotel Name / Code</label>
+            <input id="fName" type="text" placeholder="Filter by hotel name..." />
+          </div>
+          <div style="margin-bottom:10px;">
+            <label for="fStar">Star Rating</label>
+            <select id="fStar">
+              <option value="all">All Ratings</option>
+              <option value="FiveStar">5 Star</option>
+              <option value="FourStar">4 Star</option>
+              <option value="ThreeStar">3 Star</option>
+              <option value="TwoStar">2 Star</option>
+              <option value="OneStar">1 Star</option>
+            </select>
+          </div>
+          <div style="margin-bottom:10px;">
+            <label for="fMeal">Meal Type</label>
+            <select id="fMeal">
+              <option value="all">All Meal Types</option>
+              <option value="Room_Only">Room Only</option>
+              <option value="BreakFast">Breakfast</option>
+              <option value="HalfBoard">Half Board</option>
+              <option value="FullBoard">Full Board</option>
+              <option value="All_Inclusive">All Inclusive</option>
+            </select>
+          </div>
+          <div style="margin-bottom:10px;">
+            <label for="fMaxPrice">Max Total Fare (INR)</label>
+            <input id="fMaxPrice" type="number" min="0" placeholder="No limit" />
+          </div>
+          <div style="margin-bottom:12px;">
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+              <input id="fRefOnly" type="checkbox" style="width:auto;" />
+              <span>Refundable rooms only</span>
+            </label>
+          </div>
+          <div style="margin-bottom:12px;">
+            <label for="fSort">Sort By</label>
+            <select id="fSort">
+              <option value="priceAsc">Lowest Total Fare</option>
+              <option value="priceDesc">Highest Total Fare</option>
+              <option value="starDesc">Star Rating (High to Low)</option>
+              <option value="nameAsc">Hotel Name (A–Z)</option>
+            </select>
+          </div>
+          <button id="resetFiltersBtn" type="button" class="btn btn-ghost btn-sm" style="width:100%;">Reset Filters</button>
+        </aside>
+
+        <div>
+          <div id="resultsCountBar" style="margin-bottom:10px;font-size:13px;color:var(--muted);"></div>
+          <div id="hotelResultsList"></div>
+        </div>
+      </div>
+
+      <!-- PreBook & Guest Checkout Panel -->
+      <section id="prebookSection" class="card accent hidden">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;" class="no-print">
+          <h2 style="margin:0;">PreBook Review &amp; Guest Details</h2>
+          <button type="button" id="backToResultsBtn" class="btn btn-ghost btn-sm">&larr; Back to Search Results</button>
+        </div>
+
+        <div id="prebookPriceAlert" class="alert warn hidden"></div>
+        <div id="prebookSummary"></div>
+
+        <hr style="border:none;border-top:1px solid var(--border-soft);margin:18px 0;" />
+
+        <h3>Guest Details &amp; Booking Confirmation</h3>
+        <div id="bookError" class="alert err hidden"></div>
+
+        <form id="bookForm">
+          <div class="grid-3" style="margin-bottom:12px;">
+            <div>
+              <label for="contactEmail">Lead Contact Email</label>
+              <input id="contactEmail" type="email" required value="info@sarvadharatravels.in" />
+            </div>
+            <div>
+              <label for="contactPhone">Lead Contact Phone</label>
+              <input id="contactPhone" type="tel" required value="9940299543" />
+            </div>
+            <div>
+              <label for="bookNationality">Guest Nationality (locked to Search)</label>
+              <input id="bookNationality" type="text" readonly />
+            </div>
+          </div>
+
+          <!-- Corporate Booking Option (shown only when CorporateBookingAllowed is true) -->
+          <div id="corporateBox" class="room-box hidden" style="margin-bottom:12px;">
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;color:var(--gold-bright);">
+              <input id="isCorporateCheck" type="checkbox" style="width:auto;" />
+              <span>Corporate Booking (IsCorporate: true — requires valid Corporate PAN, 4th letter not 'P')</span>
+            </label>
+            <div id="gstFields" class="grid-3 hidden" style="margin-top:10px;">
+              <div><label for="gstNumber">GST Number</label><input id="gstNumber" type="text" placeholder="e.g. 33AABCS1234F1Z5" /></div>
+              <div><label for="gstCompany">GST Company Name</label><input id="gstCompany" type="text" /></div>
+              <div><label for="gstEmail">GST Company Email</label><input id="gstEmail" type="email" /></div>
+              <div><label for="gstPhone">GST Company Phone</label><input id="gstPhone" type="tel" /></div>
+              <div style="grid-column:span 2;"><label for="gstAddress">GST Company Address</label><input id="gstAddress" type="text" /></div>
+            </div>
+          </div>
+
+          <div id="panNotice" class="alert info hidden"></div>
+          <div id="guestFormsContainer"></div>
+
+          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;align-items:center;">
+            <button type="button" id="bookVoucherBtn" class="btn btn-gold">Book &amp; Generate Voucher Now</button>
+            <button type="button" id="bookHoldBtn" class="btn btn-ghost">Hold Booking (Voucher Later)</button>
+            <span id="bookStatus" style="font-size:13px;color:var(--muted);"></span>
+          </div>
+        </form>
+      </section>
+
+      <!-- Booking Result / Hold / Voucher Panel -->
+      <section id="bookingResultSection" class="card accent hidden">
+        <div id="bookingResultContent"></div>
+      </section>
+    </section>
+
+    <!-- TAB 2: BOOKING DETAIL / VOUCHER / CANCEL -->
+    <section id="tab-bookings" class="hidden">
+      <div class="card accent no-print">
+        <h2 style="margin-top:0;font-size:18px;">Lookup Booking Detail, Generate Voucher, or Cancel</h2>
+        <div class="grid-3" style="align-items:end;">
+          <div>
+            <label for="lookupBookingId">TBO Booking ID</label>
+            <input id="lookupBookingId" type="number" placeholder="e.g. 2246980" />
+          </div>
+          <div>
+            <button id="lookupBtn" type="button" class="btn btn-gold">Fetch Booking Detail</button>
+          </div>
+          <div id="recentBookingsWrap"></div>
+        </div>
+        <div id="lookupError" class="alert err hidden" style="margin-top:12px;"></div>
+      </div>
+
+      <div id="voucherContainer"></div>
+    </section>
+
+    <!-- TAB 3: API LOG INSPECTOR -->
+    <section id="tab-logs" class="hidden">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <h2 style="margin:0;font-size:18px;">Sanitized Session API Logs (No Credentials / No Tokens)</h2>
+          <button id="clearLogsBtn" type="button" class="btn btn-ghost btn-sm">Clear Logs</button>
+        </div>
+        <p style="font-size:13px;color:var(--muted);margin-top:0;">
+          Shows parallel batch counts (100 codes/batch), integer ResponseTime (5–23s), PreBook/Book NetAmount vs TotalFare handling, 120s GetBookingDetail checks, GenerateVoucher, and Cancel calls.
+        </p>
+        <pre id="apiLogsPre" class="log-pre">No API calls yet in this session.</pre>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
