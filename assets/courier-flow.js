@@ -371,6 +371,11 @@
     if (!text || sarathiHidden) { wrap.hidden = !text || sarathiHidden; if (text) tip.textContent = text; return; }
     tip.textContent = text;
     wrap.hidden = false;
+    /* On phones the tip covers the options, so it fades away after a few seconds. The chat button stays. */
+    clearTimeout(showSarathiTip.t);
+    if (window.matchMedia && window.matchMedia('(max-width: 700px)').matches) {
+      showSarathiTip.t = setTimeout(function () { wrap.hidden = true; }, 6000);
+    }
   }
   function syncSarathiTipWithChat() {
     var root = document.getElementById('sarathi');

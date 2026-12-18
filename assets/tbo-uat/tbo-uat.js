@@ -2,6 +2,9 @@
   const API = (document.querySelector('meta[name="tbo-api"]')?.content || "/api").replace(/\/$/, "");
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const $ = (id) => document.getElementById(id);
+  /* Refund status: true / false / unknown. "Refundable" alone misleads, because airlines still charge a cancellation fee. */
+  const refundOf = (f) => (f && typeof f.IsRefundable === "boolean" ? f.IsRefundable : null);
+  const refundLabel = (v) => (v === false ? "Non-refundable" : v === true ? "Refundable with fee" : "Refund: see fare rules");
   const STEPS = ["search", "results", "quote", "ssr", "pax", "review", "pay", "confirm"];
   const STEP_LABELS = { search: "Route", results: "Flights", quote: "Fare", ssr: "Extras", pax: "Passengers", review: "Confirm", pay: "Pay", confirm: "PNR" };
   const EMBLEM = (() => {
@@ -367,9 +370,12 @@
       box.className = "ap-suggest";
       box.hidden = true;
       box.setAttribute("role", "listbox");
+      box.id = input.id + "Suggest";
+      input.setAttribute("aria-controls", box.id);
+      input.setAttribute("aria-expanded", "false");
       label.appendChild(box);
 
-      const close = () => { box.hidden = true; box.innerHTML = ""; };
+      const close = () => { box.hidden = true; box.innerHTML = ""; input.setAttribute("aria-expanded", "false"); };
       const choose = (a) => {
         const place = a.country ? a.city + ", " + a.country : a.city;
         input.value = a.code + " — " + place;
@@ -382,6 +388,7 @@
         box.innerHTML = hits.map((a) => `<button type="button" role="option" data-idx="${esc(a.code)}"><b>${esc(a.code)}</b><span><strong>${esc(a.city)}</strong><small>${esc(a.name)}${a.country ? ", " + esc(a.country) : ""}</small></span></button>`).join("");
         box._hits = hits;
         box.hidden = false;
+        input.setAttribute("aria-expanded", "true");
       };
       input.addEventListener("input", show);
       // A click on the field label selects the whole city. Keep a caret at the end so Backspace deletes one character.
@@ -665,7 +672,7 @@
       if (f.lcc && !r.IsLCC) return false;
       if (f.gds && r.IsLCC) return false;
       if (f.direct && !isDirect(r)) return false;
-      if (f.refundable && r.IsRefundable === false) return false;
+      if (f.refundable && r.IsRefundable !== true) return false;
       if (f.morning) {
         const first = iterSegs(r.Segments)[0];
         const h = new Date(depT(first) || "").getHours();
@@ -758,8 +765,8 @@
     const left = fares ? seatsLeft(cur) : null;
     const total = opts.total != null ? opts.total : (fares ? resTotal(cur) : groupFare(r));
     const rows = fares ? `<div class="frows" role="radiogroup" aria-label="Fare types">${fares.map((f, k) => {
-      const sg = iterSegs(f.Segments)[0] || {}; const ref = f.IsRefundable !== false;
-      return `<label class="frow ${k === sel ? "on" : ""}"><input type="radio" name="fr${i}" value="${k}" ${k === sel ? "checked" : ""} /><span class="fr-ic" title="Cabin baggage">🎒 ${esc(sg.CabinBaggage || "0 KG")}</span><span class="fr-ic" title="Check-in baggage">🧳 ${esc(sg.Baggage || "0 KG")}</span><span class="fr-ref ${ref ? "y" : "n"}" title="${ref ? "Refundable" : "Non-refundable"}">R</span><span class="fr-tag">${esc(resFareName(f))}</span><b class="fr-price">${inr(resTotal(f))}</b></label>`;
+      const sg = iterSegs(f.Segments)[0] || {}; const ref = refundOf(f);
+      return `<label class="frow ${k === sel ? "on" : ""}"><input type="radio" name="fr${i}" value="${k}" ${k === sel ? "checked" : ""} /><span class="fr-ic" title="Cabin baggage">🎒 ${esc(sg.CabinBaggage || "0 KG")}</span><span class="fr-ic" title="Check-in baggage">🧳 ${esc(sg.Baggage || "0 KG")}</span><span class="fr-ref ${ref === true ? "y" : ref === false ? "n" : "u"}" title="${refundLabel(ref)}" aria-label="${refundLabel(ref)}">R</span><span class="fr-tag">${esc(resFareName(f))}</span><b class="fr-price">${inr(resTotal(f))}</b></label>`;
     }).join("")}</div>` : "";
     const more = fares && fares.length > 1 ? `<button type="button" class="more-fares" data-more="${i}">More fares ⌃</button>` : "";
     return `<article class="fcard tbo" style="--i:${i}" data-card="${i}">
@@ -770,7 +777,7 @@
           ${opBy ? `<small>Operated by: ${esc(opBy)}</small>` : ""}
           <small>${CABIN_NAME[cabinOf(r)]}</small>
           ${left != null ? `<small class="seats-left">${left} seat(s) left</small>` : ""}
-          ${fares ? "" : `<span class="pills"><span class="pill ${r.IsLCC ? "lcc" : ""}">${r.IsLCC ? "LCC" : "GDS"}</span>${fareType ? `<span class="pill ft">${esc(fareType)}</span>` : ""}${fareClass ? `<span class="pill">${esc(fareClass)}</span>` : ""}<span class="pill">${r.IsRefundable ? "Refundable" : "Non-refundable"}</span></span>`}
+          ${fares ? "" : `<span class="pills"><span class="pill ${r.IsLCC ? "lcc" : ""}">${r.IsLCC ? "LCC" : "GDS"}</span>${fareType ? `<span class="pill ft">${esc(fareType)}</span>` : ""}${fareClass ? `<span class="pill">${esc(fareClass)}</span>` : ""}<span class="pill">${refundLabel(refundOf(r))}</span></span>`}
         </div>
       </div>
       ${Object.keys(trips).map(Number).sort((a, b) => a - b).filter((t) => trips[t] && trips[t].length).map((t) => renderLeg(trips[t])).join("")}
@@ -1104,7 +1111,7 @@
     const slabs = fmPenaltyText(rules, f, 0);
     if (f && f.IsRefundable === false) return slabs ? "Non-refundable. " + slabs : "Non-refundable";
     if (slabs) return slabs;
-    if (f && f.IsRefundable !== false) return "Refundable. Fee not listed on this fare.";
+    if (f && f.IsRefundable === true) return "Refundable with a cancellation fee. The fee is not listed on this fare, so please ask our desk before you book.";
     return "Not listed on this fare";
   }
   // Fare review page: summary of the CHOSEN fare, same data and caches as the More Fares popup.
@@ -1177,7 +1184,7 @@
   }
   function fmValues(f) {
     const sg = iterSegs(f.Segments)[0] || {};
-    return [sg.CabinBaggage || "Not listed", sg.Baggage || "Not listed", f.IsRefundable === false ? "Non-refundable" : "Refundable", "Checking the fee…", fmSeatText(f, []), fmMealText(f, []), fmRemark(f) || "Not stated on this fare", "Checking…"];
+    return [sg.CabinBaggage || "Not listed", sg.Baggage || "Not listed", refundLabel(refundOf(f)), "Checking the fee…", fmSeatText(f, []), fmMealText(f, []), fmRemark(f) || "Not stated on this fare", "Checking…"];
   }
   function fmUpsellMatch(f, ups, base) {
     const norm = (x) => String(x || "").toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -2301,7 +2308,7 @@
     const norm = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
     const cols = (group && group.length ? group : [r]).map((f) => {
       const sg = iterSegs(f.Segments)[0] || {};
-      return { resultIndex: f.ResultIndex, fareFamily: resFareName(f), fareFamilyCode: "", offeredFare: offered(f), customerFare: offered(f), baggage: sg.Baggage || "", cabinBaggage: sg.CabinBaggage || "", isRefundable: f.IsRefundable !== false, services: [], isBase: f.ResultIndex === r.ResultIndex, fromSearch: true };
+      return { resultIndex: f.ResultIndex, fareFamily: resFareName(f), fareFamilyCode: "", offeredFare: offered(f), customerFare: offered(f), baggage: sg.Baggage || "", cabinBaggage: sg.CabinBaggage || "", isRefundable: refundOf(f), services: [], isBase: f.ResultIndex === r.ResultIndex, fromSearch: true };
     });
     (upOpts || []).forEach((u) => {
       if (/corporate|\bsme\b|\bcorp\b/i.test(String(u.fareFamily || "") + " " + String(u.resultFareType || ""))) return;
@@ -2449,7 +2456,7 @@
       meal: say(svc(/meal/i), "Included with this fare", "Charges apply", "Not included") || (src.IsFreeMealAvailable === true ? "Included with this fare" : src.IsFreeMealAvailable === false ? "Not included" : null),
       seat: say(svc(/seat/i), "Free seat included", "Paid seat selection", "Not included") || (src.IsLCC ? "Not included" : null),
       change: say(svc(/rebook|change|reschedul/i), "Free", "Charges apply", "Not allowed"),
-      refund: refund ? say(refund, "Refundable", "Charges apply", "Non-refundable") : (o.isRefundable === false ? "Non-refundable" : "Refundable"),
+      refund: refund ? say(refund, "Refundable", "Charges apply", "Non-refundable") : refundLabel(o.isRefundable),
     };
   }
   function fareName(o) {
