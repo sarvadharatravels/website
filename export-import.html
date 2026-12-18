@@ -22,7 +22,7 @@
   <meta property="og:url" content="https://sarvadharatravels.in/export-import.html" />
   <meta property="og:image" content="https://sarvadharatravels.in/assets/img/logo-full.png" />
   <meta name="twitter:card" content="summary" />
-  <link rel="stylesheet" href="assets/styles.css?v=1218a" />
+  <link rel="stylesheet" href="assets/styles.css?v=1218b" />
   <link rel="stylesheet" href="assets/polish.css?v=1128p" />
   <link rel="stylesheet" href="assets/confirm-popup.css?v=1129cp1" />
   <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Sarvadhara Travels", "item": "https://sarvadharatravels.in/"}, {"@type": "ListItem", "position": 2, "name": "Export & Import", "item": "https://sarvadharatravels.in/export-import.html"}]}</script>
@@ -409,16 +409,19 @@
   </section>
 
   
-  <section class="thanks" id="thank-you" hidden>
+  <section class="thanks" id="thank-you" hidden role="dialog" aria-modal="true" aria-labelledby="thanksTitle">
     <div class="thanks-card thanks-card--wide">
+      <button type="button" class="thanks-close" id="thanksClose" aria-label="Close and go back to the page">×</button>
       <div class="success-icon" aria-hidden="true">✓</div>
-      <h2>Enquiry received</h2>
+      <h2 id="thanksTitle">Enquiry received</h2>
       <p class="thanks-ref-line" hidden>Your reference: <strong id="thanksRef">—</strong></p>
       <p>Thank you — Sarvadhara Travels will get back to you by email shortly. Please also send the same details on WhatsApp so we can assist faster.</p>
       <pre class="thanks-summary" id="thanksSummary" hidden></pre>
       <div class="thanks-actions">
         <a class="btn btn-wa-brand" id="thanksWhatsApp" href="#" target="_blank" rel="noopener" hidden>WhatsApp us</a>
         <a class="btn btn-maroon" href="#trade-enquire" id="thanksAgain">Send another enquiry</a>
+        <button type="button" class="btn btn-ghost-dark" id="thanksBack">← Back to Export &amp; Import</button>
+        <a class="btn btn-ghost-dark" href="index.html">Go to home page</a>
             </div>
     </div>
   </section>
@@ -486,8 +489,8 @@
     </button>
   </div>
 
-  <script src="assets/app.js?v=1203s7"></script>
-  <script src="assets/confirm-popup.js?v=1129cp1"></script>
+  <script src="assets/app.js?v=1218b"></script>
+  <script src="assets/confirm-popup.js?v=1218b"></script>
   <script src="assets/sv-insights.js?v=1128p"></script>
   <script>
   document.addEventListener('DOMContentLoaded', () => {

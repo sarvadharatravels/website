@@ -278,7 +278,18 @@
     try { ref = new URLSearchParams(location.search).get('ref') || stored.reference || ''; } catch (e) { ref = stored.reference || ''; }
     var type = stored.enquiryType || '';
     var title = /book/i.test(type) ? 'Booking request received' : 'Enquiry received';
-    open(enquiryOpts({ ref: ref, title: title }));
+    var o = enquiryOpts({ ref: ref, title: title });
+    /* Done returns the customer to the page: also close the older thank-you box underneath and tidy the address. */
+    o.onDone = function () {
+      var t = document.getElementById('thank-you');
+      if (t) t.hidden = true;
+      try { history.replaceState(null, '', location.pathname); } catch (e) {}
+    };
+    open(o);
+    /* The phone's Back button closes the popup instead of leaving the site. */
+    window.addEventListener('popstate', function () {
+      if (location.hash !== '#thank-you') close();
+    });
   }
 
   function ensureHidden(form, name, value) {

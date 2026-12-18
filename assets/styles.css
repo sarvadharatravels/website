@@ -949,6 +949,12 @@ body.drawer-open { overflow: hidden; }
   box-shadow: var(--shadow); border: 1px solid var(--gold);
 }
 .thanks-card--wide { max-width: 520px; }
+.thanks-card { position: relative; max-height: calc(100vh - 3rem); overflow-y: auto; }
+.thanks-close {
+  position: absolute; top: 0.5rem; right: 0.5rem; width: 44px; height: 44px; border: 0; border-radius: 50%;
+  background: transparent; color: var(--maroon); font-size: 1.6rem; line-height: 1; cursor: pointer;
+}
+.thanks-close:hover, .thanks-close:focus-visible { background: var(--gold-soft, #f4e6c3); outline: none; }
 .thanks-ref-line {
   font-size: 1.05rem; color: var(--maroon-deep); margin: 0.35rem 0 0.75rem;
 }
