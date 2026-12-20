@@ -359,3 +359,10 @@ body.in-svc.part-content .sv-pilot.is-follow{right:auto;bottom:auto;pointer-even
 @media (prefers-reduced-motion:reduce){body.in-svc.part-content .sv-pilot.is-follow{transition:none}}
 
 @media (max-width:760px){input:not([type=checkbox]):not([type=radio]),select,textarea{font-size:16px!important}}
+/* Skip button: bottom right, only on the opening film and service films */
+.skipfilm{position:fixed;right:24px;bottom:64px;z-index:56;display:none;align-items:center;gap:6px;min-height:44px;padding:0 18px;border-radius:999px;border:1px solid rgba(224,192,106,.6);background:rgba(16,10,12,.55);color:#fffaf0;font:600 .8rem/1 var(--font);letter-spacing:.14em;text-transform:uppercase;cursor:pointer;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+.skipfilm span{font-size:1.2rem;line-height:1;letter-spacing:0}
+.skipfilm:hover,.skipfilm:focus-visible{background:rgba(16,10,12,.8);border-color:var(--gold-bright);outline:none}
+body.intro .skipfilm,body.part-film .skipfilm{display:inline-flex}
+@media (max-width:600px){.skipfilm{right:14px;bottom:62px}}
+
