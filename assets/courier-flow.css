@@ -316,11 +316,3 @@
 @media (prefers-reduced-motion: reduce) {
   .page-courier-flow .sarathi-fab { animation: none; }
 }
-/* About our courier service */
-.cx-about{padding:40px 20px;background:#fffdf8}
-.cx-about-inner{max-width:760px;margin:0 auto;color:#1a1214;font-size:1rem;line-height:1.6}
-.cx-about h2{margin:0 0 6px;color:#7A1F2B;font-size:clamp(1.4rem,3vw,1.8rem)}
-.cx-about h3{margin:16px 0 6px;font-size:.72rem;letter-spacing:.2em;text-transform:uppercase;color:#8a6d2a}
-.cx-about ul,.cx-about ol{margin:0;padding-left:1.25em}.cx-about li{margin:0 0 4px}
-.cx-about p{margin:14px 0 0}.cx-about a{color:#7A1F2B;font-weight:700}
-
