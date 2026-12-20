@@ -365,4 +365,12 @@ body.in-svc.part-content .sv-pilot.is-follow{right:auto;bottom:auto;pointer-even
 .skipfilm:hover,.skipfilm:focus-visible{background:rgba(16,10,12,.8);border-color:var(--gold-bright);outline:none}
 body.intro .skipfilm,body.part-film .skipfilm{display:inline-flex}
 @media (max-width:600px){.skipfilm{right:14px;bottom:62px}}
+/* About us text in the About & contact section */
+.aboutus{max-width:40rem;margin-top:22px;color:#f6ead8;font:400 1rem/1.6 var(--font)}
+.aboutus h3{margin:0 0 8px;font:600 .68rem/1.35 var(--font);letter-spacing:.26em;text-transform:uppercase;color:var(--gold)}
+.aboutus p{margin:0 0 10px}
+.aboutus b{color:var(--gold-bright);font-weight:600}
+.aboutus h4{margin:18px 0 6px;font:600 .68rem/1.35 var(--font);letter-spacing:.22em;text-transform:uppercase;color:var(--gold)}
+.aboutus ul{margin:0 0 10px;padding-left:1.2em}.aboutus li{margin:0 0 6px}.aboutus li::marker{color:var(--gold-bright)}
+.aboutus a{color:var(--gold-bright);font-weight:600}.aboutus .hello{margin-top:14px}
 
