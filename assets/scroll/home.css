@@ -370,3 +370,10 @@ body.intro .skipfilm,body.part-film .skipfilm{display:inline-flex}
 .aboutus h3{margin:0 0 8px;font:600 .68rem/1.35 var(--font);letter-spacing:.26em;text-transform:uppercase;color:var(--gold)}
 .aboutus p{margin:0 0 10px}
 .aboutus b{color:var(--gold-bright);font-weight:600}
+/* "What we offer / How it works" in each service's details */
+.svcinfo{max-width:44rem;margin:18px 0 8px;color:#f6ead8;font:400 .98rem/1.6 var(--font)}
+.svcinfo h3{margin:14px 0 6px;font:600 .68rem/1.35 var(--font);letter-spacing:.26em;text-transform:uppercase;color:var(--gold)}
+.svcinfo ul,.svcinfo ol{margin:0;padding-left:1.25em}
+.svcinfo li{margin:0 0 4px}
+.svcinfo li::marker{color:var(--gold-bright)}
+
