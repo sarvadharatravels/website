@@ -1216,12 +1216,12 @@
     return null;
   }
   function fmSeatText(f, svcs) {
-    const s = fmBenefit(svcs, /seat/i);
+    const s = fmBenefit(svcs, /^(standard\s+)?seat|seat\s*(selection|assignment)/i) || fmBenefit(svcs, /seat/i);
     const said = String((s && s.text) || "").replace(/\|/g, " ").trim();
     if (s && s.included) {
       if (/standard/i.test(said)) return "Free standard seat";
       if (/\ball\b/i.test(said)) return "Free seat (all seats)";
-      if (said && !/^seat$/i.test(said) && !/applicable|included/i.test(said)) return fmTidy(said);
+      if (said && !/^seat$/i.test(said) && !/applicable|included/i.test(said)) return fmTidy(said) + (/free|complimentary/i.test(said) ? "" : " (included)");
       return "Free seat included";
     }
     if (s && s.chargeable) return "Payable, choose a seat at booking";
@@ -1235,9 +1235,9 @@
     return "Not listed on this fare";
   }
   function fmMealText(f, svcs) {
-    const s = fmBenefit(svcs, /meal/i);
+    const s = fmBenefit(svcs, /meal|food|snack|refreshment/i);
     const said = String((s && s.text) || "").replace(/\|/g, " ").trim();
-    if (s && s.included) return said && !/^meal$/i.test(said) && !/applicable|included/i.test(said) ? fmTidy(said) : "Included with this fare";
+    if (s && s.included) return said && !/^meal$/i.test(said) && !/applicable|included/i.test(said) ? fmTidy(said) + (/free|complimentary/i.test(said) ? "" : " (included)") : "Included with this fare";
     if (s && s.chargeable) return "Payable, can be bought at booking";
     if (s && !s.saidNo && fmKnownPerks(f)) return fmKnownPerks(f).meal;
     if (s) return "Not included";
