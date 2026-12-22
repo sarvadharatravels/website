@@ -18,6 +18,8 @@
   <meta name="tbo-api" content="https://sarvadhara-tbo-uat.sarvadhara.workers.dev/api" />
   <link rel="icon" href="https://sarvadharatravels.in/favicon.ico" />
   <link rel="stylesheet" href="assets/tbo-uat/tbo-uat.css?v=live45" />
+  <link rel="preload" href="assets/fonts/big-shoulders-display-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="assets/tbo-uat/flights-v2.css?v=1" />
 </head>
 <body>
   <a class="skip" href="#main">Skip to booking</a>
@@ -95,7 +97,8 @@
           </svg>
         </div>
         <p class="eyebrow">The Sarvadhara Path</p>
-        <h1>The seal opens the sky. <em>We will hold the path with care.</em></h1>
+        <h1>Where are you flying next?</h1>
+        <p class="fx-sub">Live fares from the airlines, with our 24×7 desk behind every booking.</p>
       </div>
       <form class="folio search-folio" id="searchForm">
         <div class="trip-pills" role="group" aria-label="Trip type">
@@ -332,6 +335,7 @@
   <div class="exit-veil" id="exitVeil" hidden></div>
   <script src="assets/airports.js?v=13"></script>
   <script src="assets/tbo-uat/tbo-uat.js?v=live43"></script>
+  <script src="assets/tbo-uat/flights-v2.js?v=1" defer></script>
   <script src="assets/sv-insights.js?v=1128p"></script>
   <script>
   (function () {

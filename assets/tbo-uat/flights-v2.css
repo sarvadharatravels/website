@@ -1,0 +1,179 @@
+/* Flight search, new look (v2). Loaded after tbo-uat.css.
+   Skin only: every id, name and class the booking script uses is unchanged. */
+@font-face{font-family:"Sarvadhara Board";src:url("../fonts/big-shoulders-display-latin-800-normal.woff2") format("woff2");font-weight:800;font-display:swap}
+
+:root{
+  --fx-maroon:#7A1F2B;--fx-night:#3E0B14;--fx-gold:#C9A24D;--fx-gold-hi:#E7C873;
+  --fx-ivory:#F7F3EC;--fx-field:#F4EFE6;--fx-line:#E4D9C6;--fx-ink:#1A1214;--fx-soft:#5E5458;
+}
+body{background:var(--fx-ivory)}
+
+/* ---------- Hero band: the route board ---------- */
+#step-search{position:relative}
+#step-search .hero{
+  position:relative;margin:-18px calc(50% - 50vw) 0;padding:22px 5vw 96px;text-align:left;color:#fff;
+  background:
+    radial-gradient(900px 340px at 85% -20%,rgba(231,200,115,.22),transparent 60%),
+    linear-gradient(160deg,var(--fx-maroon) 0%,#5A1320 55%,var(--fx-night) 100%);
+  overflow:hidden;isolation:isolate
+}
+#step-search .hero::after{ /* faint flight-path grid */
+  content:"";position:absolute;inset:0;z-index:-1;opacity:.12;
+  background-image:linear-gradient(rgba(231,200,115,.6) 1px,transparent 1px),linear-gradient(90deg,rgba(231,200,115,.6) 1px,transparent 1px);
+  background-size:56px 56px;mask-image:linear-gradient(180deg,#000 0%,transparent 85%)
+}
+#step-search .hero > *{max-width:1040px;margin-left:auto;margin-right:auto}
+#step-search .path-seal,#step-search .hero .eyebrow{display:none}
+#step-search .hero h1{
+  font:800 clamp(2.6rem,7vw,4.4rem)/.95 "Sarvadhara Board",var(--font);letter-spacing:.005em;color:#fff;margin:0 auto 10px
+}
+#step-search .hero .fx-sub{color:rgba(255,255,255,.82);font-size:clamp(.95rem,1.6vw,1.05rem);padding-right:max(0px,calc(100% - 46ch));margin-bottom:0}
+
+/* the arc becomes the route board with live airport codes */
+#step-search .hero-sky{height:auto;margin:0 auto 14px;aspect-ratio:1200/240;max-height:200px}
+#step-search .arc-line{stroke:var(--fx-gold-hi);stroke-width:2.2;stroke-dasharray:6 10;stroke-dashoffset:0;animation:none;opacity:.9}
+#step-search .arc-dot{fill:var(--fx-gold-hi)}
+#step-search .plane{fill:#fff}
+#step-search .arc-code{font:800 78px "Sarvadhara Board",var(--font);fill:#fff;letter-spacing:.04em}
+
+/* ---------- Search card ---------- */
+#step-search .search-folio{
+  position:relative;z-index:2;margin-top:-72px;padding:18px;border:0;border-radius:22px;background:#fff;
+  box-shadow:0 1px 0 rgba(122,31,43,.06),0 24px 60px -18px rgba(62,11,20,.35)
+}
+/* trip type: segmented control */
+#step-search .trip-pills{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:4px;margin-bottom:16px;background:var(--fx-field);border-radius:14px}
+#step-search .trip-pills label{
+  display:flex;align-items:center;justify-content:center;text-align:center;min-height:44px;padding:6px 8px;border:0;border-radius:11px;
+  background:transparent;color:var(--fx-soft);font:600 .86rem/1.15 var(--font);letter-spacing:0;text-transform:none;transition:background .2s,color .2s
+}
+#step-search .trip-pills label:has(input:checked){background:#fff;color:var(--fx-maroon);box-shadow:0 2px 8px rgba(62,11,20,.12)}
+#step-search .trip-pills label:has(input:focus-visible){outline:2px solid var(--fx-maroon);outline-offset:1px}
+
+/* every field is a soft tile with a sentence-case label */
+#step-search label{letter-spacing:0;text-transform:none}
+#step-search .search-grid,#step-search .search-grid.slim{gap:8px;margin-bottom:8px}
+#step-search .search-grid > label:not(.chk),#step-search .leg-row > label{
+  position:relative;display:block;min-width:0;padding:10px 14px 8px;border:1px solid transparent;border-radius:14px;background:var(--fx-field);
+  font:600 .78rem var(--font);color:var(--fx-soft);transition:border-color .15s,background .15s
+}
+#step-search .search-grid > label:not(.chk):focus-within,#step-search .leg-row > label:focus-within{border-color:var(--fx-maroon);box-shadow:0 0 0 1px var(--fx-maroon);background:#fff}
+#step-search .search-grid > label input:focus,#step-search .search-grid > label input:focus-visible,#step-search .search-grid > label select:focus-visible,#step-search .leg-row > label input:focus-visible,#step-search .leg-row > label select:focus-visible{outline:none;box-shadow:none}
+#step-search #paxLimit:not(:has(> :not([hidden]))){display:none}
+#step-search .search-grid > label input,#step-search .search-grid > label select,#step-search .leg-row > label input,#step-search .leg-row > label select{
+  margin-top:2px;padding:2px 0;min-height:34px;border:0;border-radius:0;background:transparent;font:700 1.05rem var(--font);color:var(--fx-ink)
+}
+#step-search label input[type="date"]{border:0;padding:2px 0;min-height:34px;background:transparent}
+#step-search .search-grid input::placeholder{color:#9b9094;font-weight:600}
+#step-search .pax-age{display:inline;font-weight:500;color:#8a7f83;font-size:.74rem}
+#step-search .field-k{gap:6px}
+#step-search .dir-ico{width:18px;height:18px;color:var(--fx-maroon)}
+
+/* from / to are the big fields */
+#step-search .search-grid > label.wide input{font-size:1.2rem;min-height:40px}
+
+#step-search .swap{
+  width:44px;height:44px;border-radius:50%;border:3px solid #fff;background:var(--fx-maroon);color:#fff;font-size:1.15rem;
+  box-shadow:0 4px 14px rgba(62,11,20,.3);transition:transform .25s
+}
+#step-search .swap:hover{transform:rotate(180deg)}
+
+#step-search .search-grid > label.chk{
+  display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:14px;background:var(--fx-field);font:600 .92rem var(--font);color:var(--fx-ink)
+}
+#step-search .search-grid > label.chk input{appearance:none;width:42px;height:24px;border-radius:99px;background:#cfc4b4;position:relative;flex:none;cursor:pointer;transition:background .2s}
+#step-search .search-grid > label.chk input::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .2s}
+#step-search .search-grid > label.chk input:checked{background:var(--fx-maroon)}
+#step-search .search-grid > label.chk input:checked::after{transform:translateX(18px)}
+#step-search .search-grid > label.chk input:focus-visible{outline:2px solid var(--fx-maroon);outline-offset:2px}
+
+#step-search .cta{
+  width:100%;min-height:58px;margin-top:10px;border-radius:16px;font:800 1.08rem var(--font);letter-spacing:.01em;
+  background:linear-gradient(180deg,#8A2433,var(--fx-maroon));box-shadow:0 12px 26px -10px rgba(122,31,43,.7)
+}
+#step-search .cta:focus-visible{outline:3px solid var(--fx-gold);outline-offset:3px}
+#step-search .legs-box{margin-bottom:8px}
+#step-search .leg-row{gap:8px;border-top:1px dashed var(--fx-line)}
+#step-search .add-leg{border-radius:12px}
+
+/* ---------- Phone ---------- */
+@media (max-width:820px){
+  #step-search .hero{padding:18px 5vw 92px}
+  #step-search .hero-sky{margin-bottom:6px}
+  #step-search .search-folio{padding:14px;border-radius:20px}
+  #step-search .trip-pills label{font-size:.8rem;padding:6px 4px}
+  #step-search .search-grid{grid-template-columns:1fr 1fr;position:relative}
+  #step-search .search-grid > label.wide{grid-column:1/-1}
+  /* swap sits on the seam between From and To */
+  #step-search .search-grid > .swap{position:absolute;right:16px;top:62px;z-index:3;transform:rotate(90deg)}
+  #step-search .search-grid > .swap:hover{transform:rotate(270deg)}
+  #step-search .search-grid > label.wide:first-of-type{padding-right:64px}
+  #step-search .search-grid.slim > label.chk{grid-column:1/-1}
+}
+
+/* ---------- Desktop ---------- */
+@media (min-width:821px){
+  #step-search .hero{padding:16px 5vw 120px}
+  #step-search .hero-sky{max-height:170px}
+  #step-search .search-folio{margin-top:-96px;padding:22px}
+  #step-search .trip-pills{max-width:560px}
+  #step-search .search-grid{grid-template-columns:1.25fr 0 1.25fr 1fr 1fr;align-items:stretch}
+  #step-search .search-grid > .swap{align-self:center;justify-self:center;position:relative;z-index:3;margin:0 -4px}
+  #step-search .search-grid.slim{grid-template-columns:repeat(4,1fr)}
+  #step-search .search-grid.slim > label.chk{grid-column:span 2}
+}
+
+@media (prefers-reduced-motion:reduce){
+  #step-search .swap,#step-search .chk input,#step-search .search-grid > label.chk input::after{transition:none}
+}
+
+/* ---------- Signature: split-flap route board ---------- */
+#step-search .hero-sky{display:none}
+#step-search .fx-board{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin:6px auto 22px}
+#step-search .fx-end{display:flex;flex-direction:column;gap:8px;min-width:0}
+#step-search .fx-to{align-items:flex-end;text-align:right}
+#step-search .fx-tiles{display:flex;gap:5px}
+#step-search .fx-flap{
+  position:relative;display:grid;place-items:center;width:clamp(42px,12vw,74px);aspect-ratio:3/4;border-radius:8px;overflow:hidden;perspective:300px;
+  background:linear-gradient(180deg,#2A0D13 0 49.4%,#1A070C 50.6% 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 6px 14px rgba(0,0,0,.35);
+  font:800 clamp(2.3rem,8.6vw,4.4rem)/1 "Sarvadhara Board",var(--font);color:var(--fx-gold-hi)
+}
+#step-search .fx-flap::before{content:"";position:absolute;left:0;right:0;top:50%;height:2px;margin-top:-1px;background:#0B0306;z-index:2}
+#step-search .fx-flap::after{ /* the hinge pins */
+  content:"";position:absolute;top:50%;left:3px;right:3px;height:6px;margin-top:-3px;z-index:3;
+  background:radial-gradient(circle at 2px 3px,#5a3a20 2px,transparent 2.5px),radial-gradient(circle at calc(100% - 2px) 3px,#5a3a20 2px,transparent 2.5px)
+}
+#step-search .fx-flap b{display:block;font:inherit;min-width:.5em;text-align:center}
+#step-search .fx-end:not(.set) .fx-flap{color:rgba(231,200,115,.18)}
+#step-search .fx-end:not(.set) .fx-flap b:empty::before{content:"–"}
+#step-search .fx-flap.flip b{animation:fxFlip .07s linear}
+@keyframes fxFlip{0%{transform:rotateX(-70deg) translateY(-6%);filter:brightness(1.6)}100%{transform:none;filter:none}}
+#step-search .fx-city{font:600 .82rem var(--font);color:rgba(255,255,255,.72);max-width:14ch;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#step-search .fx-end.set .fx-city{color:#fff}
+#step-search .fx-mid{flex:1;display:flex;align-items:center;gap:4px;color:var(--fx-gold-hi);min-width:0;height:clamp(56px,16vw,98px);opacity:.85}
+#step-search .fx-mid svg:first-child{flex:1;height:24px;min-width:0}
+#step-search .fx-jet{width:26px;height:26px;flex:none}
+
+/* ---------- Boarding pass: perforated stub above the button ---------- */
+#step-search .search-folio .cta{position:relative;margin-top:34px;overflow:visible}
+#step-search .search-folio .cta::before{
+  content:"";position:absolute;left:-18px;right:-18px;top:-19px;border-top:2px dashed var(--fx-line);pointer-events:none
+}
+#step-search .search-folio .cta::after{ /* the two punched notches */
+  content:"";position:absolute;left:-31px;right:-31px;top:-31px;height:26px;pointer-events:none;
+  background:radial-gradient(circle at 13px 13px,var(--fx-ivory) 12.5px,transparent 13px),radial-gradient(circle at calc(100% - 13px) 13px,var(--fx-ivory) 12.5px,transparent 13px)
+}
+@media (max-width:820px){
+  #step-search .search-folio .cta::before{left:-14px;right:-14px}
+  #step-search .search-folio .cta::after{left:-27px;right:-27px}
+}
+@media (min-width:821px){
+  #step-search .search-folio .cta::before{left:-22px;right:-22px}
+  #step-search .search-folio .cta::after{left:-35px;right:-35px}
+}
+@media (prefers-reduced-motion:reduce){#step-search .fx-flap.flip b{animation:none}}
+#step-search .search-grid.slim{align-items:stretch}
+#step-search .search-grid.slim > label:not(.chk){display:grid;grid-template-columns:auto 1fr;column-gap:5px;align-content:space-between;align-items:baseline}
+#step-search .search-grid.slim > label:not(.chk) select{grid-column:1/-1}
+#step-search .fx-mid svg:first-child{min-width:18px;width:100%}
