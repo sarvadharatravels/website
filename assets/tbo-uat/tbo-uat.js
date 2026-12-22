@@ -1034,17 +1034,36 @@
   }
   function fmRulesFor(f) {
     const k = String(f.ResultIndex || "");
-    if (!fmRuleCache[k]) fmRuleCache[k] = api("/fare-rule", { resultIndex: k }).then((r) => (r && r.ok ? fmCompactRules(r.fareRule) : null)).catch(() => null);
+    if (!fmRuleCache[k]) fmRuleCache[k] = api("/fare-rule", { resultIndex: k }).then((r) => {
+      if (r && r.ok) return fmCompactRules(r.fareRule);
+      delete fmRuleCache[k]; // never keep a failed lookup: the next open asks again
+      return { miss: true, expired: !!(r && r.traceExpired) };
+    }).catch(() => { delete fmRuleCache[k]; return { miss: true, expired: false }; });
     return fmRuleCache[k];
   }
   function fmUpsellFor(f) {
     const k = flightKey(f);
-    if (!fmUpsellCache[k]) fmUpsellCache[k] = api("/fare-upsell", { resultIndex: f.ResultIndex, baseFare: offered(f), baseFareType: (f.FareClassification && f.FareClassification.Type) || "" }).then((r) => (r && r.ok && Array.isArray(r.options) ? r.options : [])).catch(() => []);
+    if (!fmUpsellCache[k]) fmUpsellCache[k] = api("/fare-upsell", { resultIndex: f.ResultIndex, baseFare: offered(f), baseFareType: (f.FareClassification && f.FareClassification.Type) || "" }).then((r) => {
+      if (r && r.ok && Array.isArray(r.options)) return r.options;
+      delete fmUpsellCache[k];
+      return Object.assign([], { miss: true, expired: !!(r && r.traceExpired) });
+    }).catch(() => { delete fmUpsellCache[k]; return Object.assign([], { miss: true, expired: false }); });
     return fmUpsellCache[k];
+  }
+  // TBO's portal words a benefit as "Applicable" (included in the fare) or "Payable"/"Chargeable" (costs extra).
+  // Read those words from the benefit text when the included/chargeable flags are not set.
+  function svcNorm(x) {
+    if (!x || x.included || x.chargeable) return x;
+    const words = [x.text, x.status, x.value, x.description, x.Description, x.Value].filter((v) => typeof v === "string").join(" ");
+    const tail = words.split(/[|\-:]/).slice(1).join(" ") || words;
+    if (/not\s+(applicable|available|allowed|included)|\bn\/?a\b/i.test(tail)) return Object.assign({}, x, { saidNo: true });
+    if (/\b(applicable|included|inclusive|free|complimentary)\b/i.test(tail)) return Object.assign({}, x, { included: true });
+    if (/\b(payable|chargeable|paid|charges?\s+apply|at\s+a\s+fee)\b/i.test(tail)) return Object.assign({}, x, { chargeable: true });
+    return x;
   }
   function fmBenefit(services, re) {
     const key = (x) => String((x && x.text) || "").split(/[|\-]/)[0].trim();
-    return (services || []).find((x) => re.test(key(x))) || null;
+    return svcNorm((services || []).find((x) => re.test(key(x))) || null);
   }
   function fmSpan(hours) {
     if (hours == null || !Number.isFinite(hours)) return "";
@@ -1140,12 +1159,24 @@
     };
     paint(null, [], true);
     const token = (state.ruleToken = (state.ruleToken || 0) + 1);
-    const [rules, ups] = await Promise.all([fmRulesFor(f), fmUpsellFor(f)]);
+    const [got, ups] = await Promise.all([fmRulesFor(f), fmUpsellFor(f)]);
     if (token !== state.ruleToken) return;
+    const rules = got && got.miss ? null : got;
     const norm = (x) => String(x || "").toLowerCase().replace(/[^a-z0-9]/g, "");
     const name = (state.flags && state.flags.fareFamily) || resFareName(f);
     const opt = (ups || []).find((u) => String(u.resultIndex) === String(f.ResultIndex)) || (ups || []).find((u) => norm(u.fareFamily) === norm(name));
     paint(rules, (opt && opt.services) || [], false);
+  }
+  // Seat and meal benefits the airline publishes for its fare families (IndiGo: goindigo.in fare pages).
+  // Used only when TBO sends no benefit details for the fare. Returns null when the fare is not known.
+  function fmKnownPerks(f) {
+    if (!f || String(airlineOf(f)).toUpperCase() !== "6E") return null;
+    const n = String(resFareName(f) || "").toLowerCase().replace(/[^a-z+]/g, "");
+    if (/stretch/.test(n)) return { seat: "Free seat of your choice", meal: "Free veg meal box and drink" };
+    if (/upfront/.test(n)) return { seat: "Free front-row seat (when available)", meal: "Free snack combo" };
+    if (/flexi|super6e/.test(n)) return { seat: "Free standard seat", meal: "Not included, can be bought at booking" };
+    if (/saver|promo|lite|regular|sale|family|student|senior|armed/.test(n)) return { seat: "Not included, can be bought at booking", meal: "Not included, can be bought at booking" };
+    return null;
   }
   function fmSeatText(f, svcs) {
     const s = fmBenefit(svcs, /seat/i);
@@ -1153,23 +1184,30 @@
     if (s && s.included) {
       if (/standard/i.test(said)) return "Free standard seat";
       if (/\ball\b/i.test(said)) return "Free seat (all seats)";
-      if (said && !/^seat$/i.test(said)) return said;
-      return "Included with this fare";
+      if (said && !/^seat$/i.test(said) && !/applicable|included/i.test(said)) return said;
+      return "Free seat included";
     }
-    if (s && s.chargeable) return said && !/^seat$/i.test(said) ? said : "Paid seat selection";
+    if (s && s.chargeable) return "Payable, choose a seat at booking";
+    if (s && !s.saidNo && fmKnownPerks(f)) return fmKnownPerks(f).seat;
     if (s) return "Not included";
     const note = fmRemarkBits(f, /seat/i);
     if (note) return note;
-    if (f && f.IsLCC) return "Not included";
+    const known = fmKnownPerks(f);
+    if (known) return known.seat;
+    if (f && f.IsLCC) return /saver|promo|lite|value|sale|regular|standard/i.test(resFareName(f)) ? "Not included, can be bought at booking" : "Not listed for this fare, ask our desk";
     return "Not listed on this fare";
   }
   function fmMealText(f, svcs) {
     const s = fmBenefit(svcs, /meal/i);
     const said = String((s && s.text) || "").replace(/\|/g, " ").trim();
-    if (s && s.included) return said && !/^meal$/i.test(said) ? said : "Included with this fare";
+    if (s && s.included) return said && !/^meal$/i.test(said) && !/applicable|included/i.test(said) ? said : "Included with this fare";
+    if (s && s.chargeable) return "Payable, can be bought at booking";
+    if (s && !s.saidNo && fmKnownPerks(f)) return fmKnownPerks(f).meal;
     if (s) return "Not included";
     if (f && f.IsFreeMealAvailable === true) return "Included with this fare";
-    if (f && f.IsFreeMealAvailable === false) return "Not included";
+    const known = fmKnownPerks(f);
+    if (known) return known.meal;
+    if (f && f.IsFreeMealAvailable === false) return f.IsLCC ? "Not included, can be bought at booking" : "Not included";
     const note = fmRemarkBits(f, /meal|food/i);
     if (note) return note;
     return "Not listed on this fare";
@@ -1194,20 +1232,43 @@
       || (base && String(f.ResultIndex) === String(base.ResultIndex) ? list.find((u) => u.isBase) : null)
       || null;
   }
+  function fmShowNote(kind, g) {
+    const n = $("fmNote");
+    if (!n) return;
+    if (!kind) { n.hidden = true; n.innerHTML = ""; return; }
+    const expired = kind === "expired";
+    n.innerHTML = '<span>' + (expired
+      ? "These fares were found more than 15 minutes ago, so the airline has stopped sharing their charges. Refresh to see the latest fares, cancellation and date-change charges."
+      : "The airline's cancellation and date-change charges didn't load just now.") +
+      '</span><button type="button" class="cta" id="fmNoteBtn">' + (expired ? "Refresh fares" : "Try again") + "</button>";
+    n.hidden = false;
+    $("fmNoteBtn").addEventListener("click", () => {
+      if (expired) { closeFareModal(); refreshExpiredSearch(); return; }
+      fmShowNote(null);
+      g.forEach((f, k) => { const col = $("fmCols").children[k]; const rows = col ? col.querySelectorAll(".fm-row") : []; [3, 7].forEach((i) => { if (rows[i]) rows[i].textContent = "Checking…"; }); });
+      fmFillDetails(g);
+    });
+  }
   async function fmFillDetails(g) {
     const upsellP = fmUpsellFor(g[0]);
+    let miss = null;
     await Promise.all(g.map(async (f, k) => {
-      const [rules, ups] = await Promise.all([fmRulesFor(f), upsellP]);
+      const [got, ups] = await Promise.all([fmRulesFor(f), upsellP]);
       if (state.fmOpenGroup !== g) return;
+      const lost = got && got.miss ? got : (ups && ups.miss ? ups : null);
+      if (lost) miss = miss === "expired" || lost.expired ? "expired" : "failed";
+      const rules = got && got.miss ? null : got;
       const opt = fmUpsellMatch(f, ups, g[0]);
       const svcs = (opt && opt.services) || [];
       const col = $("fmCols").children[k];
       if (!col) return;
       const rows = col.querySelectorAll(".fm-row");
-      const vals = [fmCancelText(f, rules), fmChangeText(f, rules, svcs), fmSeatText(f, svcs), fmMealText(f, svcs)];
+      const pending = "Not loaded, see the note above";
+      const vals = [got && got.miss ? pending : fmCancelText(f, rules), got && got.miss ? pending : fmChangeText(f, rules, svcs), fmSeatText(f, svcs), fmMealText(f, svcs)];
       [2, 3, 4, 5].forEach((i, n) => { if (rows[i]) rows[i].textContent = vals[n]; });
-      if (rows[7]) rows[7].textContent = (rules && rules.basis && rules.basis.length) ? rules.basis.join(", ") : "Not listed";
+      if (rows[7]) rows[7].textContent = (rules && rules.basis && rules.basis.length) ? rules.basis.join(", ") : (got && got.miss ? pending : "Not listed");
     }));
+    if (state.fmOpenGroup === g) fmShowNote(miss, g);
     fmSyncRowHeights();
   }
   function fmSyncRowHeights() {
@@ -1235,6 +1296,7 @@
       fmValues(f).map((v) => '<div class="fm-row">' + esc(v) + "</div>").join("") +
       '<div class="fm-foot"><button type="button" class="cta" data-fmpick="' + k + '">Book now</button></div></div>').join("");
     $("fareModal").hidden = false;
+    fmShowNote(null);
     fmSyncRowHeights();
     fmFillDetails(g);
     const col = $("fmCols").children[sel];
@@ -2446,7 +2508,7 @@
   // Fare comparison: one column per fare type the airline returns, with benefits underneath (only what the airline returns).
   function fareBenefits(o) {
     const key = (s) => String((s && s.text) || "").split(/[|\-]/)[0].trim();
-    const svc = (re) => (o.services || []).find((s) => re.test(key(s)));
+    const svc = (re) => svcNorm((o.services || []).find((s) => re.test(key(s))));
     const say = (s, yes, fee, no) => (!s ? null : s.included ? yes : s.chargeable ? fee : no);
     const refund = svc(/refund|cancel/i);
     const src = (state.results || []).find((r) => String(r.ResultIndex) === String(o.resultIndex)) || (o.fromSearch || o.isBase ? state.chosen : null) || {};

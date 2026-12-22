@@ -625,3 +625,7 @@ body:has(.cart-bar) .sv-sarathi,body:has(.cart-bar) .sarathi{bottom:calc(84px + 
 .leg-segs li{margin:2px 0}.leg-segs b{color:var(--maroon,#7A1F2B);font-weight:600}
 
 @media(max-width:760px){input:not([type=checkbox]):not([type=radio]),select,textarea{font-size:16px!important}}
+.fm-note{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0 16px 10px;padding:10px 12px;border-radius:12px;background:#FDF4E4;color:#7a4a05;font-size:.9rem;line-height:1.4}
+.fm-note[hidden]{display:none}
+.fm-note span{flex:1 1 220px}
+.fm-note .cta{width:auto;min-height:40px;padding:8px 16px;font-size:.9rem}
