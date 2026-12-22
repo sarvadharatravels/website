@@ -1050,9 +1050,20 @@
     }).catch(() => { delete fmUpsellCache[k]; return Object.assign([], { miss: true, expired: false }); });
     return fmUpsellCache[k];
   }
+  // TBO's portal words a benefit as "Applicable" (included in the fare) or "Payable"/"Chargeable" (costs extra).
+  // Read those words from the benefit text when the included/chargeable flags are not set.
+  function svcNorm(x) {
+    if (!x || x.included || x.chargeable) return x;
+    const words = [x.text, x.status, x.value, x.description, x.Description, x.Value].filter((v) => typeof v === "string").join(" ");
+    const tail = words.split(/[|\-:]/).slice(1).join(" ") || words;
+    if (/not\s+(applicable|available|allowed|included)|\bn\/?a\b/i.test(tail)) return Object.assign({}, x, { saidNo: true });
+    if (/\b(applicable|included|inclusive|free|complimentary)\b/i.test(tail)) return Object.assign({}, x, { included: true });
+    if (/\b(payable|chargeable|paid|charges?\s+apply|at\s+a\s+fee)\b/i.test(tail)) return Object.assign({}, x, { chargeable: true });
+    return x;
+  }
   function fmBenefit(services, re) {
     const key = (x) => String((x && x.text) || "").split(/[|\-]/)[0].trim();
-    return (services || []).find((x) => re.test(key(x))) || null;
+    return svcNorm((services || []).find((x) => re.test(key(x))) || null);
   }
   function fmSpan(hours) {
     if (hours == null || !Number.isFinite(hours)) return "";
@@ -1173,10 +1184,11 @@
     if (s && s.included) {
       if (/standard/i.test(said)) return "Free standard seat";
       if (/\ball\b/i.test(said)) return "Free seat (all seats)";
-      if (said && !/^seat$/i.test(said)) return said;
-      return "Included with this fare";
+      if (said && !/^seat$/i.test(said) && !/applicable|included/i.test(said)) return said;
+      return "Free seat included";
     }
-    if (s && s.chargeable) return said && !/^seat$/i.test(said) ? said : "Paid seat selection";
+    if (s && s.chargeable) return "Payable, choose a seat at booking";
+    if (s && !s.saidNo && fmKnownPerks(f)) return fmKnownPerks(f).seat;
     if (s) return "Not included";
     const note = fmRemarkBits(f, /seat/i);
     if (note) return note;
@@ -1188,7 +1200,9 @@
   function fmMealText(f, svcs) {
     const s = fmBenefit(svcs, /meal/i);
     const said = String((s && s.text) || "").replace(/\|/g, " ").trim();
-    if (s && s.included) return said && !/^meal$/i.test(said) ? said : "Included with this fare";
+    if (s && s.included) return said && !/^meal$/i.test(said) && !/applicable|included/i.test(said) ? said : "Included with this fare";
+    if (s && s.chargeable) return "Payable, can be bought at booking";
+    if (s && !s.saidNo && fmKnownPerks(f)) return fmKnownPerks(f).meal;
     if (s) return "Not included";
     if (f && f.IsFreeMealAvailable === true) return "Included with this fare";
     const known = fmKnownPerks(f);
@@ -2494,7 +2508,7 @@
   // Fare comparison: one column per fare type the airline returns, with benefits underneath (only what the airline returns).
   function fareBenefits(o) {
     const key = (s) => String((s && s.text) || "").split(/[|\-]/)[0].trim();
-    const svc = (re) => (o.services || []).find((s) => re.test(key(s)));
+    const svc = (re) => svcNorm((o.services || []).find((s) => re.test(key(s))));
     const say = (s, yes, fee, no) => (!s ? null : s.included ? yes : s.chargeable ? fee : no);
     const refund = svc(/refund|cancel/i);
     const src = (state.results || []).find((r) => String(r.ResultIndex) === String(o.resultIndex)) || (o.fromSearch || o.isBase ? state.chosen : null) || {};
