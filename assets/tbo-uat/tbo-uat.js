@@ -1156,6 +1156,17 @@
     const opt = (ups || []).find((u) => String(u.resultIndex) === String(f.ResultIndex)) || (ups || []).find((u) => norm(u.fareFamily) === norm(name));
     paint(rules, (opt && opt.services) || [], false);
   }
+  // Seat and meal benefits the airline publishes for its fare families (IndiGo: goindigo.in fare pages).
+  // Used only when TBO sends no benefit details for the fare. Returns null when the fare is not known.
+  function fmKnownPerks(f) {
+    if (!f || String(airlineOf(f)).toUpperCase() !== "6E") return null;
+    const n = String(resFareName(f) || "").toLowerCase().replace(/[^a-z+]/g, "");
+    if (/stretch/.test(n)) return { seat: "Free seat of your choice", meal: "Free veg meal box and drink" };
+    if (/upfront/.test(n)) return { seat: "Free front-row seat (when available)", meal: "Free snack combo" };
+    if (/flexi|super6e/.test(n)) return { seat: "Free standard seat", meal: "Not included, can be bought at booking" };
+    if (/saver|promo|lite|regular|sale|family|student|senior|armed/.test(n)) return { seat: "Not included, can be bought at booking", meal: "Not included, can be bought at booking" };
+    return null;
+  }
   function fmSeatText(f, svcs) {
     const s = fmBenefit(svcs, /seat/i);
     const said = String((s && s.text) || "").replace(/\|/g, " ").trim();
@@ -1169,7 +1180,9 @@
     if (s) return "Not included";
     const note = fmRemarkBits(f, /seat/i);
     if (note) return note;
-    if (f && f.IsLCC) return "Not included, can be bought at booking";
+    const known = fmKnownPerks(f);
+    if (known) return known.seat;
+    if (f && f.IsLCC) return /saver|promo|lite|value|sale|regular|standard/i.test(resFareName(f)) ? "Not included, can be bought at booking" : "Not listed for this fare, ask our desk";
     return "Not listed on this fare";
   }
   function fmMealText(f, svcs) {
@@ -1178,6 +1191,8 @@
     if (s && s.included) return said && !/^meal$/i.test(said) ? said : "Included with this fare";
     if (s) return "Not included";
     if (f && f.IsFreeMealAvailable === true) return "Included with this fare";
+    const known = fmKnownPerks(f);
+    if (known) return known.meal;
     if (f && f.IsFreeMealAvailable === false) return f.IsLCC ? "Not included, can be bought at booking" : "Not included";
     const note = fmRemarkBits(f, /meal|food/i);
     if (note) return note;
