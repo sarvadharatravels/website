@@ -97,7 +97,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .film-space{height:340vh;position:relative}
 .film-label{position:fixed;left:clamp(14px,3vw,34px);top:calc(var(--bar) + 14px);z-index:30;display:flex;flex-direction:column;gap:6px;pointer-events:none;transition:opacity .4s}
 .film-label .eyebrow{text-shadow:0 1px 10px rgba(0,0,0,.65);color:#f3dfa8}
-.film-label h1{font:600 clamp(1.5rem,2.6vw,2.2rem)/1 var(--serif);color:#fffaf0;text-shadow:0 2px 18px rgba(0,0,0,.6)}
+.film-label h2{margin:0;font:600 clamp(1.5rem,2.6vw,2.2rem)/1 var(--serif);color:#fffaf0;text-shadow:0 2px 18px rgba(0,0,0,.6)}
 .crumbs{position:fixed;left:clamp(14px,3vw,34px);top:calc(var(--bar) + 78px);z-index:35}
 .back{min-height:36px;padding:0 14px;font-size:.62rem}
 .arrow{position:fixed;top:50%;z-index:36;transform:translateY(-50%);width:54px;height:54px;border-radius:50%;border:1px solid var(--line);background:rgba(18,11,13,.5);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:grid;place-items:center;text-decoration:none;color:#fff3d6;transition:transform .35s var(--ease),border-color .25s,background .25s}
@@ -194,7 +194,7 @@ footer button{min-height:44px;padding:0 24px;border-radius:40px;border:1px solid
  .arrow.prev{left:10px}.arrow.next{right:10px}
  .dots{bottom:22px;gap:7px;padding:7px 11px}
  .card form{grid-template-columns:1fr}
- .film-label h1{font-size:1.4rem}.crumbs{top:calc(var(--bar) + 70px)}
+ .film-label h2{font-size:1.4rem}.crumbs{top:calc(var(--bar) + 70px)}
  .pager{flex-direction:column;align-items:stretch}.pager .nx{align-items:flex-start}
  .hint{bottom:70px}.svc-hint{bottom:76px}.loader{bottom:120px}
  #introBrand .tg{letter-spacing:.22em;font-size:.62rem}
