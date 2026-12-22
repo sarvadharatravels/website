@@ -1034,12 +1034,20 @@
   }
   function fmRulesFor(f) {
     const k = String(f.ResultIndex || "");
-    if (!fmRuleCache[k]) fmRuleCache[k] = api("/fare-rule", { resultIndex: k }).then((r) => (r && r.ok ? fmCompactRules(r.fareRule) : null)).catch(() => null);
+    if (!fmRuleCache[k]) fmRuleCache[k] = api("/fare-rule", { resultIndex: k }).then((r) => {
+      if (r && r.ok) return fmCompactRules(r.fareRule);
+      delete fmRuleCache[k]; // never keep a failed lookup: the next open asks again
+      return { miss: true, expired: !!(r && r.traceExpired) };
+    }).catch(() => { delete fmRuleCache[k]; return { miss: true, expired: false }; });
     return fmRuleCache[k];
   }
   function fmUpsellFor(f) {
     const k = flightKey(f);
-    if (!fmUpsellCache[k]) fmUpsellCache[k] = api("/fare-upsell", { resultIndex: f.ResultIndex, baseFare: offered(f), baseFareType: (f.FareClassification && f.FareClassification.Type) || "" }).then((r) => (r && r.ok && Array.isArray(r.options) ? r.options : [])).catch(() => []);
+    if (!fmUpsellCache[k]) fmUpsellCache[k] = api("/fare-upsell", { resultIndex: f.ResultIndex, baseFare: offered(f), baseFareType: (f.FareClassification && f.FareClassification.Type) || "" }).then((r) => {
+      if (r && r.ok && Array.isArray(r.options)) return r.options;
+      delete fmUpsellCache[k];
+      return Object.assign([], { miss: true, expired: !!(r && r.traceExpired) });
+    }).catch(() => { delete fmUpsellCache[k]; return Object.assign([], { miss: true, expired: false }); });
     return fmUpsellCache[k];
   }
   function fmBenefit(services, re) {
@@ -1140,8 +1148,9 @@
     };
     paint(null, [], true);
     const token = (state.ruleToken = (state.ruleToken || 0) + 1);
-    const [rules, ups] = await Promise.all([fmRulesFor(f), fmUpsellFor(f)]);
+    const [got, ups] = await Promise.all([fmRulesFor(f), fmUpsellFor(f)]);
     if (token !== state.ruleToken) return;
+    const rules = got && got.miss ? null : got;
     const norm = (x) => String(x || "").toLowerCase().replace(/[^a-z0-9]/g, "");
     const name = (state.flags && state.flags.fareFamily) || resFareName(f);
     const opt = (ups || []).find((u) => String(u.resultIndex) === String(f.ResultIndex)) || (ups || []).find((u) => norm(u.fareFamily) === norm(name));
@@ -1160,7 +1169,7 @@
     if (s) return "Not included";
     const note = fmRemarkBits(f, /seat/i);
     if (note) return note;
-    if (f && f.IsLCC) return "Not included";
+    if (f && f.IsLCC) return "Not included, can be bought at booking";
     return "Not listed on this fare";
   }
   function fmMealText(f, svcs) {
@@ -1169,7 +1178,7 @@
     if (s && s.included) return said && !/^meal$/i.test(said) ? said : "Included with this fare";
     if (s) return "Not included";
     if (f && f.IsFreeMealAvailable === true) return "Included with this fare";
-    if (f && f.IsFreeMealAvailable === false) return "Not included";
+    if (f && f.IsFreeMealAvailable === false) return f.IsLCC ? "Not included, can be bought at booking" : "Not included";
     const note = fmRemarkBits(f, /meal|food/i);
     if (note) return note;
     return "Not listed on this fare";
@@ -1194,20 +1203,43 @@
       || (base && String(f.ResultIndex) === String(base.ResultIndex) ? list.find((u) => u.isBase) : null)
       || null;
   }
+  function fmShowNote(kind, g) {
+    const n = $("fmNote");
+    if (!n) return;
+    if (!kind) { n.hidden = true; n.innerHTML = ""; return; }
+    const expired = kind === "expired";
+    n.innerHTML = '<span>' + (expired
+      ? "These fares were found more than 15 minutes ago, so the airline has stopped sharing their charges. Refresh to see the latest fares, cancellation and date-change charges."
+      : "The airline's cancellation and date-change charges didn't load just now.") +
+      '</span><button type="button" class="cta" id="fmNoteBtn">' + (expired ? "Refresh fares" : "Try again") + "</button>";
+    n.hidden = false;
+    $("fmNoteBtn").addEventListener("click", () => {
+      if (expired) { closeFareModal(); refreshExpiredSearch(); return; }
+      fmShowNote(null);
+      g.forEach((f, k) => { const col = $("fmCols").children[k]; const rows = col ? col.querySelectorAll(".fm-row") : []; [3, 7].forEach((i) => { if (rows[i]) rows[i].textContent = "Checking…"; }); });
+      fmFillDetails(g);
+    });
+  }
   async function fmFillDetails(g) {
     const upsellP = fmUpsellFor(g[0]);
+    let miss = null;
     await Promise.all(g.map(async (f, k) => {
-      const [rules, ups] = await Promise.all([fmRulesFor(f), upsellP]);
+      const [got, ups] = await Promise.all([fmRulesFor(f), upsellP]);
       if (state.fmOpenGroup !== g) return;
+      const lost = got && got.miss ? got : (ups && ups.miss ? ups : null);
+      if (lost) miss = miss === "expired" || lost.expired ? "expired" : "failed";
+      const rules = got && got.miss ? null : got;
       const opt = fmUpsellMatch(f, ups, g[0]);
       const svcs = (opt && opt.services) || [];
       const col = $("fmCols").children[k];
       if (!col) return;
       const rows = col.querySelectorAll(".fm-row");
-      const vals = [fmCancelText(f, rules), fmChangeText(f, rules, svcs), fmSeatText(f, svcs), fmMealText(f, svcs)];
+      const pending = "Not loaded, see the note above";
+      const vals = [got && got.miss ? pending : fmCancelText(f, rules), got && got.miss ? pending : fmChangeText(f, rules, svcs), fmSeatText(f, svcs), fmMealText(f, svcs)];
       [2, 3, 4, 5].forEach((i, n) => { if (rows[i]) rows[i].textContent = vals[n]; });
-      if (rows[7]) rows[7].textContent = (rules && rules.basis && rules.basis.length) ? rules.basis.join(", ") : "Not listed";
+      if (rows[7]) rows[7].textContent = (rules && rules.basis && rules.basis.length) ? rules.basis.join(", ") : (got && got.miss ? pending : "Not listed");
     }));
+    if (state.fmOpenGroup === g) fmShowNote(miss, g);
     fmSyncRowHeights();
   }
   function fmSyncRowHeights() {
@@ -1235,6 +1267,7 @@
       fmValues(f).map((v) => '<div class="fm-row">' + esc(v) + "</div>").join("") +
       '<div class="fm-foot"><button type="button" class="cta" data-fmpick="' + k + '">Book now</button></div></div>').join("");
     $("fareModal").hidden = false;
+    fmShowNote(null);
     fmSyncRowHeights();
     fmFillDetails(g);
     const col = $("fmCols").children[sel];
