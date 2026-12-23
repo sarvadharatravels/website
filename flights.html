@@ -17,8 +17,10 @@
   <meta name="theme-color" content="#7A1F2B" />
   <meta name="tbo-api" content="https://sarvadhara-tbo-uat.sarvadhara.workers.dev/api" />
   <link rel="icon" href="https://sarvadharatravels.in/favicon.ico" />
-  <link rel="stylesheet" href="assets/tbo-uat/tbo-uat.css?v=immersive2" />
-  <link rel="stylesheet" href="assets/tbo-uat/immersive-scenes.css?v=1" />
+  <link rel="stylesheet" href="assets/tbo-uat/tbo-uat.css?v=immersive3" />
+  <!-- Background photos (450 KB) load after the page is shown, so the search form appears at once -->
+  <link rel="preload" as="style" href="assets/tbo-uat/immersive-scenes.css?v=1" onload="this.onload=null;this.rel='stylesheet'" />
+  <noscript><link rel="stylesheet" href="assets/tbo-uat/immersive-scenes.css?v=1" /></noscript>
 </head>
 <body>
   <a class="skip" href="#main">Skip to booking</a>
@@ -269,6 +271,10 @@
       <p class="form-err" id="confirmErr" aria-live="polite"></p>
     </section>
   </main>
+  <footer class="site-credit">
+    <p>Sarvadhara Travels · <a href="tel:+919940299543">+91 99402 99543</a> · <a href="mailto:info@sarvadharatravels.in">info@sarvadharatravels.in</a> · <a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a></p>
+    <p>Website designed by <a href="https://web.sarvadharasai.in/" rel="noopener">SarvadharaSai</a>, a group of SarvadharaSai Enterprises.</p>
+  </footer>
 
   <div class="loading" id="loading" hidden>
     <figure class="guide" id="loadingGuide">
@@ -347,7 +353,7 @@
   </div>
   <div class="exit-veil" id="exitVeil" hidden></div>
   <script src="assets/airports.js?v=13"></script>
-  <script src="assets/tbo-uat/tbo-uat.js?v=immersive2"></script>
+  <script src="assets/tbo-uat/tbo-uat.js?v=immersive3"></script>
   <script src="assets/sv-insights.js?v=1128p"></script>
   <script>
   (function () {
