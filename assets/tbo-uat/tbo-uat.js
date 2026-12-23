@@ -1030,7 +1030,7 @@
     const row = (a, b) => '<div class="pay-row"><span>' + a + "</span><span>" + b + "</span></div>";
     if (g.ok) return '<section class="pay-summary">' + row("Total Amount paid", inr(g.paid)) + "</section>";
     return '<section class="pay-summary">' + row("Amount paid", inr(g.paid)) + row("Amount for the bookings that went through", inr(g.bookedAmount || 0)) +
-      '<div class="pay-total"><span>Refund due to you</span><strong>' + inr(g.refundDue || 0) + '</strong></div><p class="small">The refund goes back to the same payment method. Our team has been told.</p></section>';
+      '<div class="pay-total"><span>Refund due to you</span><strong>' + inr(g.refundDue || 0) + '</strong></div><p class="small">Our team has been told. We will confirm the refund for the part that was not booked with you; it goes back to the same payment method.</p></section>';
   }
   function groupPlanHtml() {
     if (!isGroup()) return "";
@@ -2146,8 +2146,32 @@
     if (btn) btn.disabled = false;
     window.print();
   }
+  /* ---------- E-ticket (screen, print and PDF use this one layout; design: approved A4 sample) ---------- */
+  const TICKET_LOGO = EMBLEM.replace(/tbo-uat\/emblem\.png.*$/, "img/logo-ticket.png");
+  function paxTypeName(p) { const t = Number(p?.PaxType); return t === 2 ? "Child" : t === 3 ? "Infant" : t === 1 ? "Adult" : "Not supplied"; }
+  function minutesBetween(a, b) {
+    const pa = whenParts(a), pb = whenParts(b);
+    if (!pa || !pb) return 0;
+    const t = (p) => Date.UTC(p.y, p.mo - 1, p.d, Number(p.hm.slice(0, 2)), Number(p.hm.slice(3, 5)));
+    return Math.round((t(pb) - t(pa)) / 60000);
+  }
+  function etPlace(n) {
+    const code = airportCode(n), city = n?.Airport?.CityName || n?.CityName || "";
+    return { code, city: city && city !== code ? city : "", airport: n?.Airport?.AirportName || n?.AirportName || "", terminal: n?.Airport?.Terminal || n?.Terminal || "" };
+  }
+  function etDate(v) { const p = whenParts(v); return p ? (prettyWhen(p) + " " + p.y).toUpperCase() : ""; }
+  // Seat, meal and extra baggage the airline confirmed on each passenger (never what was only requested).
+  function etServices(p) {
+    const list = (v) => (Array.isArray(v) ? v : v ? [v] : []).filter((x) => x && typeof x === "object");
+    const route = (x) => [x.Origin, x.Destination].filter(Boolean).join("–");
+    const seats = list(p.SeatDynamic).concat(list(p.Seat)).map((x) => [x.SeatNo || x.Code, route(x)].filter(Boolean).join(" ")).filter((x) => x && !/^NoSeat/i.test(x));
+    const meals = list(p.MealDynamic).concat(list(p.Meal)).map((x) => x.AirlineDescription || x.Description || MEAL_NAMES[x.Code] || x.Code).filter((x) => x && !/^NoMeal/i.test(x));
+    const bags = list(p.Baggage).map((x) => (x.Weight ? "+" + x.Weight + " kg" : "") + (route(x) ? " " + route(x) : "")).filter((x) => x.trim());
+    return { seat: seats.join(", "), meal: meals.join(", "), bag: bags.join(", ") };
+  }
   function renderPass() {
     $("printTicket").hidden = true;
+    if ($("downloadTicket")) $("downloadTicket").hidden = true;
     if (state.group) return renderGroupPass();
     const b = state.booking || {}, itin = ticketItinerary(b), passengers = itin.Passenger || itin.Passengers || [];
     const pax = Array.isArray(passengers) ? passengers.filter(p => p && typeof p === "object") : [];
@@ -2158,22 +2182,119 @@
     const printable = issued && confirmed && pax.length > 0 && pax.every(p => !!ticketNumber(p)) && segs.length > 0;
     $("confirmTitle").textContent = printable ? "Your e-ticket is ready" : confirmed ? "Booking confirmed · ticket details pending" : "Booking status · awaiting confirmation";
     $("sarathiFarewell").hidden = !printable;
-    const label = (v) => esc(v || "Not supplied");
-    const place = (n) => [airportCode(n), n?.Airport?.AirportName || n?.AirportName || cityName(n), (n?.Airport?.Terminal || n?.Terminal) ? "Terminal " + (n.Airport?.Terminal || n.Terminal) : ""].filter(Boolean).map(esc).join(" · ") || "Not supplied";
-    const segHtml=segs.map(g=>`<div class="ticket-segment"><div>${alogo(g.Airline?.AirlineCode, "", g.Airline?.AirlineName || "")}<b>${esc(g.Airline?.AirlineName || "")} ${esc(g.Airline?.AirlineCode || "")} ${esc(g.Airline?.FlightNumber || "")}</b><small>${g.Airline?.OperatingCarrier ? "Operated by "+esc(g.Airline.OperatingCarrier):""}</small></div><div><span>Departure</span><b>${label(ticketTime(depT(g)))}</b><small>${place(g.Origin)}</small></div><div><span>Arrival</span><b>${label(ticketTime(arrT(g)))}</b><small>${place(g.Destination)}</small></div><div><span>Baggage</span><small>Cabin: ${label(g.CabinBaggage)}<br>Check-in: ${label(g.Baggage)}</small>${g.AirlinePNR ? '<small>Airline PNR: '+esc(g.AirlinePNR)+'</small>':""}</div></div>`).join("");
-    const paxHtml=pax.map(p=>`<tr><td>${esc([p.Title,p.FirstName,p.LastName].filter(Boolean).join(" ") || p.Name || "Not supplied")}</td><td>${label(ticketNumber(p))}</td><td>${label(p.FFNumber || p.FrequentFlyerNumber)}</td></tr>`).join("");
-    const notes = pax.flatMap(p => [p.SeatDynamic,p.MealDynamic,p.Baggage,p.SSR].filter(Array.isArray).flat().map(x => [x?.Origin,x?.Destination,x?.Code,x?.SeatNo,x?.AirlineDescription,x?.Weight!=null?x.Weight+" kg":null].filter(Boolean).join(" ")).filter(Boolean).map(x=>[p.FirstName,p.LastName,x].filter(Boolean).join(" · ")));
+    const NS = "Not supplied";
+    const v = (x) => esc(x || NS);
+    const q = state.quote || state.chosen || {};
+    const cls = [CABIN_NAME[cabinOf(q)] || "", resFareName(q) !== "Standard" ? resFareName(q) : ""].filter(Boolean).join(" / ");
+    const issuedOn = itin.InvoiceCreatedOn || pax.map((p) => p?.Ticket?.IssueDate).find(Boolean) || "";
+    // Route banner: one per direction (onward / return)
+    const trips = {};
+    segs.forEach((g) => { const t = Number(g.TripIndicator || 1); (trips[t] = trips[t] || []).push(g); });
+    const banner = Object.keys(trips).sort().map((t) => {
+      const list = trips[t], a = list[0], z = list[list.length - 1], o = etPlace(a.Origin), d = etPlace(z.Destination);
+      const mins = list.length === 1 ? Number(a.Duration || 0) : Number(z.AccumulatedDuration || 0);
+      const airlines = [...new Set(list.map((g) => g.Airline?.AirlineName).filter(Boolean))].join(" · ");
+      const codes = list.map((g) => ((g.Airline?.AirlineCode || "") + " " + (g.Airline?.FlightNumber || "")).trim()).join(" · ");
+      const stops = list.length - 1;
+      return `<div class="et-route"><div class="et-end"><small>DEPARTURE</small><b>${v(o.code)}</b><span>${esc(o.city)}</span></div>
+        <div class="et-mid"><strong>${esc(airlines.toUpperCase())}</strong><div class="et-arrow"><i class="et-line"></i>${alogo(a.Airline?.AirlineCode, "et-logo", a.Airline?.AirlineName || "")}<i class="et-line"></i><svg class="et-head-arrow" width="9" height="10" viewBox="0 0 9 10" aria-hidden="true"><path d="M0 0L9 5L0 10Z" fill="#b8913f"/></svg></div>
+        <span>${esc(codes)} | ${stops ? stops + " stop" + (stops > 1 ? "s" : "") : "Non-stop"}${mins ? " | " + esc(durationText(mins)) : ""}</span></div>
+        <div class="et-end et-right"><small>ARRIVAL</small><b>${v(d.code)}</b><span>${esc(d.city)}</span></div></div>`;
+    }).join("");
+    const paxRows = pax.map((p) => `<tr><td data-l="Passenger"><b>${v([p.Title, p.FirstName, p.LastName].filter(Boolean).join(" ").toUpperCase() || p.Name)}</b></td><td data-l="Type">${esc(paxTypeName(p))}</td><td data-l="E-ticket number"><b>${v(ticketNumber(p))}</b></td><td data-l="Frequent flyer">${esc(p.FFNumber || p.FrequentFlyerNumber || "—")}</td></tr>`).join("");
+    const legs = segs.map((g, k) => {
+      const o = etPlace(g.Origin), d = etPlace(g.Destination);
+      const next = segs[k + 1];
+      const lay = next && Number(next.TripIndicator || 1) === Number(g.TripIndicator || 1) ? minutesBetween(arrT(g), depT(next)) : 0;
+      const op = g.Airline?.OperatingCarrier && g.Airline.OperatingCarrier !== g.Airline.AirlineCode ? `<small>Operated by ${esc(g.Airline.OperatingCarrier)}</small>` : "";
+      return `<div class="et-day"><span>${esc(etDate(depT(g)))}</span><span>Local airport times</span></div>
+      <div class="et-leg"><div><b class="et-time">${esc(hhmm(depT(g)) || NS)}</b><strong>${esc(o.city || o.code)}${o.city ? " (" + esc(o.code) + ")" : ""}</strong><small>${esc(o.airport)}</small><small>${o.terminal ? "Terminal " + esc(o.terminal) : ""}</small></div>
+        <div class="et-legmid">${alogo(g.Airline?.AirlineCode, "et-logo", g.Airline?.AirlineName || "")}<b>${esc(((g.Airline?.AirlineCode || "") + " " + (g.Airline?.FlightNumber || "")).trim())}</b><small>${esc(g.Airline?.AirlineName || "")}</small>${op}<small>${esc(CABIN_NAME[cabinOf(q)] || "")}${g.Duration ? " · " + esc(durationText(g.Duration)) : ""}</small>${g.AirlinePNR ? `<small>Airline PNR: ${esc(g.AirlinePNR)}</small>` : ""}</div>
+        <div class="et-right"><b class="et-time">${esc(hhmm(arrT(g)) || NS)}</b><strong>${esc(d.city || d.code)}${d.city ? " (" + esc(d.code) + ")" : ""}</strong><small>${esc(d.airport)}</small><small>${d.terminal ? "Terminal " + esc(d.terminal) : ""}</small></div></div>
+      ${lay > 0 ? `<p class="et-layover">Change of flight at ${esc(d.city || d.code)} · ${esc(durationText(lay))} connection</p>` : ""}`;
+    }).join("");
+    const bag0 = segs[0] || {};
+    const svcRows = pax.map((p) => { const sv = etServices(p); return `<tr><td data-l="Passenger">${v([p.FirstName, p.LastName].filter(Boolean).join(" ").toUpperCase() || p.Name)}</td><td data-l="Cabin bag">${v(bag0.CabinBaggage)}</td><td data-l="Check-in bag">${v(bag0.Baggage)}${sv.bag ? "<br><small>Extra: " + esc(sv.bag) + "</small>" : ""}</td><td data-l="Seat">${esc(sv.seat || "Not selected")}</td><td data-l="Meal">${esc(sv.meal || "Not selected")}</td></tr>`; }).join("");
     let requests = []; try { requests = ssrSummaryLines(); } catch {}
-    $("boardPass").innerHTML = `<article class="issued-ticket"><header class="ticket-brand">${SEAL("sv-seal--pass")}<div><h3>Sarvadhara Travels</h3><p>A unit of SarvadharaSai Enterprises</p><small>info@sarvadharatravels.in · +91 99402 99543</small></div><div class="ticket-reference"><strong>${printable ? "E-TICKET" : "BOOKING SUMMARY"}</strong><p>PNR: ${label(pnr)}</p><small>Booking ID: ${label(id)}</small></div></header>
-      <p class="ticket-status">${printable ? "Ticket issued" : confirmed ? "Booking confirmed · complete ticket details not yet verified" : "Booking confirmation pending"}</p>
-      <h4>Passenger details</h4>${paxHtml ? '<div class="ticket-table-wrap"><table><thead><tr><th>Passenger</th><th>E-ticket number</th><th>Frequent flyer</th></tr></thead><tbody>'+paxHtml+'</tbody></table></div>' : '<p>Passenger details are awaiting the airline response.</p>'}
-      <h4>Flight itinerary</h4>${segHtml || '<p>Flight details are awaiting the airline response. Refresh booking details.</p>'}
-      ${notes.length ? '<h4>Airline-supplied ancillary details</h4><ul>'+notes.map(v=>'<li>'+esc(v)+'</li>').join("")+'</ul>' : ""}
-      ${requests.length ? '<h4>Requested extras (confirmation subject to airline)</h4><ul>'+requests.map(v=>'<li>'+esc(v)+'</li>').join("")+'</ul>' : ""}
-      ${state.ssrDenied ? '<p>Some requests were not confirmed by the airline. '+esc(state.ssrMessage||"")+'</p>' : ""}
-      ${ticketBreakdown()}<p class="ticket-info">Carry valid identification. Confirm check-in, baggage and airport requirements with your airline. This itinerary is not a boarding pass.</p></article>`;
+    const payMethod = state.payMethod === "upi_qr" ? "UPI QR" : state.paidAmount != null ? "Razorpay" : "";
+    $("boardPass").innerHTML = `<article class="issued-ticket et">
+      <header class="et-head"><img class="et-brandlogo" src="${esc(TICKET_LOGO)}" alt="Sarvadhara Travels" width="96" height="96" />
+        <div class="et-brand"><h3>SARVADHARA TRAVELS</h3><p>A unit of SarvadharaSai Enterprises</p><p>info@sarvadharatravels.in</p><p>+91 99402 99543</p></div>
+        <div class="et-ref"><strong>${printable ? "E-TICKET" : "BOOKING SUMMARY"}</strong><small>Booking reference / PNR</small><b>${v(pnr)}</b><em>${printable ? "TICKET ISSUED" : confirmed ? "TICKET DETAILS PENDING" : "CONFIRMATION PENDING"}</em></div></header>
+      <div class="et-bar"><span>${printable ? "Confirmed" : confirmed ? "Booking confirmed · complete ticket details not yet verified" : "Booking confirmation pending"}</span><span>${issuedOn && whenParts(issuedOn) ? "Issued: " + esc(prettyWhen(whenParts(issuedOn)) + " " + whenParts(issuedOn).y) : ""}</span></div>
+      ${banner}
+      <section class="et-sec"><h4>Passenger details</h4>
+        ${paxRows ? `<div class="ticket-table-wrap"><table class="et-table"><thead><tr><th>Passenger name</th><th>Passenger type</th><th>E-ticket number</th><th>Frequent flyer</th></tr></thead><tbody>${paxRows}</tbody></table></div>` : "<p>Passenger details are awaiting the airline response.</p>"}
+        <div class="et-facts"><div><small>BOOKING REFERENCE / PNR</small><b>${v(pnr)}</b></div><div><small>BOOKING ID</small><b>${v(id)}</b></div><div><small>CLASS / FARE FAMILY</small><b>${v(cls)}</b></div></div></section>
+      <section class="et-sec"><h4>Flight itinerary</h4>${legs || "<p>Flight details are awaiting the airline response. Refresh booking details.</p>"}</section>
+      <section class="et-sec"><h4>Baggage and additional services</h4>
+        ${svcRows ? `<div class="ticket-table-wrap"><table class="et-table"><thead><tr><th>Passenger</th><th>Cabin bag</th><th>Check-in bag</th><th>Seat</th><th>Meal</th></tr></thead><tbody>${svcRows}</tbody></table></div>` : ""}
+        <p class="et-note">Baggage shown is per passenger for the first flight; check each airline's allowance for connecting flights.</p>
+        ${requests.length ? '<p class="et-note"><b>Requested extras (confirmation subject to airline):</b> ' + requests.map(esc).join("; ") + "</p>" : ""}
+        ${state.ssrDenied ? '<p class="et-note">Some requests were not confirmed by the airline. ' + esc(state.ssrMessage || "") + "</p>" : ""}</section>
+      <div class="et-cols"><section class="et-sec"><h4>Travel information</h4><ul class="et-info">
+        <li>Carry a valid government-issued photo ID.</li><li>Complete airline check-in before departure.</li>
+        <li>Baggage, changes and cancellation are subject to the fare rules and airline conditions.</li>
+        <li>For international travel, check passport, visa and transit requirements.</li><li>This e-ticket is not a boarding pass.</li></ul></section>
+        <section class="et-sec">${ticketBreakdown()}${payMethod ? `<p class="et-note">Payment method: ${esc(payMethod)}</p>` : ""}</section></div>
+      <footer class="et-foot"><p><b>Booking support: +91 99402 99543 | info@sarvadharatravels.in</b></p>
+        <p>Sarvadhara Travels acts as a booking agent. Terms: sarvadharatravels.in/terms.html</p>
+        <p>sarvadharatravels.in · Website designed by SarvadharaSai, a group of SarvadharaSai Enterprises.</p></footer></article>`;
     $("printTicket").hidden = !printable;
+    if ($("downloadTicket")) $("downloadTicket").hidden = !printable;
     $("releaseBtn").hidden = true;
+  }
+  // Download a real PDF file of the same ticket (A4), made in the browser from the ticket shown on screen.
+  function loadScriptOnce(src) {
+    return new Promise((res, rej) => {
+      if (document.querySelector('script[data-src="' + src + '"]')) return res();
+      const sc = document.createElement("script"); sc.src = src; sc.dataset.src = src; sc.onload = res; sc.onerror = () => rej(new Error("load"));
+      document.head.appendChild(sc);
+    });
+  }
+  async function downloadTicketPdf() {
+    const btn = $("downloadTicket"), src = document.querySelector("#boardPass .et");
+    if (!src) return;
+    const base = EMBLEM.replace(/tbo-uat\/emblem\.png.*$/, "vendor/");
+    if (btn) { btn.disabled = true; btn.textContent = "Preparing PDF…"; }
+    const holder = document.createElement("div");
+    try {
+      await loadScriptOnce(base + "html2canvas.min.js");
+      await loadScriptOnce(base + "jspdf.umd.min.js");
+      holder.className = "et-pdf-holder";
+      const clone = src.cloneNode(true);
+      holder.appendChild(clone);
+      document.body.appendChild(holder);
+      const imgs = Array.from(clone.querySelectorAll("img"));
+      await Promise.race([Promise.all(imgs.map((im) => im.complete ? 0 : new Promise((r) => { im.onload = im.onerror = r; }))), new Promise((r) => setTimeout(r, 3000))]);
+      const scale = 2;
+      const canvas = await window.html2canvas(clone, { scale, useCORS: true, backgroundColor: "#ffffff", logging: false, windowWidth: 794 });
+      const { jsPDF } = window.jspdf;
+      const pdf = new jsPDF({ unit: "pt", format: "a4", compress: true });
+      const pw = pdf.internal.pageSize.getWidth(), ph = pdf.internal.pageSize.getHeight(), margin = 24;
+      const usable = pw - margin * 2, k = usable / canvas.width, pageH = Math.floor((ph - margin * 2) / k);
+      // Page breaks only between sections, never through a table row
+      const top0 = clone.getBoundingClientRect().top;
+      const cuts = Array.from(clone.querySelectorAll(".et-head,.et-bar,.et-route,.et-sec h4,.et-table tr,.et-day,.et-leg,.et-layover,.et-cols,.et-foot")).map((el) => Math.round((el.getBoundingClientRect().top - top0) * scale)).filter((y) => y > 0).sort((a, b) => a - b);
+      let y = 0, page = 0;
+      while (y < canvas.height - 2) {
+        let end = Math.min(canvas.height, y + pageH);
+        if (end < canvas.height) { const c = cuts.filter((t) => t > y + pageH * 0.4 && t <= end).pop(); if (c) end = c; }
+        const part = document.createElement("canvas"); part.width = canvas.width; part.height = end - y;
+        part.getContext("2d").drawImage(canvas, 0, y, canvas.width, end - y, 0, 0, canvas.width, end - y);
+        if (page) pdf.addPage();
+        pdf.addImage(part.toDataURL("image/jpeg", 0.92), "JPEG", margin, margin, usable, (end - y) * k);
+        y = end; page++;
+      }
+      const n = pdf.getNumberOfPages();
+      for (let i = 1; i <= n; i++) { pdf.setPage(i); pdf.setFontSize(8); pdf.setTextColor(120); pdf.text(i + " / " + n, pw - margin, ph - 10, { align: "right" }); }
+      pdf.save("Sarvadhara-eTicket-" + String(state.pnr || "booking").replace(/[^A-Za-z0-9]/g, "") + ".pdf");
+    } catch (e) {
+      $("confirmErr").textContent = "The PDF could not be made on this device. Use Print / save as PDF instead, or WhatsApp +91 99402 99543 for a copy.";
+    } finally {
+      holder.remove();
+      if (btn) { btn.disabled = false; btn.textContent = "Download PDF"; }
+    }
   }
 
   /* ---------- Sarathi ---------- */
@@ -3197,7 +3318,7 @@
       if (!res.ok) {
         showStep("pay");
         $("payPanel").innerHTML = '<div class="pay-step"><p class="form-err"><strong>' + esc(res.error || "The booking could not be completed.") + '</strong></p>' + amountsHtml(res) + '<p class="lead">Our team has been told and will contact you. WhatsApp +91 99402 99543 or email info@sarvadharatravels.in.</p></div>';
-        sarathiSay("I am sorry, the airline did not confirm this booking. Your payment will be refunded in full; our team will contact you.");
+        sarathiSay("I am sorry, the airline did not confirm this booking. Please do not pay again. Our team will check the payment and the booking with the airline and contact you about the refund.");
         return;
       }
       state.ticketed = res.ticketed;
@@ -3213,7 +3334,7 @@
       $("boardPass")?.classList.add("is-reveal");
       if (state.ticketed === true) celebrate();
       if (state.pnr && state.bookingId) $("detailsBtn").click();
-      sarathiSay(`Your journey is confirmed! Wishing you a wonderful trip. PNR ${res.pnr || "pending"} and Booking ID ${res.bookingId || "pending"}.`);
+      sarathiSay(state.ticketed === true ? `Your ticket is issued! Wishing you a wonderful trip. PNR ${res.pnr || "pending"} and Booking ID ${res.bookingId || "pending"}.` : `Your booking is recorded (PNR ${res.pnr || "pending"}). The airline has not confirmed the ticket number yet, so please do not pay again. Use Refresh booking details in a few minutes, or WhatsApp +91 99402 99543.`);
     } catch (err) {
       hideLoading();
       $("reviewErr").textContent = err.message || "Booking failed.";
@@ -3668,6 +3789,7 @@
       showStep(step);
     });
     $("printTicket").addEventListener("click", printTicketWhenReady);
+    $("downloadTicket")?.addEventListener("click", downloadTicketPdf);
     $("detailsBtn").addEventListener("click", async () => {
       showLoading("Refreshing booking details…");
       try {

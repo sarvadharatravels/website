@@ -1,0 +1,93 @@
+<!doctype html>
+<!--
+  Sarvadhara Travels — customer e-ticket email (same design as the on-screen / PDF e-ticket).
+  For the booking server (Cloudflare Worker) to fill in and send ONCE, only after the ticket is
+  really issued (every passenger has a ticket number from TBO). Not used by the website itself.
+
+  Subject:  Your e-ticket – {{ROUTE}} {{DEPART_DATE}} – PNR {{PNR}}
+  Attach:   the PDF of the same ticket, or a secure Manage Booking link (never a link that works with the PNR alone).
+
+  Placeholders: {{...}} are single values (HTML-escape them). Repeat the blocks between
+  <!-- PASSENGER_ROW -->, <!-- SEGMENT --> and <!-- SERVICE_ROW --> once per passenger / flight.
+  Payment rows: show K3/GST, extras and convenience fee only when they were really charged; the rows must add up to TOTAL_PAID.
+  Never write "Not supplied" values as if they were real; leave the airline's missing facts as "Not supplied".
+-->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Your e-ticket – PNR {{PNR}}</title></head>
+<body style="margin:0;padding:0;background:#f4f1ec;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f1ec;"><tr><td align="center" style="padding:20px 10px;">
+<table role="presentation" width="640" cellpadding="0" cellspacing="0" style="width:100%;max-width:640px;background:#ffffff;border-radius:8px;font-family:Arial,Helvetica,sans-serif;color:#1d1a1c;font-size:14px;line-height:1.45;">
+  <!-- Header -->
+  <tr><td style="padding:24px 26px 14px;border-bottom:2px solid #b8913f;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+      <td width="84" valign="top"><img src="https://sarvadharatravels.in/assets/img/logo-ticket.png" width="76" height="76" alt="Sarvadhara Travels" style="display:block;border-radius:4px;"></td>
+      <td valign="top" style="font-size:12px;color:#333;">
+        <div style="font-size:17px;font-weight:bold;color:#7a1f2b;letter-spacing:.5px;">SARVADHARA TRAVELS</div>
+        A unit of SarvadharaSai Enterprises<br>info@sarvadharatravels.in<br>+91 99402 99543</td>
+      <td valign="top" align="right">
+        <div style="font-size:20px;font-weight:bold;color:#7a1f2b;">E-TICKET</div>
+        <div style="font-size:11px;color:#555;margin-top:6px;">Booking reference / PNR</div>
+        <div style="font-size:20px;font-weight:bold;letter-spacing:1px;">{{PNR}}</div>
+        <div style="font-size:10px;font-weight:bold;color:#7a1f2b;">TICKET ISSUED</div></td>
+    </tr></table></td></tr>
+  <!-- Greeting -->
+  <tr><td style="padding:16px 26px 4px;">Dear {{LEAD_PASSENGER}},<br>Your ticket is issued. Your e-ticket is attached as a PDF and the details are below. Wishing you a wonderful trip.</td></tr>
+  <!-- Route -->
+  <tr><td style="padding:12px 26px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e4dccf;border-radius:10px;"><tr>
+      <td style="padding:14px 16px;" valign="middle"><div style="font-size:10px;font-weight:bold;color:#555;letter-spacing:1px;">DEPARTURE</div><div style="font-size:28px;font-weight:bold;">{{FROM_CODE}}</div><div style="font-size:12px;color:#555;">{{FROM_CITY}}</div></td>
+      <td align="center" valign="middle" style="padding:14px 6px;"><div style="font-size:12px;font-weight:bold;color:#7a1f2b;">{{AIRLINE_NAME}}</div>
+        <img src="{{AIRLINE_LOGO_URL}}" width="32" height="32" alt="{{AIRLINE_NAME}} logo" style="display:inline-block;margin:6px 0;">
+        <div style="font-size:11px;color:#555;">{{FLIGHT_NUMBERS}} | {{STOPS}} | {{DURATION}}</div></td>
+      <td align="right" style="padding:14px 16px;" valign="middle"><div style="font-size:10px;font-weight:bold;color:#555;letter-spacing:1px;">ARRIVAL</div><div style="font-size:28px;font-weight:bold;">{{TO_CODE}}</div><div style="font-size:12px;color:#555;">{{TO_CITY}}</div></td>
+    </tr></table></td></tr>
+  <!-- Passengers -->
+  <tr><td style="padding:8px 26px 0;"><div style="font-size:15px;font-weight:bold;color:#7a1f2b;border-bottom:1px solid #e4dccf;padding-bottom:6px;">Passenger details</div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:13px;">
+      <tr style="font-size:10px;font-weight:bold;color:#555;letter-spacing:1px;"><td style="padding:7px 0;border-bottom:1px solid #e4dccf;">PASSENGER NAME</td><td style="border-bottom:1px solid #e4dccf;">TYPE</td><td style="border-bottom:1px solid #e4dccf;">E-TICKET NUMBER</td></tr>
+      <!-- PASSENGER_ROW -->
+      <tr><td style="padding:7px 0;border-bottom:1px solid #e4dccf;font-weight:bold;">{{PAX_NAME}}</td><td style="border-bottom:1px solid #e4dccf;">{{PAX_TYPE}}</td><td style="border-bottom:1px solid #e4dccf;font-weight:bold;">{{PAX_TICKET_NUMBER}}</td></tr>
+      <!-- /PASSENGER_ROW -->
+    </table>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:13px;margin-top:8px;"><tr>
+      <td><span style="font-size:10px;font-weight:bold;color:#555;">BOOKING ID</span><br><b>{{BOOKING_ID}}</b></td>
+      <td><span style="font-size:10px;font-weight:bold;color:#555;">CLASS / FARE FAMILY</span><br><b>{{CLASS_FARE_FAMILY}}</b></td></tr></table></td></tr>
+  <!-- Itinerary -->
+  <tr><td style="padding:14px 26px 0;"><div style="font-size:15px;font-weight:bold;color:#7a1f2b;border-bottom:1px solid #e4dccf;padding-bottom:6px;">Flight itinerary</div>
+    <!-- SEGMENT -->
+    <div style="font-size:11px;font-weight:bold;color:#555;margin:10px 0 4px;">{{SEG_DATE}} · local airport times</div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e4dccf;border-radius:10px;font-size:12px;"><tr>
+      <td style="padding:12px 14px;" valign="top"><div style="font-size:22px;font-weight:bold;">{{SEG_DEP_TIME}}</div><b>{{SEG_FROM}}</b><br><span style="color:#555;">{{SEG_FROM_AIRPORT}}<br>{{SEG_FROM_TERMINAL}}</span></td>
+      <td align="center" valign="top" style="padding:12px 6px;"><img src="{{SEG_AIRLINE_LOGO_URL}}" width="28" height="28" alt="{{SEG_AIRLINE_NAME}} logo"><br><b style="color:#7a1f2b;">{{SEG_FLIGHT_NUMBER}}</b><br><span style="color:#555;">{{SEG_AIRLINE_NAME}}<br>{{SEG_CABIN}}<br>Airline PNR: {{SEG_AIRLINE_PNR}}</span></td>
+      <td align="right" valign="top" style="padding:12px 14px;"><div style="font-size:22px;font-weight:bold;">{{SEG_ARR_TIME}}</div><b>{{SEG_TO}}</b><br><span style="color:#555;">{{SEG_TO_AIRPORT}}<br>{{SEG_TO_TERMINAL}}</span></td>
+    </tr></table>
+    <!-- /SEGMENT -->
+  </td></tr>
+  <!-- Baggage & services -->
+  <tr><td style="padding:14px 26px 0;"><div style="font-size:15px;font-weight:bold;color:#7a1f2b;border-bottom:1px solid #e4dccf;padding-bottom:6px;">Baggage and additional services</div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:12.5px;">
+      <tr style="font-size:10px;font-weight:bold;color:#555;"><td style="padding:7px 0;border-bottom:1px solid #e4dccf;">PASSENGER</td><td style="border-bottom:1px solid #e4dccf;">CABIN</td><td style="border-bottom:1px solid #e4dccf;">CHECK-IN</td><td style="border-bottom:1px solid #e4dccf;">SEAT</td><td style="border-bottom:1px solid #e4dccf;">MEAL</td></tr>
+      <!-- SERVICE_ROW -->
+      <tr><td style="padding:7px 0;border-bottom:1px solid #e4dccf;">{{PAX_NAME}}</td><td style="border-bottom:1px solid #e4dccf;">{{CABIN_BAG}}</td><td style="border-bottom:1px solid #e4dccf;">{{CHECKIN_BAG}}</td><td style="border-bottom:1px solid #e4dccf;">{{SEAT_OR_NOT_SELECTED}}</td><td style="border-bottom:1px solid #e4dccf;">{{MEAL_OR_NOT_SELECTED}}</td></tr>
+      <!-- /SERVICE_ROW -->
+    </table></td></tr>
+  <!-- Payment -->
+  <tr><td style="padding:14px 26px 0;"><div style="font-size:15px;font-weight:bold;color:#7a1f2b;border-bottom:1px solid #e4dccf;padding-bottom:6px;">Payment details</div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:13px;">
+      <tr><td style="padding:6px 0;border-bottom:1px solid #e4dccf;">Fare</td><td align="right" style="border-bottom:1px solid #e4dccf;">{{FARE}}</td></tr>
+      <tr><td style="padding:6px 0;border-bottom:1px solid #e4dccf;">K3 / GST</td><td align="right" style="border-bottom:1px solid #e4dccf;">{{K3_GST}}</td></tr>
+      <tr><td style="padding:6px 0;border-bottom:1px solid #e4dccf;">Fee &amp; Surcharge</td><td align="right" style="border-bottom:1px solid #e4dccf;">{{FEE_SURCHARGE}}</td></tr>
+      <!-- OPTIONAL: Seat, meal and baggage {{EXTRAS}} ; Payment convenience fee {{CONVENIENCE_FEE}} -->
+      <tr><td style="padding:8px 0;font-size:16px;font-weight:bold;color:#7a1f2b;">Total paid</td><td align="right" style="font-size:16px;font-weight:bold;color:#7a1f2b;">{{TOTAL_PAID}}</td></tr>
+    </table><div style="font-size:11.5px;color:#555;">Payment method: {{PAYMENT_METHOD}}</div></td></tr>
+  <!-- Travel information -->
+  <tr><td style="padding:14px 26px 0;font-size:12.5px;"><div style="font-size:15px;font-weight:bold;color:#7a1f2b;border-bottom:1px solid #e4dccf;padding-bottom:6px;">Travel information</div>
+    • Carry a valid government-issued photo ID.<br>• Complete airline check-in before departure.<br>• Baggage, changes and cancellation are subject to the fare rules and airline conditions.<br>• For international travel, check passport, visa and transit requirements.<br>• This e-ticket is not a boarding pass.</td></tr>
+  <!-- Manage booking -->
+  <tr><td style="padding:16px 26px 0;" align="center"><a href="{{SECURE_MANAGE_BOOKING_LINK}}" style="display:inline-block;background:#7a1f2b;color:#ffffff;text-decoration:none;font-weight:bold;padding:11px 22px;border-radius:6px;">Manage booking</a></td></tr>
+  <!-- Footer -->
+  <tr><td style="padding:18px 26px 22px;font-size:11.5px;color:#444;">
+    <div style="border-top:2px solid #b8913f;padding-top:10px;"><b>Booking support: +91 99402 99543 | info@sarvadharatravels.in</b><br>
+    Sarvadhara Travels acts as a booking agent. Terms: <a href="https://sarvadharatravels.in/terms.html" style="color:#7a1f2b;">sarvadharatravels.in/terms.html</a><br>
+    <a href="https://sarvadharatravels.in/" style="color:#7a1f2b;">sarvadharatravels.in</a> · Website designed by <a href="https://web.sarvadharasai.in/" style="color:#7a1f2b;">SarvadharaSai</a>, a group of SarvadharaSai Enterprises.</div></td></tr>
+</table></td></tr></table>
+</body></html>
