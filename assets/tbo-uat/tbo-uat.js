@@ -996,7 +996,6 @@
       h += '<div class="pay-total"><span>Total payable</span><strong>' + inr(ch.total + conv) + "</strong></div>";
     } else {
       h += '<div class="pay-total"><span>Total Amount</span><strong>' + inr(ch.total) + "</strong></div>";
-      h += '<p class="conv-note"><strong>*Convenience fee may apply</strong></p>';
     }
     h += "</section>";
     return h;
@@ -1314,7 +1313,17 @@
     const opt = (ups || []).find((u) => String(u.resultIndex) === String(f.ResultIndex)) || (named.length === 1 ? named[0] : null);
     paint(rules, (opt && opt.services) || [], false);
   }
-  // Show seat and meal benefits only when the supplier sends them.
+  // Seat and meal benefits the airline publishes for its fare families (IndiGo: goindigo.in fare pages).
+  // Used only when TBO sends no benefit details for the fare. Returns null when the fare is not known.
+  function fmKnownPerks(f) {
+    if (!f || String(airlineOf(f)).toUpperCase() !== "6E") return null;
+    const n = String(resFareName(f) || "").toLowerCase().replace(/[^a-z+]/g, "");
+    if (/stretch/.test(n)) return { seat: "Free seat of your choice", meal: "Free veg meal box and drink" };
+    if (/upfront/.test(n)) return { seat: "Free front-row seat (when available)", meal: "Free snack combo" };
+    if (/flexi|super6e/.test(n)) return { seat: "Free standard seat", meal: "Not included, can be bought at booking" };
+    if (/saver|promo|lite|regular|sale|family|student|senior|armed/.test(n)) return { seat: "Not included, can be bought at booking", meal: "Not included, can be bought at booking" };
+    return null;
+  }
   function fmSeatText(f, svcs) {
     const s = fmBenefit(svcs, /^(standard\s+)?seat|seat\s*(selection|assignment)/i) || fmBenefit(svcs, /seat/i);
     const said = String((s && s.text) || "").replace(/\|/g, " ").trim();
@@ -1324,10 +1333,14 @@
       if (said && !/^seat$/i.test(said) && !/applicable|included/i.test(said)) return fmTidy(said) + (/free|complimentary/i.test(said) ? "" : " (included)");
       return "Free seat included";
     }
-    if (s && s.chargeable) return "Payable, subject to airline availability";
-    if (s && s.saidNo) return "Not included";
+    if (s && s.chargeable) return "Payable, choose a seat at booking";
+    if (s && !s.saidNo && fmKnownPerks(f)) return fmKnownPerks(f).seat;
+    if (s) return "Not included";
     const note = fmRemarkBits(f, /seat/i);
     if (note) return note;
+    const known = fmKnownPerks(f);
+    if (known) return known.seat;
+    if (f && f.IsLCC) return /saver|promo|lite|value|sale|regular|standard/i.test(resFareName(f)) ? "Not included, can be bought at booking" : "Not listed for this fare, ask our desk";
     return "Not listed on this fare";
   }
   function fmMealText(f, svcs) {
@@ -1335,8 +1348,11 @@
     const said = String((s && s.text) || "").replace(/\|/g, " ").trim();
     if (s && s.included) return said && !/^meal$/i.test(said) && !/applicable|included/i.test(said) ? fmTidy(said) + (/free|complimentary/i.test(said) ? "" : " (included)") : "Included with this fare";
     if (s && s.chargeable) return "Payable, can be bought at booking";
-    if (s && s.saidNo) return "Not included";
+    if (s && !s.saidNo && fmKnownPerks(f)) return fmKnownPerks(f).meal;
+    if (s) return "Not included";
     if (f && f.IsFreeMealAvailable === true) return "Included with this fare";
+    const known = fmKnownPerks(f);
+    if (known) return known.meal;
     if (f && f.IsFreeMealAvailable === false) return f.IsLCC ? "Not included, can be bought at booking" : "Not included";
     const note = fmRemarkBits(f, /meal|food/i);
     if (note) return note;
@@ -2673,11 +2689,15 @@
     const say = (s, yes, fee, no) => (!s ? null : s.included ? yes : s.chargeable ? fee : no);
     const refund = svc(/refund|cancel/i);
     const src = (state.results || []).find((r) => String(r.ResultIndex) === String(o.resultIndex)) || (o.fromSearch || o.isBase ? state.chosen : null) || {};
+    // Same seat/meal wording as More fares and Fare rules: TBO's benefits first, then the airline's published fare-family benefits.
+    const base = src.Segments ? src : (state.chosen || state.quote || {});
+    const perkFare = { Segments: base.Segments, AirlineCode: airlineOf(base), IsLCC: base.IsLCC, FareClassification: { Type: o.fareFamily || resFareName(base) },
+      AirlineRemark: src.Segments ? src.AirlineRemark : "", IsFreeMealAvailable: src.Segments ? src.IsFreeMealAvailable : undefined };
     return {
       cabin: o.cabinBaggage || "Not supplied by airline",
       check: o.baggage || "Not supplied by airline",
-      meal: say(svc(/meal/i), "Included with this fare", "Charges apply", "Not included") || (src.IsFreeMealAvailable === true ? "Included with this fare" : src.IsFreeMealAvailable === false ? "Not included" : null),
-      seat: say(svc(/seat/i), "Free seat included", "Paid seat selection", "Not included"),
+      meal: fmMealText(perkFare, o.services || []),
+      seat: fmSeatText(perkFare, o.services || []),
       change: say(svc(/rebook|change|reschedul/i), "Free", "Charges apply", "Not allowed"),
       refund: refund ? say(refund, "Refundable", "Charges apply", "Non-refundable") : refundLabel(o.isRefundable),
     };
