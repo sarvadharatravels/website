@@ -897,3 +897,5 @@ body.airport-lounge .pax-grid input[type="date"]{-webkit-appearance:none;appeara
 @media(min-width:761px){body.airport-lounge .sm-scroll{max-height:560px}}
 .dob-row{max-width:420px}
 @media(max-width:420px){body.airport-lounge .top .brand .lounge-brand-mark,body.airport-lounge .top .brand .lounge-brand-mark img{width:42px;height:42px}}
+/* Seat letters line up with the seat columns (letters were 22px wide, seats 40px) */
+body.airport-lounge .sm-head em,body.airport-lounge .sm-gap{flex:0 0 40px}
