@@ -790,8 +790,12 @@
   }
 
   /* ---------- airline logo, grouping of fare types, flight card ---------- */
-  function alogo(code, cls) {
+  function alogo(code, cls, name) {
     const c = String(code || "").toUpperCase().slice(0, 3);
+    if (name !== undefined) { // ticket: load now (not lazily) so it is there when printed; airline name stays as text
+      const alt = esc(((name || "") + " " + c.slice(0, 2)).trim() + " logo");
+      return `<span class="alogo ${cls || ""}"><b>${esc(c.slice(0, 2))}</b><img class="ticket-logo" loading="eager" width="36" height="36" src="${logo(c)}" alt="${alt}" onerror="this.remove()" /></span>`;
+    }
     return `<span class="alogo ${cls || ""}"><b>${esc(c.slice(0, 2))}</b><img loading="lazy" decoding="async" src="${logo(c)}" alt="" onerror="this.remove()" /></span>`;
   }
   function flightNos(r) { return iterSegs(r.Segments).map((s) => ((s.Airline && s.Airline.AirlineCode) || "") + " " + ((s.Airline && s.Airline.FlightNumber) || "")).join(" · "); }
@@ -992,7 +996,6 @@
       h += '<div class="pay-total"><span>Total payable</span><strong>' + inr(ch.total + conv) + "</strong></div>";
     } else {
       h += '<div class="pay-total"><span>Total Amount</span><strong>' + inr(ch.total) + "</strong></div>";
-      h += '<p class="conv-note"><strong>*Convenience fee may apply</strong></p>';
     }
     h += "</section>";
     return h;
@@ -1310,7 +1313,17 @@
     const opt = (ups || []).find((u) => String(u.resultIndex) === String(f.ResultIndex)) || (named.length === 1 ? named[0] : null);
     paint(rules, (opt && opt.services) || [], false);
   }
-  // Show seat and meal benefits only when the supplier sends them.
+  // Seat and meal benefits the airline publishes for its fare families (IndiGo: goindigo.in fare pages).
+  // Used only when TBO sends no benefit details for the fare. Returns null when the fare is not known.
+  function fmKnownPerks(f) {
+    if (!f || String(airlineOf(f)).toUpperCase() !== "6E") return null;
+    const n = String(resFareName(f) || "").toLowerCase().replace(/[^a-z+]/g, "");
+    if (/stretch/.test(n)) return { seat: "Free seat of your choice", meal: "Free veg meal box and drink" };
+    if (/upfront/.test(n)) return { seat: "Free front-row seat (when available)", meal: "Free snack combo" };
+    if (/flexi|super6e/.test(n)) return { seat: "Free standard seat", meal: "Not included, can be bought at booking" };
+    if (/saver|promo|lite|regular|sale|family|student|senior|armed/.test(n)) return { seat: "Not included, can be bought at booking", meal: "Not included, can be bought at booking" };
+    return null;
+  }
   function fmSeatText(f, svcs) {
     const s = fmBenefit(svcs, /^(standard\s+)?seat|seat\s*(selection|assignment)/i) || fmBenefit(svcs, /seat/i);
     const said = String((s && s.text) || "").replace(/\|/g, " ").trim();
@@ -1320,10 +1333,14 @@
       if (said && !/^seat$/i.test(said) && !/applicable|included/i.test(said)) return fmTidy(said) + (/free|complimentary/i.test(said) ? "" : " (included)");
       return "Free seat included";
     }
-    if (s && s.chargeable) return "Payable, subject to airline availability";
-    if (s && s.saidNo) return "Not included";
+    if (s && s.chargeable) return "Payable, choose a seat at booking";
+    if (s && !s.saidNo && fmKnownPerks(f)) return fmKnownPerks(f).seat;
+    if (s) return "Not included";
     const note = fmRemarkBits(f, /seat/i);
     if (note) return note;
+    const known = fmKnownPerks(f);
+    if (known) return known.seat;
+    if (f && f.IsLCC) return /saver|promo|lite|value|sale|regular|standard/i.test(resFareName(f)) ? "Not included, can be bought at booking" : "Not listed for this fare, ask our desk";
     return "Not listed on this fare";
   }
   function fmMealText(f, svcs) {
@@ -1331,8 +1348,11 @@
     const said = String((s && s.text) || "").replace(/\|/g, " ").trim();
     if (s && s.included) return said && !/^meal$/i.test(said) && !/applicable|included/i.test(said) ? fmTidy(said) + (/free|complimentary/i.test(said) ? "" : " (included)") : "Included with this fare";
     if (s && s.chargeable) return "Payable, can be bought at booking";
-    if (s && s.saidNo) return "Not included";
+    if (s && !s.saidNo && fmKnownPerks(f)) return fmKnownPerks(f).meal;
+    if (s) return "Not included";
     if (f && f.IsFreeMealAvailable === true) return "Included with this fare";
+    const known = fmKnownPerks(f);
+    if (known) return known.meal;
     if (f && f.IsFreeMealAvailable === false) return f.IsLCC ? "Not included, can be bought at booking" : "Not included";
     const note = fmRemarkBits(f, /meal|food/i);
     if (note) return note;
@@ -2113,6 +2133,19 @@
     const row=(label,value)=>'<div><span>'+label+'</span><b>'+money(value)+'</b></div>';
     return '<section class="ticket-pay"><h4>Payment details</h4>'+(reconciled?row("Fare",fare)+row("K3 / GST",k3)+row("Fee &amp; Surcharge",surcharge)+(extras?row("Seat, meal and baggage",extras):"")+(remaining>0.01?row("Payment convenience fee",remaining):""):'<p>Detailed fare breakdown is awaiting reconciliation; only the verified amount paid is shown.</p>')+row("Total paid",paid)+'</section>';
   }
+  // Print only after the airline logos on the ticket have loaded (or failed), at most 3 seconds.
+  async function printTicketWhenReady() {
+    const btn = $("printTicket");
+    if (btn) btn.disabled = true;
+    try {
+      const imgs = Array.from(document.querySelectorAll("#boardPass img"));
+      const one = (img) => img.complete ? Promise.resolve() : new Promise((r) => { img.addEventListener("load", r, { once: true }); img.addEventListener("error", r, { once: true }); });
+      await Promise.race([Promise.all(imgs.map(one)), new Promise((r) => setTimeout(r, 3000))]);
+      await Promise.all(imgs.filter((i) => i.isConnected && i.complete && i.naturalWidth && i.decode).map((i) => i.decode().catch(() => {})));
+    } catch (_) {}
+    if (btn) btn.disabled = false;
+    window.print();
+  }
   function renderPass() {
     $("printTicket").hidden = true;
     if (state.group) return renderGroupPass();
@@ -2127,7 +2160,7 @@
     $("sarathiFarewell").hidden = !printable;
     const label = (v) => esc(v || "Not supplied");
     const place = (n) => [airportCode(n), n?.Airport?.AirportName || n?.AirportName || cityName(n), (n?.Airport?.Terminal || n?.Terminal) ? "Terminal " + (n.Airport?.Terminal || n.Terminal) : ""].filter(Boolean).map(esc).join(" · ") || "Not supplied";
-    const segHtml=segs.map(g=>`<div class="ticket-segment"><div>${alogo(g.Airline?.AirlineCode)}<b>${esc(g.Airline?.AirlineName || "")} ${esc(g.Airline?.AirlineCode || "")} ${esc(g.Airline?.FlightNumber || "")}</b><small>${g.Airline?.OperatingCarrier ? "Operated by "+esc(g.Airline.OperatingCarrier):""}</small></div><div><span>Departure</span><b>${label(ticketTime(depT(g)))}</b><small>${place(g.Origin)}</small></div><div><span>Arrival</span><b>${label(ticketTime(arrT(g)))}</b><small>${place(g.Destination)}</small></div><div><span>Baggage</span><small>Cabin: ${label(g.CabinBaggage)}<br>Check-in: ${label(g.Baggage)}</small>${g.AirlinePNR ? '<small>Airline PNR: '+esc(g.AirlinePNR)+'</small>':""}</div></div>`).join("");
+    const segHtml=segs.map(g=>`<div class="ticket-segment"><div>${alogo(g.Airline?.AirlineCode, "", g.Airline?.AirlineName || "")}<b>${esc(g.Airline?.AirlineName || "")} ${esc(g.Airline?.AirlineCode || "")} ${esc(g.Airline?.FlightNumber || "")}</b><small>${g.Airline?.OperatingCarrier ? "Operated by "+esc(g.Airline.OperatingCarrier):""}</small></div><div><span>Departure</span><b>${label(ticketTime(depT(g)))}</b><small>${place(g.Origin)}</small></div><div><span>Arrival</span><b>${label(ticketTime(arrT(g)))}</b><small>${place(g.Destination)}</small></div><div><span>Baggage</span><small>Cabin: ${label(g.CabinBaggage)}<br>Check-in: ${label(g.Baggage)}</small>${g.AirlinePNR ? '<small>Airline PNR: '+esc(g.AirlinePNR)+'</small>':""}</div></div>`).join("");
     const paxHtml=pax.map(p=>`<tr><td>${esc([p.Title,p.FirstName,p.LastName].filter(Boolean).join(" ") || p.Name || "Not supplied")}</td><td>${label(ticketNumber(p))}</td><td>${label(p.FFNumber || p.FrequentFlyerNumber)}</td></tr>`).join("");
     const notes = pax.flatMap(p => [p.SeatDynamic,p.MealDynamic,p.Baggage,p.SSR].filter(Array.isArray).flat().map(x => [x?.Origin,x?.Destination,x?.Code,x?.SeatNo,x?.AirlineDescription,x?.Weight!=null?x.Weight+" kg":null].filter(Boolean).join(" ")).filter(Boolean).map(x=>[p.FirstName,p.LastName,x].filter(Boolean).join(" · ")));
     let requests = []; try { requests = ssrSummaryLines(); } catch {}
@@ -2656,11 +2689,15 @@
     const say = (s, yes, fee, no) => (!s ? null : s.included ? yes : s.chargeable ? fee : no);
     const refund = svc(/refund|cancel/i);
     const src = (state.results || []).find((r) => String(r.ResultIndex) === String(o.resultIndex)) || (o.fromSearch || o.isBase ? state.chosen : null) || {};
+    // Same seat/meal wording as More fares and Fare rules: TBO's benefits first, then the airline's published fare-family benefits.
+    const base = src.Segments ? src : (state.chosen || state.quote || {});
+    const perkFare = { Segments: base.Segments, AirlineCode: airlineOf(base), IsLCC: base.IsLCC, FareClassification: { Type: o.fareFamily || resFareName(base) },
+      AirlineRemark: src.Segments ? src.AirlineRemark : "", IsFreeMealAvailable: src.Segments ? src.IsFreeMealAvailable : undefined };
     return {
       cabin: o.cabinBaggage || "Not supplied by airline",
       check: o.baggage || "Not supplied by airline",
-      meal: say(svc(/meal/i), "Included with this fare", "Charges apply", "Not included") || (src.IsFreeMealAvailable === true ? "Included with this fare" : src.IsFreeMealAvailable === false ? "Not included" : null),
-      seat: say(svc(/seat/i), "Free seat included", "Paid seat selection", "Not included"),
+      meal: fmMealText(perkFare, o.services || []),
+      seat: fmSeatText(perkFare, o.services || []),
       change: say(svc(/rebook|change|reschedul/i), "Free", "Charges apply", "Not allowed"),
       refund: refund ? say(refund, "Refundable", "Charges apply", "Non-refundable") : refundLabel(o.isRefundable),
     };
@@ -2939,7 +2976,7 @@
       if (btn) btn.textContent = (state.payMethod === "upi_qr" ? "Show UPI QR · " : "Pay ") + inr(Number(b.total) + fee);
     });
   }
-  function stopQrPoll() { if (state.qrTimer) { clearInterval(state.qrTimer); state.qrTimer = null; } }
+  function stopQrPoll() { if (state.qrTimer) { clearInterval(state.qrTimer); state.qrTimer = null; } state.qrPending = false; }
   async function startQrPay() {
     const btn = $("rzpPayBtn");
     if (btn) btn.disabled = true;
@@ -2959,22 +2996,39 @@
       box.innerHTML = '<p class="eyebrow">Scan and pay with any UPI app</p><img alt="UPI QR code" src="' + esc(q.image_url || "") + '" /><p class="qr-amt"><b>' + inr(Number(q.amount || 0) / 100) + '</b></p><p class="qr-wait" id="qrWait">Waiting for your payment…</p><p class="qr-note">This QR is valid for 15 minutes. Please keep this page open.</p>';
       panel.appendChild(box);
       const started = Date.now();
+      let checking = false, done = false;
+      state.qrPending = true; // keep Pay disabled while this QR can still be paid
       state.qrTimer = setInterval(async () => {
-        if (Date.now() - started > 16 * 60000) { stopQrPoll(); const w = $("qrWait"); if (w) w.textContent = "This QR has expired. Please choose a payment option again."; return; }
+        if (done || checking) return;
+        if (Date.now() - started > 16 * 60000) {
+          checking = true;
+          let last = null;
+          try { last = await api("/pay/qr-status", { qr_id: q.qr_id }); } catch (_) {}
+          if (last && last.paid && last.verified) { done = true; stopQrPoll(); state.qrPending = false; state.payment = { verified: true, amount: last.amount }; await placeBooking(false, false); return; }
+          done = true; stopQrPoll(); state.qrPending = false;
+          const w = $("qrWait"); if (w) w.textContent = "This QR has expired. If money left your account, do not pay again: WhatsApp +91 99402 99543 and we will check it. Otherwise choose a payment option again.";
+          const b2 = $("rzpPayBtn"); if (b2) b2.disabled = false;
+          return;
+        }
+        checking = true;
         let st;
-        try { st = await api("/pay/qr-status", { qr_id: q.qr_id }); } catch (_) { return; }
-        if (st && st.paid && st.verified) {
+        try { st = await api("/pay/qr-status", { qr_id: q.qr_id }); } catch (_) { checking = false; return; }
+        if (st && st.paid && st.verified && !done) {
+          done = true;
           stopQrPoll();
+          state.qrPending = false;
           state.payment = { verified: true, amount: st.amount };
           await placeBooking(false, false);
+          return;
         }
+        checking = false;
       }, 3000);
     } catch (err) {
       hideLoading();
       $("payErr").textContent = err.message || "The UPI QR could not be created.";
     } finally {
       state.payBusy = false;
-      if (btn) btn.disabled = false;
+      if (btn) btn.disabled = !!state.qrPending;
     }
   }
   function loadRazorpay() {
@@ -2983,7 +3037,7 @@
   }
   async function startLivePay() {
     if (!state.termsAccepted) { $("payErr").textContent = "Please review and agree to the Terms & Conditions first."; return; }
-    if (state.payBusy || state.payment?.verified) { $("payErr").textContent = "A payment is being checked. Please do not pay again."; return; }
+    if (state.payBusy || state.qrPending || state.payment?.verified) { $("payErr").textContent = "A payment is being checked. Please do not pay again."; return; }
     if (state.payMethod === "upi_qr") return startQrPay();
     $("payErr").textContent = "";
     const btn = $("rzpPayBtn");
@@ -3011,7 +3065,7 @@
               resolve();
             } catch (e) { hideLoading(); reject(e); }
           },
-          modal: { ondismiss: () => reject(Object.assign(new Error("Payment was not completed. Nothing has been charged."), { dismissed: true })) },
+          modal: { ondismiss: () => reject(Object.assign(new Error("The payment window was closed before payment was confirmed. If money left your account, do not pay again: WhatsApp +91 99402 99543 and we will check it."), { dismissed: true })) },
         });
         rz.on("payment.failed", () => {});
         rz.open();
@@ -3593,7 +3647,7 @@
       if (step === "pay") renderPay();
       showStep(step);
     });
-    $("printTicket").addEventListener("click", () => window.print());
+    $("printTicket").addEventListener("click", printTicketWhenReady);
     $("detailsBtn").addEventListener("click", async () => {
       showLoading("Refreshing booking details…");
       try {
