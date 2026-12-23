@@ -878,3 +878,24 @@ main{width:min(1360px,100%);padding:24px clamp(16px,3vw,40px) 120px}
   .issued-ticket.et .et-table td:before{content:attr(data-l);font-size:10px;font-weight:800;letter-spacing:.06em;color:#555;text-transform:uppercase;text-align:left;flex:none;padding-top:2px}
   .issued-ticket.et .et-table td:first-child{text-align:left}
 }
+/* Header emblem: whole emblem, never cropped (the old image carried the cut-off word under it) */
+body.airport-lounge .top .brand .lounge-brand-mark{overflow:visible;width:62px;height:62px}
+body.airport-lounge .top .brand .lounge-brand-mark img{position:static;width:62px;height:62px;max-width:none;object-fit:contain;mix-blend-mode:normal}
+@media(max-width:760px){body.airport-lounge .top .brand .lounge-brand-mark,body.airport-lounge .top .brand .lounge-brand-mark img{width:50px;height:50px}}
+/* Passenger form on phones: boxes never spill into the next column */
+body.airport-lounge .pax-grid>*{min-width:0}
+body.airport-lounge .pax-grid input,body.airport-lounge .pax-grid select{min-width:0;max-width:100%;width:100%;box-sizing:border-box}
+body.airport-lounge .pax-grid input[type="date"]{-webkit-appearance:none;appearance:none;display:block;min-height:3em;text-align:left}
+.dob-row{display:grid;grid-template-columns:0.9fr 1.1fr 1.2fr;gap:6px;margin-top:6px}
+.dob-row select{min-width:0;width:100%}
+/* Seat map on phones: no scroll box inside the page (it trapped the finger, so the page felt stuck); smaller cabin photo */
+@media(max-width:760px){
+  body.airport-lounge .sm-scroll{max-height:none;overflow-y:visible;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y pan-x}
+  body.airport-lounge .cabin-view{min-height:120px;max-height:150px;height:140px}
+  body.airport-lounge .sm-seat{touch-action:manipulation}
+}
+@media(min-width:761px){body.airport-lounge .sm-scroll{max-height:560px}}
+.dob-row{max-width:420px}
+@media(max-width:420px){body.airport-lounge .top .brand .lounge-brand-mark,body.airport-lounge .top .brand .lounge-brand-mark img{width:42px;height:42px}}
+/* Seat letters line up with the seat columns (letters were 22px wide, seats 40px) */
+body.airport-lounge .sm-head em,body.airport-lounge .sm-gap{flex:0 0 40px}

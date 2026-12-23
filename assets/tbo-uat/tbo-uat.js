@@ -185,6 +185,7 @@
     $("cartExtras").textContent = inr(ex);
     $("cartTotal").textContent = inr(ch.total);
     $("cartExtrasRow").hidden = !(ex > 0);
+    if ($("cartBaseRow")) $("cartBaseRow").hidden = !(ex > 0); // Fare + Extras only when extras were added; otherwise just the total
   }
 
   // Keep the booking in this browser tab so an accidental refresh can be undone.
@@ -1896,6 +1897,35 @@
     const r = state.quote || state.chosen || {};
     return Number(p && p.PaxType) !== 1 || !isDomestic(r) || specialFare() === "5";
   }
+  // Date of birth as Day / Month / Year lists: phones show an empty date box as today's date, which looks filled in,
+  // and the native date box is wider than its column on iPhone. The chosen date goes into a hidden field as YYYY-MM-DD.
+  const MONTH_FULL = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+  function dobPicker(p, i) {
+    const v = String(p.DateOfBirth || "").slice(0, 10), m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v) || [];
+    const now = new Date().getFullYear(), t = Number(p.PaxType);
+    const from = t === 3 ? now - 2 : t === 2 ? now - 12 : now - 100, to = t === 3 ? now : t === 2 ? now - 2 : now - 12;
+    const opt = (val, label, sel) => `<option value="${val}" ${sel ? "selected" : ""}>${label}</option>`;
+    const years = []; for (let y = to; y >= from; y--) years.push(opt(y, y, String(y) === m[1]));
+    return `<label class="dob-field w2">Date of birth<span class="dob-row" data-dob="${i}">
+      <select aria-label="Day of birth" data-part="d" required><option value="">Day</option>${Array.from({ length: 31 }, (_, k) => opt(String(k + 1).padStart(2, "0"), k + 1, String(k + 1).padStart(2, "0") === m[3])).join("")}</select>
+      <select aria-label="Month of birth" data-part="m" required><option value="">Month</option>${MONTH_FULL.map((n, k) => opt(String(k + 1).padStart(2, "0"), n.slice(0, 3), String(k + 1).padStart(2, "0") === m[2])).join("")}</select>
+      <select aria-label="Year of birth" data-part="y" required><option value="">Year</option>${years.join("")}</select>
+      </span><input type="hidden" name="DateOfBirth_${i}" value="${esc(v)}" /></label>`;
+  }
+  function syncDob(row) {
+    const g = (k) => row.querySelector('[data-part="' + k + '"]').value;
+    const d = g("d"), mo = g("m"), y = g("y"), hid = row.parentElement.querySelector('input[type="hidden"]');
+    let val = "";
+    if (d && mo && y) {
+      const dt = new Date(Number(y), Number(mo) - 1, Number(d));
+      if (dt.getMonth() === Number(mo) - 1 && dt <= new Date()) val = y + "-" + mo + "-" + d;
+    }
+    hid.value = val;
+    const lb = row.closest("label"); let warn = lb.querySelector(".dob-warn");
+    const bad = d && mo && y && !val;
+    if (bad && !warn) { warn = document.createElement("small"); warn.className = "field-err dob-warn"; warn.textContent = "That date does not exist, please check it"; lb.appendChild(warn); }
+    if (!bad && warn) warn.remove();
+  }
   function renderPaxForm() {
     const flags = state.flags || {};
     const form = $("paxForm");
@@ -1918,7 +1948,7 @@
           </label>
           <label>First name<input name="FirstName_${i}" value="${esc(p.FirstName || "")}" required /></label>
           <label>Last name<input name="LastName_${i}" value="${esc(p.LastName || "")}" required /></label>
-          ${dobShown(p) ? `<label>Date of birth<input name="DateOfBirth_${i}" type="date" value="${esc((p.DateOfBirth||"").slice(0,10))}" required /></label>` : ""}
+          ${dobShown(p) ? dobPicker(p, i) : ""}
           ${p.PaxType===1 && i===0 ? `
           <label>Country code<select name="CellCountryCode_${i}" required autocomplete="tel-country-code">${dialOptions(p)}</select></label>
           <label>Mobile number<input name="ContactNo_${i}" value="${esc(p.ContactNo || "")}" inputmode="numeric" required autocomplete="tel-national" /></label>
@@ -1954,11 +1984,12 @@
       const ctl = lb.querySelector("input[required],select[required],textarea[required]");
       if (!ctl || lb.querySelector(".req")) return;
       const s = document.createElement("span"); s.className = "req"; s.setAttribute("aria-hidden", "true"); s.textContent = " *";
-      lb.insertBefore(s, ctl);
+      let at = ctl; while (at.parentElement && at.parentElement !== lb) at = at.parentElement;
+      lb.insertBefore(s, at);
     });
     if (!form._reqBound) {
       form._reqBound = true;
-      const clear = (e) => { const lb = e.target.closest && e.target.closest("label"); if (lb) { lb.classList.remove("invalid"); const m = lb.querySelector(".field-err"); if (m) m.remove(); } };
+      const clear = (e) => { const row = e.target.closest && e.target.closest(".dob-row"); if (row) syncDob(row); const lb = e.target.closest && e.target.closest("label"); if (lb && !lb.querySelector(".dob-warn")) { lb.classList.remove("invalid"); const m = lb.querySelector(".field-err"); if (m) m.remove(); } };
       form.addEventListener("input", clear); form.addEventListener("change", clear);
     }
   }
@@ -1970,9 +2001,10 @@
       if (String(el.value || "").trim()) return;
       const lb = el.closest("label"); if (!lb) return;
       lb.classList.add("invalid");
-      const m = document.createElement("small"); m.className = "field-err"; m.textContent = "Please fill this in"; lb.appendChild(m);
+      if (!lb.querySelector(".field-err")) { const m = document.createElement("small"); m.className = "field-err"; m.textContent = "Please fill this in"; lb.appendChild(m); }
       if (!first) first = el;
     });
+    form.querySelectorAll(".dob-row").forEach((row) => { syncDob(row); const w = row.closest("label").querySelector(".dob-warn"); if (w && !first) first = row.querySelector("select"); });
     if (first) { try { first.scrollIntoView({ block: "center", behavior: "smooth" }); first.focus({ preventScroll: true }); } catch {} }
     return !first;
   }
