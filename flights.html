@@ -21,8 +21,11 @@
   <!-- Background photos (450 KB) load after the page is shown, so the search form appears at once -->
   <link rel="preload" as="style" href="assets/tbo-uat/immersive-scenes.css?v=1" onload="this.onload=null;this.rel='stylesheet'" />
   <noscript><link rel="stylesheet" href="assets/tbo-uat/immersive-scenes.css?v=1" /></noscript>
+  <link rel="stylesheet" href="assets/tbo-uat/airport-lounge.css?v=1" />
+  <link rel="preload" as="style" href="assets/tbo-uat/airport-lounge-art.css?v=1" onload="this.onload=null;this.rel='stylesheet'" />
+  <noscript><link rel="stylesheet" href="assets/tbo-uat/airport-lounge-art.css?v=1" /></noscript>
 </head>
-<body>
+<body class="airport-lounge">
   <a class="skip" href="#main">Skip to booking</a>
 
   <header class="top">
@@ -32,7 +35,7 @@
       <span class="home-lbl">Home</span>
     </a>
     <a class="brand" href="#search" data-go="search">
-      <img src="assets/img/sarvadharasai-enterprises-logo.jpg" alt="" width="52" height="52" /><span>SARVADHARA <small>TRAVELS</small></span>
+      <span class="lounge-brand-mark" aria-hidden="true"><img src="data:image/webp;base64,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" alt="" width="82" height="82" /></span><span class="lounge-wordmark">SARVADHARA <small>TRAVELS</small></span>
     </a>
     <nav class="journey-nav" aria-label="Main navigation"><a href="flights.html" aria-current="page">Flights</a><a href="about.html">About Us</a><a href="travel-info.html">Travel Tips</a><a href="contact.html">Contact</a><a href="manage-booking.html" class="manage-nav">Manage Booking</a></nav>
     <div class="top-actions">
@@ -53,7 +56,6 @@
   </nav>
 
   <main id="main">
-    <ol class="timeline" id="timeline" aria-label="Booking progress"></ol>
     <section class="step" id="step-login" data-step="login" hidden>
       <div class="login-card">
         <p class="eyebrow">Booking desk</p>
@@ -68,7 +70,7 @@
       </div>
     </section>
 
-    <section class="step" id="step-search" data-step="search">
+    <div class="booking-stage" id="bookingStage">
       <div class="hero" aria-hidden="false">
         <div class="hero-sky">
           <div class="path-seal" aria-hidden="true">
@@ -99,17 +101,18 @@
             <text class="arc-code" id="arcTo" x="1120" y="214" text-anchor="middle"></text>
           </svg>
         </div>
-        <div class="signature-copy"><h1>Your next journey<br /><em>starts here.</em></h1><p>Search flights, compare fares and make the journey yours.</p></div>
+        <div class="signature-copy"><h1>Where to next?</h1><p>Find the flight that suits your journey.</p><span class="hero-rule" aria-hidden="true"></span></div>
+        <small class="lounge-photo-note">Illustrative Sarvadhara aircraft</small>
       </div>
       <form class="folio search-folio" id="searchForm">
         <div class="trip-pills" role="group" aria-label="Trip type">
-          <label><input type="radio" name="journeyType" value="1" /> One way</label>
-          <label><input type="radio" name="journeyType" value="2" checked /> Return</label>
+          <label><input type="radio" name="journeyType" value="1" checked /> One way</label>
+          <label><input type="radio" name="journeyType" value="2" /> Return</label>
           <label><input type="radio" name="journeyType" value="5" /> Special return</label>
           <label><input type="radio" name="journeyType" value="3" /> Multi-city</label>
         </div>
         <p class="eyebrow leg-no" id="flight1Tag" hidden>Flight 1</p>
-        <div class="search-grid">
+        <div class="search-grid route-grid">
           <label class="wide">
             <span class="field-k"><svg class="dir-ico takeoff" viewBox="-2 -2 28 28" aria-hidden="true"><g transform="rotate(-36 12 12)"><path fill="currentColor" d="M22 12L14.6 8.6V10.7H8.2L6.2 7H4.4L5.8 10.7H2.4V8.4H1.2V15.6H2.4V13.3H5.8L4.4 17H6.2L8.2 13.3H14.6V15.4Z"/></g></svg> From</span>
             <input id="originInput" name="origin" placeholder="City or code" autocomplete="off" required />
@@ -121,24 +124,10 @@
           </label>
           <label>Depart<input id="departInput" name="depart" type="date" required /></label>
           <label id="returnWrap">Return<input id="returnInput" name="returnDate" type="date" /></label>
-        </div>
-        <div class="legs-box" id="legsBox" hidden>
-          <div id="legRows"></div>
-          <button type="button" class="ghost add-leg" id="addLegBtn">+ Add another flight</button>
-          <p class="pax-note">Up to 5 flights on one ticket. Each flight can start from any city.</p>
-        </div>
-        <div class="search-grid slim">
+          <details class="travel-picker" id="travelPicker"><summary><span>Travellers &amp; class</span><strong id="travelSummary">1 adult · All cabins</strong></summary><div class="travel-picker-panel"><div class="traveller-grid">
           <label>Adults <small class="pax-age">12+ yrs</small><select name="adults" id="adultsSel" data-pax="adults"><option value="1" selected>1</option></select></label>
           <label>Children <small class="pax-age">2–11 yrs</small><select name="children" id="childrenSel" data-pax="children"><option value="0" selected>0</option></select></label>
           <label>Infants <small class="pax-age">under 2, on lap</small><select name="infants" id="infantsSel" data-pax="infants"><option value="0" selected>0</option></select></label>
-          <label>Fare type
-            <select name="fareType" id="fareTypeSel">
-              <option value="2" selected>Regular</option>
-              <option value="3">Student</option>
-              <option value="5">Senior citizen</option>
-              <option value="4">Armed forces</option>
-            </select>
-          </label>
           <label>Cabin
             <select name="cabin">
               <option value="1" selected>All cabins</option>
@@ -148,6 +137,24 @@
               <option value="6">First</option>
             </select>
           </label>
+          </div><button type="button" id="closeTravelPicker" class="ghost">Done</button></div></details>
+          <button class="cta lounge-search-btn" type="submit" id="searchBtn"><span class="search-icon" aria-hidden="true"></span>Search flights</button>
+        </div>
+        <div class="legs-box" id="legsBox" hidden>
+          <div id="legRows"></div>
+          <button type="button" class="ghost add-leg" id="addLegBtn">+ Add another flight</button>
+          <p class="pax-note">Up to 5 flights on one ticket. Each flight can start from any city.</p>
+        </div>
+        <div class="search-grid slim lounge-options">
+          <label>Fare type
+            <select name="fareType" id="fareTypeSel">
+              <option value="2" selected>Regular</option>
+              <option value="3">Student</option>
+              <option value="5">Senior citizen</option>
+              <option value="4">Armed forces</option>
+            </select>
+          </label>
+          <button type="button" id="groupBookingBtn" class="group-booking">Group booking (10+)</button>
           <label>Airline
             <select name="source">
               <option value="" selected>All airlines</option>
@@ -159,37 +166,35 @@
             </select>
           </label>
           <label class="chk"><input type="checkbox" name="direct" /> Direct only</label>
+          <details class="time-disclosure search-hours"><summary>Departure time <span>Optional</span></summary><div class="hour-inputs"><label>Earliest departure <input type="time" id="searchTimeStart" value="00:01" min="00:01" max="23:59" /></label><label>Latest departure <input type="time" id="searchTimeEnd" value="23:59" min="00:01" max="23:59" /></label></div><p class="hour-note">Local departure time · 24-hour clock.</p></details>
         </div>
         <div class="pax-limit" id="paxLimit" role="status" aria-live="polite">
           <p class="pax-warn" id="paxWarn" hidden></p>
           <p class="pax-note fare-type-note" id="fareTypeNote" hidden></p>
         </div>
-        <details class="time-disclosure"><summary>Departure time <span>Optional</span></summary><div class="hour-inputs"><label>Earliest departure <input type="time" id="searchTimeStart" value="00:01" min="00:01" max="23:59" /></label><label>Latest departure <input type="time" id="searchTimeEnd" value="23:59" min="00:01" max="23:59" /></label></div><p class="hour-note">Local departure time · 24-hour clock.</p></details>
-        <button class="cta" type="submit" id="searchBtn">Search flights</button>
         <p class="form-err" id="searchErr" aria-live="polite"></p>
       </form>
       <datalist id="airportList"></datalist>
-    </section>
+    </div>
+    <ol class="timeline" id="timeline" aria-label="Booking progress"></ol>
+    <section class="step search-marker" id="step-search" data-step="search"></section>
 
     <section class="step" id="step-results" data-step="results" hidden>
-      <div class="journey-deck" id="journeyDeck">
-        <div class="deck-top"><span id="deckMeta"></span><button type="button" class="ghost" data-go="search">Edit search</button></div>
-        <div class="deck-route"><div><small>DEPARTURE</small><b id="deckFrom"></b></div><span class="deck-line" aria-hidden="true">✈</span><div><small>ARRIVAL</small><b id="deckTo"></b></div></div>
-        <span class="deck-caption">Illustrative Sarvadhara aircraft</span>
-      </div>
+      <div id="journeyDeck" class="journey-deck visually-hidden" aria-hidden="true"><span id="deckMeta"></span><span id="deckFrom"></span><span id="deckTo"></span></div>
+      <div class="results-head lounge-results-head"><div><h2 id="resultsTitle">Choose your flight</h2><p class="lead" id="resultsLead"></p></div><div class="sort-control">
+          <label>Sort by <select id="flightSort"><option value="recommended">Recommended</option><option value="price">Lowest fare</option><option value="earliest">Earliest departure</option><option value="latest">Latest departure</option><option value="duration">Shortest flight</option></select></label></div></div>
       <div class="cal-strip res-cal" id="resCal" hidden>
         <div class="calendar-head"><div><h3>Compare nearby departure dates</h3><p id="calNote">Indicative fares for one adult · select a date to check availability.</p></div></div>
         <div class="calendar-tray"><button type="button" class="cal-arrow" id="calPrev" aria-label="Previous departure date">‹</button><div class="cal-row" id="resRow" role="group" aria-label="Dates and indicative fares"></div><button type="button" class="cal-arrow" id="calNext" aria-label="Next departure date">›</button></div>
       </div>
-      <div class="results-head">
-        <h2 id="resultsTitle">Choose your flight</h2>
-        <p class="lead" id="resultsLead"></p>
-        <div class="result-control"><div class="filters" id="filters" role="group" aria-label="Flight filters"></div>
-          <label>Sort by <select id="flightSort"><option value="recommended">Recommended</option><option value="price">Lowest fare</option><option value="earliest">Earliest departure</option><option value="latest">Latest departure</option><option value="duration">Shortest flight</option></select></label>
-          <details class="time-disclosure"><summary>Departure time <span id="resultTimeLabel">Any time</span></summary><div class="hour-inputs"><label>From <input type="time" id="resultTimeStart" min="00:01" max="23:59" value="00:01"/></label><label>Until <input type="time" id="resultTimeEnd" min="00:01" max="23:59" value="23:59"/></label></div><button type="button" class="ghost" id="applyHours">Apply hours</button><p id="timeFilterError" class="form-err" role="alert"></p></details>
-        </div>
+      <div class="departure-board">
+        <aside class="result-control lounge-filters" aria-label="Flight filters">
+          <details class="time-disclosure" open><summary>Departure time <span id="resultTimeLabel">Any time</span></summary><div class="hour-inputs"><label>From <input type="time" id="resultTimeStart" min="00:01" max="23:59" value="00:01"/></label><label>Until <input type="time" id="resultTimeEnd" min="00:01" max="23:59" value="23:59"/></label></div><button type="button" class="ghost" id="applyHours">Apply hours</button><p id="timeFilterError" class="form-err" role="alert"></p></details>
+          <h3>Flight preferences</h3>
+          <div class="filters" id="filters" role="group" aria-label="Flight filters"></div>
+        </aside>
+        <div id="resultList" class="result-list"></div>
       </div>
-      <div id="resultList" class="result-list"></div>
       <p class="form-err" id="resultsErr" aria-live="polite"></p>
       <div class="actions">
         <button type="button" class="ghost" data-go="search">Back to search</button>
@@ -354,6 +359,7 @@
   <div class="exit-veil" id="exitVeil" hidden></div>
   <script src="assets/airports.js?v=13"></script>
   <script src="assets/tbo-uat/tbo-uat.js?v=immersive3"></script>
+  <script src="assets/tbo-uat/airport-lounge.js?v=1" defer></script>
   <script src="assets/sv-insights.js?v=1128p"></script>
   <script>
   (function () {
