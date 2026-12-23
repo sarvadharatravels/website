@@ -2461,18 +2461,21 @@
     const rule = cab === 6 ? { pct: 3, min: 5000, max: 15000 } : (cab === 4 || cab === 5) ? { pct: 3, min: 3000, max: 10000 } : cab === 3 ? { pct: 5, min: 1500 } : { pct: 8, min: 1000 };
     return f + feeForFare(rule, f);
   }
-  async function loadCalendar() {
-    // Search itself refreshes the calendar before the TBO TraceId is created.
-    state.calMap = {}; state.calError = false;
-  }
-  async function loadCalendarBase(p) {
-    state.calMap = {}; state.calError = false;
-    if (!p.origin || !p.dest || !validDate(p.depart) || Number(p.journeyType) === 3) return;
+  // The 7-day price calendar is fetched in the background while the customer fills the form (as before the redesign),
+  // so pressing Search does not wait for it. A calendar request always starts before the flight search, never after it.
+  let calPrefetch = null;
+  function calWindow(p) {
+    if (!p || !p.origin || !p.dest || !validDate(p.depart) || Number(p.journeyType) === 3) return null;
     const today = $("departInput").min || isoLocal(new Date());
-    const first = shiftDate(p.depart, -3) < today ? today : shiftDate(p.depart,-3);
+    const first = shiftDate(p.depart, -3) < today ? today : shiftDate(p.depart, -3);
+    return { first, key: [p.origin, p.dest, first].join("|") };
+  }
+  async function fetchCalMap(p, first) {
+    const map = {};
+    const today = $("departInput").min || isoLocal(new Date());
     try {
-      const res = await availabilityRequest("/calendar", { origin: p.origin, dest: p.dest, depart: first, adults: 1 }, 12000);
-      if (!res.ok || !res.calendar) { state.calError = true; return; }
+      const res = await availabilityRequest("/calendar", { origin: p.origin, dest: p.dest, depart: first, adults: 1 }, 10000);
+      if (!res.ok || !res.calendar) return { map, error: true };
       const raw = res.calendar.SearchResults || res.calendar.Results || res.calendar.LowFareCalendar || res.calendar;
       const rows = Array.isArray(raw) ? raw.flat(Infinity) : [];
       for (const d of rows) {
@@ -2480,9 +2483,26 @@
         if (!validDate(date) || date < today || typeof raw === "object" || !Number.isFinite(Number(raw)) || Number(raw) <= 0) continue;
         // The existing endpoint is a one-adult calendar, not a quoted journey fare. Show only indicative options.
         const fare = calShown(raw, p.origin, p.dest);
-        if (fare > 0 && (!state.calMap[date] || fare < state.calMap[date].fare)) state.calMap[date] = { status:"available", fare };
+        if (fare > 0 && (!map[date] || fare < map[date].fare)) map[date] = { status:"available", fare };
       }
-    } catch { state.calError = true; }
+      return { map, error: false };
+    } catch { return { map, error: true }; }
+  }
+  function loadCalendar() {
+    if (state.searching) return;
+    const p = { origin: codeOf($("originInput").value), dest: codeOf($("destInput").value), depart: $("departInput").value, journeyType: tripType() };
+    const w = calWindow(p);
+    if (!w || (calPrefetch && calPrefetch.key === w.key && Date.now() - calPrefetch.at < 10 * 60000)) return;
+    calPrefetch = { key: w.key, at: Date.now(), promise: fetchCalMap(p, w.first) };
+  }
+  async function loadCalendarBase(p) {
+    state.calMap = {}; state.calError = false;
+    const w = calWindow(p);
+    if (!w) return;
+    const got = calPrefetch && calPrefetch.key === w.key && Date.now() - calPrefetch.at < 10 * 60000
+      ? await calPrefetch.promise
+      : await fetchCalMap(p, w.first);
+    state.calMap = got.map; state.calError = got.error;
   }
   // "2026-12-10" -> "Thu, 10 Dec"
   function calLabel(date) {
