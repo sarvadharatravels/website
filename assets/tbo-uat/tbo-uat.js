@@ -86,8 +86,9 @@
   let deskSession = "";
   try { deskSession = sessionStorage.getItem("svDeskSession") || ""; } catch {}
   const REFRESH_MSG = "Fares have been refreshed, please pick your flight again.";
-  function api(path, body, method) {
+  function api(path, body, method, signal) {
     const opt = { method: method || (body ? "POST" : "GET"), credentials: "include", headers: { Accept: "application/json" } };
+    if (signal) opt.signal = signal;
     if (deskSession) opt.headers["X-SV-Session"] = deskSession;
     if (body) { opt.headers["Content-Type"] = "application/json"; opt.body = JSON.stringify(body); }
     return fetch(API + path, opt).then(async (r) => {
@@ -103,6 +104,13 @@
     });
   }
 
+  // Only availability/calendar searches may be aborted. Payment and ticket requests must never be retried automatically.
+  async function availabilityRequest(path, body, ms) {
+    const ac = new AbortController();
+    const timer = setTimeout(() => ac.abort(), ms);
+    try { return await api(path, body, "POST", ac.signal); }
+    finally { clearTimeout(timer); }
+  }
   function greeting() {
     const h = new Date().getHours();
     if (h < 5) return "Namaste";
@@ -271,6 +279,7 @@
     }
   }
   function showStep(name) {
+    if (name === "pay" && !state.termsAccepted) { name = "review"; renderReview(); $("reviewErr").textContent = "Please agree to the Terms & Conditions."; }
     document.querySelectorAll(".step").forEach((s) => { s.hidden = s.dataset.step !== name; });
     if (name === "login") $("logoutBtn").hidden = true;
     else $("logoutBtn").hidden = !state.user || !!state.live;
@@ -284,12 +293,47 @@
     syncStepBack(name);
     markStep(name);
   }
+  function shiftDate(date, delta) {
+    const t = new Date(date + "T12:00:00"); t.setDate(t.getDate() + delta); return isoLocal(t);
+  }
+  function validDate(date) { return /^\d{4}-\d{2}-\d{2}$/.test(String(date || "")) && Number.isFinite(Date.parse(date + "T12:00:00")); }
+  function nearbyDates(date) { return Array.from({ length: 7 }, (_, i) => shiftDate(date, i - 3)); }
+  function calendarStatus(date) {
+    const p = state.lastSearchPayload || {};
+    if (date === p.depart && state.searchStatus === "empty") return { status: "empty" };
+    if (date === p.depart && state.searchStatus === "error") return { status: "unknown" };
+    return state.calMap?.[date] || { status: "unknown" };
+  }
   function syncResCal() {
-    const rc = $("resCal");
+    const rc = $("resCal"), p = state.lastSearchPayload || {};
     if (!rc) return;
-    const show = !!state.calLoaded && tripType() !== 3;
-    rc.hidden = !show;
-    if (show) $("resRow").innerHTML = state.calHtml || "";
+    rc.hidden = !validDate(p.depart) || Number(p.journeyType) === 3;
+    if (rc.hidden) return;
+    const today = $("departInput").min || isoLocal(new Date());
+    const dates = nearbyDates(p.depart);
+    const known = dates.filter(d => d >= today).map(d => calendarStatus(d).fare).filter(v => Number.isFinite(v) && v > 0);
+    const min = known.length ? Math.min(...known) : null;
+    $("calNote").textContent = (Number(p.journeyType) === 1 ? "Indicative one-adult one-way fares" : "Indicative one-adult outbound fares, not return totals") + " · estimated service fee for selected cabin; availability and final fare rechecked on selection.";
+    if (state.calError) $("calNote").textContent = "Calendar prices could not be checked. Select a date to search live.";
+    $("calPrev").disabled = p.depart <= today;
+    $("resRow").innerHTML = dates.map(d => {
+      const day = calendarStatus(d), past = d < today, selected = d === p.depart, priced = day.status === "available" && Number.isFinite(day.fare) && day.fare > 0;
+      const low = priced && day.fare === min;
+      const value = past ? "—" : day.status === "empty" ? "No flights" : priced ? inr(day.fare) : "Check fares";
+      const info = past ? "Past date" : day.status === "empty" ? "Unavailable" : low ? "Lowest shown" : priced ? "Indicative" : "Search this date";
+      return `<button type="button" class="cal-day ${selected ? "on" : ""} ${low ? "lowest" : ""} ${!priced ? "unpriced" : ""}" data-date="${esc(d)}" aria-pressed="${selected}" ${past ? "disabled" : ""}><span>${esc(calLabel(d))}</span><b>${esc(value)}</b><small>${esc(info)}</small></button>`;
+    }).join("");
+  }
+  function searchDate(date) {
+    const p = state.lastSearchPayload || {};
+    if (!validDate(date) || date < ($("departInput").min || isoLocal(new Date())) || state.searching || Number(p.journeyType) === 3) return;
+    const ret = $("returnInput");
+    if ([2, 5].includes(Number(p.journeyType)) && validDate(p.returnDate) && validDate(p.depart)) {
+      const offset = Math.round((Date.parse(date + "T12:00:00Z") - Date.parse(p.depart + "T12:00:00Z")) / 86400000);
+      ret.value = shiftDate(p.returnDate, offset);
+    }
+    $("departInput").value = date;
+    $("searchForm").requestSubmit();
   }
 
   function renderTimeline(current) {
@@ -658,6 +702,11 @@
     return list.filter((r) => r && r.ResultIndex);
   }
 
+  function validSearchResults(raw) {
+    if (!Array.isArray(raw)) return false;
+    return raw.flat(Infinity).every(x => x && typeof x === "object" && !!x.ResultIndex);
+  }
+
   function combinedOrSeparate(raw) {
     const results = raw;
     if (Array.isArray(results) && results.length >= 2 && Array.isArray(results[0]) && Array.isArray(results[1])) {
@@ -666,6 +715,25 @@
     return { combined: flattenResults(results), ob: [], ib: [] };
   }
 
+  function departureMinutes(r) {
+    const first = iterSegs(r.Segments)[0]; const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(hhmm(depT(first)));
+    return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+  }
+  function clockMinutes(v) { const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(v || "")); return m ? Number(m[1])*60 + Number(m[2]) : null; }
+  function validHours(a, b) { return clockMinutes(a) != null && clockMinutes(b) != null && clockMinutes(a) >= 1 && clockMinutes(a) <= clockMinutes(b); }
+  function sortGroups(groups) {
+    const mode = $("flightSort")?.value || "recommended";
+    const minutes = (r) => iterSegs(r.Segments).reduce((sum, x) => sum + Number(x.Duration || x.AccumulatedDuration || 0), 0) || Infinity;
+    return groups.sort((a,b) => {
+      if (mode === "price") return resTotal(a[0]) - resTotal(b[0]);
+      if (mode === "earliest" || mode === "latest") {
+        const x = departureMinutes(a[0]), y = departureMinutes(b[0]);
+        if (x === null || y === null) return x === y ? 0 : x === null ? 1 : -1;
+        return mode === "earliest" ? x-y : y-x;
+      }
+      return mode === "duration" ? minutes(a[0])-minutes(b[0]) : 0;
+    });
+  }
   function applyFilters(list) {
     const f = state.filters;
     return list.filter((r) => {
@@ -673,11 +741,10 @@
       if (f.gds && r.IsLCC) return false;
       if (f.direct && !isDirect(r)) return false;
       if (f.refundable && r.IsRefundable !== true) return false;
-      if (f.morning) {
-        const first = iterSegs(r.Segments)[0];
-        const h = new Date(depT(first) || "").getHours();
-        if (!(h >= 5 && h < 12)) return false;
-      }
+      const start = state.timeStart || "00:01", end = state.timeEnd || "23:59";
+      const min = departureMinutes(r);
+      if (start !== "00:01" || end !== "23:59") { if (min === null || min < clockMinutes(start) || min > clockMinutes(end)) return false; }
+      if (f.morning && (min === null || min < 300 || min >= 720)) return false;
       return true;
     });
   }
@@ -746,7 +813,7 @@
     return [...map.values()].map((g) => {
       g.sort((a, b) => resTotal(a) - resTotal(b));
       const seen = new Set();
-      return g.filter((r) => { const k = resFareName(r).toLowerCase() + "|" + resTotal(r); if (seen.has(k)) return false; seen.add(k); return true; });
+      return g.filter((r) => { const k = String(r.ResultIndex || ""); if (seen.has(k)) return false; seen.add(k); return true; });
     });
   }
   function groupFor(r) { return groupResults((state.results || []).filter((x) => flightKey(x) === flightKey(r)))[0] || [r]; }
@@ -766,9 +833,9 @@
     const total = opts.total != null ? opts.total : (fares ? resTotal(cur) : groupFare(r));
     const rows = fares ? `<div class="frows" role="radiogroup" aria-label="Fare types">${fares.map((f, k) => {
       const sg = iterSegs(f.Segments)[0] || {}; const ref = refundOf(f);
-      return `<label class="frow ${k === sel ? "on" : ""}"><input type="radio" name="fr${i}" value="${k}" ${k === sel ? "checked" : ""} /><span class="fr-ic" title="Cabin baggage">🎒 ${esc(sg.CabinBaggage || "0 KG")}</span><span class="fr-ic" title="Check-in baggage">🧳 ${esc(sg.Baggage || "0 KG")}</span><span class="fr-ref ${ref === true ? "y" : ref === false ? "n" : "u"}" title="${refundLabel(ref)}" aria-label="${refundLabel(ref)}">R</span><span class="fr-tag">${esc(resFareName(f))}</span><b class="fr-price">${inr(resTotal(f))}</b></label>`;
+      return `<label class="frow ${k === sel ? "on" : ""}"><input type="radio" name="fr${i}" value="${k}" ${k === sel ? "checked" : ""} /><span class="fr-ic" title="Cabin baggage">🎒 ${esc(sg.CabinBaggage || "Not listed")}</span><span class="fr-ic" title="Check-in baggage">🧳 ${esc(sg.Baggage || "Not listed")}</span><span class="fr-ref ${ref === true ? "y" : ref === false ? "n" : "u"}" title="${refundLabel(ref)}" aria-label="${refundLabel(ref)}">R</span><span class="fr-tag">${esc(resFareName(f))}</span><b class="fr-price">${inr(resTotal(f))}</b></label>`;
     }).join("")}</div>` : "";
-    const more = fares && fares.length > 1 ? `<button type="button" class="more-fares" data-more="${i}">More fares ⌃</button>` : "";
+    const more = fares && fares.length ? `<button type="button" class="more-fares" data-more="${i}">Compare fares and rules</button>` : "";
     return `<article class="fcard tbo" style="--i:${i}" data-card="${i}">
       <div class="fc-head">
         <div class="al-block">${alogo(code)}<small class="al-no">${esc(flightNos(r))}</small></div>
@@ -787,7 +854,7 @@
         <div class="price-amt"><b>${inr(total)}</b>
         <small>${isGroup() ? "for all " + groupTotal() + " passengers" : "total fare"}</small></div>
         ${more}
-        <button type="button" class="cta" data-pick="${pickIndex}">Book now</button>
+        <button type="button" class="cta" data-pick="${pickIndex}">View fares</button>
       </div>
     </article>`;
   }
@@ -915,7 +982,7 @@
     if (opts.payPage) { const q = state.quote || state.chosen || {}; h += `<div class="pay-flight">${alogo(airlineOf(q), "sm")}<span><b>${esc(airlineName(q))}</b><small>${esc(flightNos(q))}</small></span></div>`; }
     if (opts.service) h += row("Journey", esc(opts.service));
     h += row("Fare" + (isGroup() ? "<small>" + groupTotal() + " passengers</small>" : ""), inr(d.fare));
-    h += row("K3/GST", inr(d.k3gst));
+    h += row("K3/GST", d.k3gst == null ? "Not separately supplied" : inr(d.k3gst));
     h += row("Fee &amp; Surcharge", inr(d.feeSurcharge));
     if (d.extras) h += row("Seat / meal / baggage", inr(d.extras));
     if (opts.payPage) {
@@ -930,15 +997,30 @@
     h += "</section>";
     return h;
   }
+  function k3FromFare(fare, breakdown) {
+    const read = arr => {
+      if (!Array.isArray(arr)) return null;
+      const rows = arr.filter(t => String(t?.key ?? t?.Key ?? t?.TaxCode ?? "").trim().toUpperCase() === "K3");
+      if (!rows.length) return null;
+      const amounts = rows.map(t => t.value ?? t.Value ?? t.Amount);
+      return amounts.every(v => v !== null && v !== undefined && v !== "" && Number.isFinite(Number(v)) && Number(v) >= 0) ? amounts.reduce((a,v)=>a+Number(v),0) : null;
+    };
+    const aggregate = read(fare?.TaxBreakup || fare?.TaxBreakUp);
+    const pax = Array.isArray(breakdown) ? breakdown.map(b => read(b.TaxBreakup || b.TaxBreakUp)).filter(v => v !== null) : [];
+    const total = pax.length === breakdown?.length && pax.length ? pax.reduce((a,v)=>a+v,0) : null;
+    // FareBreakdown is already aggregated by passenger type. Never add it to aggregate K3.
+    if (aggregate !== null && aggregate > 0) return aggregate;
+    if (total !== null) return total;
+    return aggregate;
+  }
   function displayOf(ch) {
-    const r = state.quote || state.chosen || {};
-    const fo = r.Fare || {};
-    const cf = custFare(r) || 1;
-    const ratio = ch.fare / cf;
-    const k3 = (fo.TaxBreakup || []).filter((t) => String(t.key || "").toUpperCase() === "K3").reduce((a, t) => a + Number(t.value || 0), 0) * ratio;
+    const r = state.quote || state.chosen || {}, fo = r.Fare || {};
+    const cf = custFare(r) || 1, ratio = ch.fare / cf;
+    const k3 = k3FromFare(fo, r.FareBreakdown);
     const base = Math.round(Number(fo.BaseFare || 0) * ratio * 100) / 100;
-    const k3r = Math.round(k3 * 100) / 100;
-    return { fare: base, k3gst: k3r, feeSurcharge: Math.round((ch.fare - base - k3r + ch.fee + ch.gst) * 100) / 100, extras: ch.extras || 0 };
+    const k3r = k3 === null ? null : Math.round(k3 * ratio * 100) / 100;
+    const sum = Math.round((ch.fare - base - (k3r || 0) + ch.fee + ch.gst) * 100) / 100;
+    return { fare: base, k3gst: k3r, feeSurcharge: sum, extras: ch.extras || 0 };
   }
   function amountsHtml(g) {
     if (!g || g.paid == null) return "";
@@ -955,11 +1037,32 @@
       '<p class="small">The group fare is worked out from the per-passenger fares. The airline confirms each booking\u2019s price just before booking; if the total goes up we ask you first.</p></div>';
   }
 
+  function renderNoFlights(kind) {
+    const p = state.lastSearchPayload || {}, date = p.depart || "", today = $("departInput").min || isoLocal(new Date());
+    const title = kind === "error" ? "We couldn’t check flights right now" : kind === "filters" ? "No flights match your selected filters" : "No flights available for this search";
+    const msg = kind === "error" ? "The availability service did not complete the search. Your route and dates are saved. Please try again." : kind === "filters" ? "Flights were returned, but none match your selected airline, cabin or departure filters. Try widening your search." : "No flights matching your search were returned for " + (validDate(date) ? calLabel(date) : "the selected date") + ". Try nearby dates or change your search.";
+    const choices = validDate(date) && Number(p.journeyType) !== 3 ? nearbyDates(date).filter(d => d !== date && d >= today).sort((a,b) => {
+      const ka = calendarStatus(a).status === "available" ? 0 : 1, kb = calendarStatus(b).status === "available" ? 0 : 1;
+      return ka-kb || Math.abs(Date.parse(a)-Date.parse(date))-Math.abs(Date.parse(b)-Date.parse(date));
+    }).slice(0,4) : [];
+    const tiles = choices.map(d => {const a=calendarStatus(d);return `<button type="button" class="alt-date" data-date="${esc(d)}"><b>${esc(calLabel(d))}</b><strong>${a.status === "available" && a.fare > 0 ? esc(inr(a.fare)) : "Check flights"}</strong><small>${a.status === "available" ? "Indicative fare" : "Check availability"}</small></button>`;}).join("");
+    $("resultsTitle").textContent = kind === "error" ? "Search unavailable" : "No matching flights";
+    $("resultList").innerHTML = `<section class="empty-results" role="status"><div class="empty-copy"><div class="empty-icon" aria-hidden="true">⌕</div><div><h2>${title}</h2><p>${esc(msg)}</p><div class="empty-actions">${kind === "error" ? '<button type="button" class="cta" data-try-search>Try again</button>' : kind === "filters" ? '<button type="button" class="cta" data-widen-search>Clear filters and search again</button>' : choices.length ? '<button type="button" class="cta" data-date="' + esc(choices[0]) + '">Check nearby date</button>' : ""}<button type="button" class="ghost" data-go="search">Edit search</button></div></div></div>${tiles && kind !== "error" ? '<div class="empty-alternatives"><h3>Explore nearby dates</h3><p>Indicative prices when supplied; availability is checked when you select a date.</p><div class="alternate-dates">'+ tiles +'</div></div>' : ""}<div class="empty-help">${deskHelp()}</div></section>`;
+    state.viewGroups = []; state.viewList = []; state.selIdx = [];
+  }
   function renderResults() {
     const lists = state.lists || { combined: state.results || [], ob: [], ib: [] };
     const split = !(lists.combined && lists.combined.length) && lists.ob && lists.ob.length && lists.ib && lists.ib.length;
     const s = state.search || {};
     $("resultsLead").textContent = routeLabel(s) + " · " + datesLabel(s) + " · " + paxSummary(s);
+    $("deckMeta").textContent = datesLabel(s) + " · " + paxSummary(s);
+    $("deckFrom").textContent = s.origin || "";
+    $("deckTo").textContent = s.dest || "";
+    $("resultTimeStart").value = state.timeStart || "00:01";
+    $("resultTimeEnd").value = state.timeEnd || "23:59";
+    $("resultTimeLabel").textContent = state.timeStart === "00:01" && state.timeEnd === "23:59" ? "Any time" : (state.timeStart || "00:01") + "–" + (state.timeEnd || "23:59");
+    $("journeyDeck").classList.toggle("is-empty", state.searchStatus === "error" || state.searchStatus === "empty" || !state.results.length);
+    syncResCal();
     if (state.returnNote) $("resultsLead").textContent += " — " + state.returnNote;
     $("filters").innerHTML = [
       ["lcc", "LCC only"],
@@ -968,16 +1071,18 @@
       ["refundable", "Refundable"],
       ["morning", "Morning departures"],
     ].map(([k, l]) => `<button type="button" class="${state.filters[k] ? "on" : ""}" data-filter="${k}">${l}</button>`).join("");
+    if (state.searchStatus === "error") return renderNoFlights("error");
+    if (state.searchStatus === "empty") return renderNoFlights("empty");
+    if (state.searchStatus === "filtered") return renderNoFlights("filters");
     if (split) {
-      const obGroups = groupResults(applyFilters(lists.ob));
-      const ibGroups = groupResults(applyFilters(lists.ib));
+      const obGroups = sortGroups(groupResults(applyFilters(lists.ob)));
+      const ibGroups = sortGroups(groupResults(applyFilters(lists.ib)));
       state.viewGroups = obGroups.concat(ibGroups);
       state.selIdx = state.viewGroups.map(() => 0);
       state.viewList = state.viewGroups.map((g) => g[0]);
       $("resultsTitle").textContent = `${state.viewGroups.length} flight${state.viewGroups.length === 1 ? "" : "s"} found`;
       if (!state.viewGroups.length) {
-        $("resultList").innerHTML = `<p class="lead">No flights match these filters. Try clearing a chip, or search again.</p>`;
-        return;
+        return renderNoFlights("filters");
       }
       let n = 0;
       const block = (title, groups) => {
@@ -993,12 +1098,10 @@
     }
     let list = lists.combined && lists.combined.length ? lists.combined : state.results;
     list = applyFilters(list);
-    const groups = groupResults(list);
+    const groups = sortGroups(groupResults(list));
     $("resultsTitle").textContent = `${groups.length} flight${groups.length === 1 ? "" : "s"} found`;
     if (!groups.length) {
-      state.viewGroups = [];
-      $("resultList").innerHTML = `<p class="lead">No flights match these filters. Try clearing a chip, or search again.</p>`;
-      return;
+      return renderNoFlights(state.results.length ? "filters" : "empty");
     }
     state.viewGroups = groups;
     state.selIdx = groups.map(() => 0);
@@ -1011,6 +1114,7 @@
   const FM_NA = "As per airline rules";
   const fmRuleCache = {};   // ResultIndex -> Promise of compact rules (null when unavailable)
   const fmUpsellCache = {}; // flight key -> Promise of upsell options
+  function clearFareCaches() { for (const c of [fmRuleCache, fmUpsellCache]) Object.keys(c).forEach(k => delete c[k]); state.ruleToken = (state.ruleToken || 0) + 1; }
   function fmIsoHours(d) { const m = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?$/.exec(String(d || "")); if (!m) return null; return Number(m[1] || 0) * 24 + Number(m[2] || 0) + Number(m[3] || 0) / 60; }
   function fmCompactRules(body) {
     const out = [];
@@ -1174,7 +1278,7 @@
     const box = $("fareRules");
     const f = state.quote || state.chosen;
     if (!box || !f) return;
-    const full = formatRules(state.fareRules);
+    let full = formatRules(state.fareRules);
     const basis = [];
     ((state.fareRules && state.fareRules.FareRules) || []).forEach((x) => { if (x && x.FareBasisCode && !basis.includes(x.FareBasisCode)) basis.push(x.FareBasisCode); });
     const sg = iterSegs(f.Segments)[0] || {};
@@ -1199,22 +1303,14 @@
     const [got, ups] = await Promise.all([fmRulesFor(f), fmUpsellFor(f)]);
     if (token !== state.ruleToken) return;
     const rules = got && got.miss ? null : got;
+    if (rules && rules.full) full = formatRules(rules.full);
     const norm = (x) => String(x || "").toLowerCase().replace(/[^a-z0-9]/g, "");
     const name = (state.flags && state.flags.fareFamily) || resFareName(f);
-    const opt = (ups || []).find((u) => String(u.resultIndex) === String(f.ResultIndex)) || (ups || []).find((u) => norm(u.fareFamily) === norm(name));
+    const named = (ups || []).filter(u => norm(u.fareFamily) === norm(name));
+    const opt = (ups || []).find((u) => String(u.resultIndex) === String(f.ResultIndex)) || (named.length === 1 ? named[0] : null);
     paint(rules, (opt && opt.services) || [], false);
   }
-  // Seat and meal benefits the airline publishes for its fare families (IndiGo: goindigo.in fare pages).
-  // Used only when TBO sends no benefit details for the fare. Returns null when the fare is not known.
-  function fmKnownPerks(f) {
-    if (!f || String(airlineOf(f)).toUpperCase() !== "6E") return null;
-    const n = String(resFareName(f) || "").toLowerCase().replace(/[^a-z+]/g, "");
-    if (/stretch/.test(n)) return { seat: "Free seat of your choice", meal: "Free veg meal box and drink" };
-    if (/upfront/.test(n)) return { seat: "Free front-row seat (when available)", meal: "Free snack combo" };
-    if (/flexi|super6e/.test(n)) return { seat: "Free standard seat", meal: "Not included, can be bought at booking" };
-    if (/saver|promo|lite|regular|sale|family|student|senior|armed/.test(n)) return { seat: "Not included, can be bought at booking", meal: "Not included, can be bought at booking" };
-    return null;
-  }
+  // Show seat and meal benefits only when the supplier sends them.
   function fmSeatText(f, svcs) {
     const s = fmBenefit(svcs, /^(standard\s+)?seat|seat\s*(selection|assignment)/i) || fmBenefit(svcs, /seat/i);
     const said = String((s && s.text) || "").replace(/\|/g, " ").trim();
@@ -1224,14 +1320,10 @@
       if (said && !/^seat$/i.test(said) && !/applicable|included/i.test(said)) return fmTidy(said) + (/free|complimentary/i.test(said) ? "" : " (included)");
       return "Free seat included";
     }
-    if (s && s.chargeable) return "Payable, choose a seat at booking";
-    if (s && !s.saidNo && fmKnownPerks(f)) return fmKnownPerks(f).seat;
-    if (s) return "Not included";
+    if (s && s.chargeable) return "Payable, subject to airline availability";
+    if (s && s.saidNo) return "Not included";
     const note = fmRemarkBits(f, /seat/i);
     if (note) return note;
-    const known = fmKnownPerks(f);
-    if (known) return known.seat;
-    if (f && f.IsLCC) return /saver|promo|lite|value|sale|regular|standard/i.test(resFareName(f)) ? "Not included, can be bought at booking" : "Not listed for this fare, ask our desk";
     return "Not listed on this fare";
   }
   function fmMealText(f, svcs) {
@@ -1239,11 +1331,8 @@
     const said = String((s && s.text) || "").replace(/\|/g, " ").trim();
     if (s && s.included) return said && !/^meal$/i.test(said) && !/applicable|included/i.test(said) ? fmTidy(said) + (/free|complimentary/i.test(said) ? "" : " (included)") : "Included with this fare";
     if (s && s.chargeable) return "Payable, can be bought at booking";
-    if (s && !s.saidNo && fmKnownPerks(f)) return fmKnownPerks(f).meal;
-    if (s) return "Not included";
+    if (s && s.saidNo) return "Not included";
     if (f && f.IsFreeMealAvailable === true) return "Included with this fare";
-    const known = fmKnownPerks(f);
-    if (known) return known.meal;
     if (f && f.IsFreeMealAvailable === false) return f.IsLCC ? "Not included, can be bought at booking" : "Not included";
     const note = fmRemarkBits(f, /meal|food/i);
     if (note) return note;
@@ -1264,8 +1353,9 @@
   function fmUpsellMatch(f, ups, base) {
     const norm = (x) => String(x || "").toLowerCase().replace(/[^a-z0-9]/g, "");
     const list = ups || [];
+    const named = list.filter(u => norm(u.fareFamily) === norm(resFareName(f)));
     return list.find((u) => String(u.resultIndex) === String(f.ResultIndex))
-      || list.find((u) => norm(u.fareFamily) === norm(resFareName(f)))
+      || (named.length === 1 ? named[0] : null)
       || (base && String(f.ResultIndex) === String(base.ResultIndex) ? list.find((u) => u.isBase) : null)
       || null;
   }
@@ -1523,11 +1613,11 @@
       const free = Number(s.AvailablityType) === 1;
       const pr = priceOf(s);
       const cls = !free ? "taken" : pr ? "paid" : "free";
-      return gap + '<button type="button" class="sm-seat ' + cls + '" data-code="' + esc(s.Code) + '" data-taken="' + (free ? 0 : 1) + '"' + (free ? "" : " disabled") + ' title="' + esc(s.Code) + (!free ? " · taken" : pr ? " · " + inr(pr) : " · free") + '">' + (free && pr ? "<small>" + pr + "</small>" : "") + "</button>";
+      return gap + '<button type="button" aria-label="Seat ' + esc(s.Code) + (!free ? ' unavailable' : pr ? ' ' + esc(inr(pr)) : ' free') + '" class="sm-seat ' + cls + '" data-code="' + esc(s.Code) + '" data-taken="' + (free ? 0 : 1) + '"' + (free ? "" : " disabled") + ' title="' + esc(s.Code) + (!free ? " · taken" : pr ? " · " + inr(pr) : " · free") + '">' + (free && pr ? "<small>" + pr + "</small>" : "") + "</button>";
     }).join("") + "</div>").join("");
     return '<div class="sm" style="grid-column:1/-1"><details><summary>Choose on the seat map</summary>' +
       '<div class="sm-legend"><span><i class="free"></i>Free</span><span><i class="paid"></i>Paid (price shown)</span><span><i class="taken"></i>Taken</span><span><i class="on"></i>Yours</span></div>' +
-      '<div class="sm-scroll"><div class="sm-grid" data-p="' + p + '" data-s="' + si + '">' + head + body + "</div></div>" +
+      '<div class="immersive-seat-map"><div class="cabin-view" data-cabin-p="' + p + '" data-cabin-s="' + si + '"><span>Illustrative cabin view · actual seats shown alongside</span></div><div class="sm-scroll"><div class="sm-grid" data-p="' + p + '" data-s="' + si + '">' + head + body + "</div></div></div>" +
       '<p class="sm-pick" data-p="' + p + '" data-s="' + si + '">Tap a seat to choose it.</p></details></div>';
   }
   function syncSeatMaps() {
@@ -1549,6 +1639,8 @@
       if (note && sel) {
         const seg = m.seatSegs[s]; const o = sel.value && seg ? seg.seats.find((x) => x.Code === sel.value) : null;
         note.textContent = o ? "Selected seat " + o.Code + (priceOf(o) ? " · " + inr(priceOf(o)) : " · free") : "Tap a seat to choose it.";
+        const photo = box.querySelector('.cabin-view[data-cabin-p="' + p + '"][data-cabin-s="' + s + '"]');
+        if (photo) { const windowSeat = o && /window/i.test(SEAT_TYPES[o.SeatType] || ""); photo.classList.toggle("window-scene", !!windowSeat); photo.querySelector("span").textContent = (o ? "Selected seat " + o.Code + " · " : "") + "Illustrative " + (windowSeat ? "window" : "cabin") + " view"; }
       }
     });
   }
@@ -1946,24 +2038,25 @@
     }
     const quoteCharges = r ? charges() : null;
     $("quoteCard").innerHTML = r ? renderCard(r, 0, -1, { total: quoteCharges.total }).replace(/<button[\s\S]*?<\/button>/, "") +
-      `${f.fareFamily ? `<p class="lead" style="margin-top:10px"><strong>Fare:</strong> ${esc(titleCase(f.fareFamily))}${f.upsell ? " (upgraded fare)" : ""}</p>` : ""}<p class="lead" style="margin-top:10px">Your ticket is issued right after your payment is confirmed.
+      `${f.fareFamily ? `<p class="lead" style="margin-top:10px"><strong>Fare:</strong> ${esc(titleCase(f.fareFamily))}${f.upsell ? " (upgraded fare)" : ""}</p>` : ""}<p class="lead" style="margin-top:10px">After verified payment, the airline processes ticket issuance. Your ticket appears when issued.
       ${f.panRequired ? " PAN is required." : ""} ${f.passportRequired ? " Passport is required." : ""} ${f.isGstMandatory ? " GST details are required." : ""}</p>` : "";
     if (r) $("quoteCard").insertAdjacentHTML("beforeend", chargesHtml(quoteCharges));
   }
 
   function renderReview() {
+    state.termsAccepted = false; if ($("reviewAgree")) $("reviewAgree").checked = false;
     const r = state.quote || {};
     const pax = state.pax.map((p) => `${p.Title} ${p.FirstName} ${p.LastName}`).join(", ");
     $("reviewBox").innerHTML = `
       <div class="quote-card">
         ${r.ResultIndex ? renderCard(r, 0, -1, { total: charges().total }).replace(/<button[\s\S]*?<\/button>/, "") : ""}
         ${state.flags?.fareFamily ? `<p><strong>Fare:</strong> ${esc(titleCase(state.flags.fareFamily))}</p>` : ""}
-        <p><strong>Passengers:</strong> ${pax}</p>
+        <p><strong>Passengers:</strong> ${esc(pax)}</p>
         ${ssrSummaryLines().length ? `<p><strong>Special requests (sent with the booking):</strong></p><ul class="sr-list">${ssrSummaryLines().map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : ""}
         ${deskRequestLines().length ? `<p><strong>Specific request for our desk:</strong></p><ul class="sr-list">${deskRequestLines().map((l) => `<li>${esc(l)}</li>`).join("")}</ul><p class="lead">Our desk will confirm this with the airline before anything is added. No charge is taken for it now.</p>` : ""}
         ${groupPlanHtml()}
         ${chargesHtml(charges())}
-        <p class="lead">Next: secure payment. Your ticket is issued as soon as the payment is confirmed.</p>
+        <p class="lead">Next: secure payment. After verified payment, the airline processes ticket issuance.</p>
       </div>`;
   }
 
@@ -2000,37 +2093,54 @@
     $("releaseBtn").hidden = true;
     if (window.__svNotices) window.__svNotices.render(); // LOCAL PREVIEW: shows messages, sends nothing
   }
+  function ticketItinerary(booking) {
+    const root = booking || {};
+    return root.FlightItinerary || root.Response?.FlightItinerary || root.Response?.Response?.FlightItinerary || root.booking?.Response?.FlightItinerary || root.booking?.FlightItinerary || root.booking || root;
+  }
+  function ticketNumber(p) { return p?.Ticket?.TicketNumber || p?.TicketNumber || p?.TicketNo || ""; }
+  function ticketTime(value) {
+    const p = whenParts(value);
+    return p ? prettyWhen(p) + " " + p.y + " · " + p.hm : "Not supplied";
+  }
+  function ticketBreakdown() {
+    const b = state.payQuote || {}, d = b.display || {}, paid = state.paidAmount;
+    const moneyField = v => v !== "" && v != null && Number.isFinite(Number(v)) && Number(v) >= 0;
+    const money = v => moneyField(v) ? "₹" + Number(v).toLocaleString("en-IN", {minimumFractionDigits:2, maximumFractionDigits:2}) : "Not separately supplied";
+    if (!moneyField(paid)) return '<p>Payment breakdown is not yet available. Check with our desk.</p>';
+    const extras=Number(d.extras || 0), fare=Number(d.fare), k3=Number(d.k3gst), surcharge=Number(d.feeSurcharge);
+    const remaining=Number(paid)-fare-k3-surcharge-extras;
+    const reconciled=[d.fare,d.k3gst,d.feeSurcharge].every(moneyField)&&Number.isFinite(extras)&&extras>=0&&remaining>=-0.01&&Math.abs((fare+k3+surcharge+extras)-Number(b.total))<=0.02;
+    const row=(label,value)=>'<div><span>'+label+'</span><b>'+money(value)+'</b></div>';
+    return '<section class="ticket-pay"><h4>Payment details</h4>'+(reconciled?row("Fare",fare)+row("K3 / GST",k3)+row("Fee &amp; Surcharge",surcharge)+(extras?row("Seat, meal and baggage",extras):"")+(remaining>0.01?row("Payment convenience fee",remaining):""):'<p>Detailed fare breakdown is awaiting reconciliation; only the verified amount paid is shown.</p>')+row("Total paid",paid)+'</section>';
+  }
   function renderPass() {
+    $("printTicket").hidden = true;
     if (state.group) return renderGroupPass();
-    $("confirmTitle").textContent = "Your journey is confirmed!";
-    $("sarathiFarewell").hidden = false;
-    const b = state.booking || {};
-    const itin = b.FlightItinerary || b.booking || b;
-    const pnr = state.pnr || itin.PNR || b.PNR || "—";
-    const id = state.bookingId || itin.BookingId || b.BookingId || "—";
-    const s = state.search || {};
-    $("boardPass").innerHTML = `
-      <span class="holo-shimmer" aria-hidden="true"></span>
-      ${SEAL("sv-seal--pass")}
-      <span class="stamp">${state.ticketed === false ? "Confirmed" : "Ticketed"}</span>
-      <p class="eyebrow">The Sarvadhara Path</p>
-      <h3>Boarding folio</h3>
-      <dl>
-        <div><dt>PNR</dt><dd>${pnr}</dd></div>
-        <div><dt>Booking ID</dt><dd>${id}</dd></div>
-        <div><dt>Route</dt><dd>${esc(routeLabel(s))}</dd></div>
-        <div><dt>Dates</dt><dd>${esc(datesLabel(s))}</dd></div>
-        <div><dt>Status</dt><dd>${state.ticketed === false ? "Confirmed · ticket being issued" : "Ticket issued"}</dd></div>
-        <div><dt>Total Amount paid</dt><dd>${inr(state.paidAmount || 0)}</dd></div>
-      </dl>
-      ${ssrSummaryLines().length ? `<p class="eyebrow" style="margin-top:12px">Special requests on this booking</p><ul class="sr-list">${ssrSummaryLines().map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : ""}
-      ${deskRequestLines().length ? `<p class="eyebrow" style="margin-top:12px">Specific request sent to our desk</p><ul class="sr-list">${deskRequestLines().map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : ""}
-      ${state.deskSend ? `<p class="lead">${esc(state.deskSend)}</p>` : ""}
-      ${state.ssrDenied ? `<p class="form-err">The airline did not confirm some requests${state.ssrMessage ? ": " + esc(state.ssrMessage) : ""}.</p>` : ""}
-      <p class="lead" style="margin-top:14px">Your booking details and invoice are sent to your email. Questions? WhatsApp +91 99402 99543.</p>
-      <p class="farewell">Go gently. The path is yours — Sarathi, for Sarvadhara.</p>`;
+    const b = state.booking || {}, itin = ticketItinerary(b), passengers = itin.Passenger || itin.Passengers || [];
+    const pax = Array.isArray(passengers) ? passengers.filter(p => p && typeof p === "object") : [];
+    const segs = iterSegs(itin.Segments);
+    const pnr = state.pnr || itin.PNR || b.PNR || "", id = state.bookingId || itin.BookingId || b.BookingId || "";
+    const issued = state.ticketed === true || (pax.length > 0 && pax.every(p => !!ticketNumber(p)));
+    const confirmed = !!pnr;
+    const printable = issued && confirmed && pax.length > 0 && pax.every(p => !!ticketNumber(p)) && segs.length > 0;
+    $("confirmTitle").textContent = printable ? "Your e-ticket is ready" : confirmed ? "Booking confirmed · ticket details pending" : "Booking status · awaiting confirmation";
+    $("sarathiFarewell").hidden = !printable;
+    const label = (v) => esc(v || "Not supplied");
+    const place = (n) => [airportCode(n), n?.Airport?.AirportName || n?.AirportName || cityName(n), (n?.Airport?.Terminal || n?.Terminal) ? "Terminal " + (n.Airport?.Terminal || n.Terminal) : ""].filter(Boolean).map(esc).join(" · ") || "Not supplied";
+    const segHtml=segs.map(g=>`<div class="ticket-segment"><div>${alogo(g.Airline?.AirlineCode)}<b>${esc(g.Airline?.AirlineName || "")} ${esc(g.Airline?.AirlineCode || "")} ${esc(g.Airline?.FlightNumber || "")}</b><small>${g.Airline?.OperatingCarrier ? "Operated by "+esc(g.Airline.OperatingCarrier):""}</small></div><div><span>Departure</span><b>${label(ticketTime(depT(g)))}</b><small>${place(g.Origin)}</small></div><div><span>Arrival</span><b>${label(ticketTime(arrT(g)))}</b><small>${place(g.Destination)}</small></div><div><span>Baggage</span><small>Cabin: ${label(g.CabinBaggage)}<br>Check-in: ${label(g.Baggage)}</small>${g.AirlinePNR ? '<small>Airline PNR: '+esc(g.AirlinePNR)+'</small>':""}</div></div>`).join("");
+    const paxHtml=pax.map(p=>`<tr><td>${esc([p.Title,p.FirstName,p.LastName].filter(Boolean).join(" ") || p.Name || "Not supplied")}</td><td>${label(ticketNumber(p))}</td><td>${label(p.FFNumber || p.FrequentFlyerNumber)}</td></tr>`).join("");
+    const notes = pax.flatMap(p => [p.SeatDynamic,p.MealDynamic,p.Baggage,p.SSR].filter(Array.isArray).flat().map(x => [x?.Origin,x?.Destination,x?.Code,x?.SeatNo,x?.AirlineDescription,x?.Weight!=null?x.Weight+" kg":null].filter(Boolean).join(" ")).filter(Boolean).map(x=>[p.FirstName,p.LastName,x].filter(Boolean).join(" · ")));
+    let requests = []; try { requests = ssrSummaryLines(); } catch {}
+    $("boardPass").innerHTML = `<article class="issued-ticket"><header class="ticket-brand">${SEAL("sv-seal--pass")}<div><h3>Sarvadhara Travels</h3><p>A unit of SarvadharaSai Enterprises</p><small>info@sarvadharatravels.in · +91 99402 99543</small></div><div class="ticket-reference"><strong>${printable ? "E-TICKET" : "BOOKING SUMMARY"}</strong><p>PNR: ${label(pnr)}</p><small>Booking ID: ${label(id)}</small></div></header>
+      <p class="ticket-status">${printable ? "Ticket issued" : confirmed ? "Booking confirmed · complete ticket details not yet verified" : "Booking confirmation pending"}</p>
+      <h4>Passenger details</h4>${paxHtml ? '<div class="ticket-table-wrap"><table><thead><tr><th>Passenger</th><th>E-ticket number</th><th>Frequent flyer</th></tr></thead><tbody>'+paxHtml+'</tbody></table></div>' : '<p>Passenger details are awaiting the airline response.</p>'}
+      <h4>Flight itinerary</h4>${segHtml || '<p>Flight details are awaiting the airline response. Refresh booking details.</p>'}
+      ${notes.length ? '<h4>Airline-supplied ancillary details</h4><ul>'+notes.map(v=>'<li>'+esc(v)+'</li>').join("")+'</ul>' : ""}
+      ${requests.length ? '<h4>Requested extras (confirmation subject to airline)</h4><ul>'+requests.map(v=>'<li>'+esc(v)+'</li>').join("")+'</ul>' : ""}
+      ${state.ssrDenied ? '<p>Some requests were not confirmed by the airline. '+esc(state.ssrMessage||"")+'</p>' : ""}
+      ${ticketBreakdown()}<p class="ticket-info">Carry valid identification. Confirm check-in, baggage and airport requirements with your airline. This itinerary is not a boarding pass.</p></article>`;
+    $("printTicket").hidden = !printable;
     $("releaseBtn").hidden = true;
-    if (window.__svNotices) window.__svNotices.render(); // LOCAL PREVIEW: shows messages, sends nothing
   }
 
   /* ---------- Sarathi ---------- */
@@ -2042,7 +2152,7 @@
     ssr: "This step is only for extras the airline is selling on this fare. A meal or a seat appears here with its price when the airline offers it. Skip anything you do not need.",
     pax: "Enter each passenger's name as it appears on the passport or ID. Children and infants need a date of birth. I will check the rules before we book.",
     review: "One last look at the route, the passengers and the total. Next is payment. Pay only once.",
-    pay: "Check the fare breakdown, then pay once. The ticket is issued after payment is confirmed. If this page hesitates, do not pay again. WhatsApp the desk on +91 99402 99543.",
+    pay: "Check the fare breakdown, then pay once. The airline processes ticket issuance after payment is verified. If this page hesitates, do not pay again. WhatsApp the desk on +91 99402 99543.",
     confirm: "Your journey is confirmed. Your PNR is on this page and in your email. To see it later, use Manage booking.",
   };
   const SX_HELP = {
@@ -2210,6 +2320,7 @@
   /* ---------- wiring ---------- */
   async function onSearch(ev) {
     ev.preventDefault();
+    if (state.searching || state.payBusy) return;
     $("searchErr").textContent = "";
     const fd = new FormData($("searchForm"));
     const payload = {
@@ -2252,10 +2363,26 @@
       syncPax(null, paxMsg);
       return;
     }
+    const timeStart = $("searchTimeStart").value || "00:01", timeEnd = $("searchTimeEnd").value || "23:59";
+    if (!validHours(timeStart, timeEnd)) { $("searchErr").textContent = "Choose a valid departure time range from 00:01 to 23:59."; return; }
+    state.timeStart = timeStart; state.timeEnd = timeEnd;
+    state.searching = true;
+    $("searchBtn").disabled = true;
+    state.termsAccepted = false;
+    state.lastSearchPayload = payload;
+    state.search = rememberSearch(payload);
+    state.searchStatus = "loading";
+    state.results = []; state.lists = {combined: [], ob: [], ib: []}; state.viewList = []; state.viewGroups = [];
+    state.chosen = null; state.quote = null; state.pax = []; state.group = null; state.payment = null; state.payRef = null;
+    state.payQuote = null; state.paidAmount = null; state.booking = null; state.pnr = null; state.bookingId = null; state.ticketed = undefined; state.ssrLoaded = false; state.ssrSel = []; state.ssrModel = null; state.ssrPicks = { meals: [], bags: [], seats: [] }; state.extras = 0; state.hold = null; clearFareCaches();
+    state.searchAt = null; state.returnNote = ""; state.calMap = {}; state.calError = false;
+    $("resultsErr").textContent = "";
     showLoading("Sarathi is scanning the skies…", "search");
     sarathiSay("Sarathi is scanning the skies for this route. A moment, please.");
     try {
-      let res = await api("/search", payload);
+      // Fetch the seven-day calendar first, then obtain the booking search/TraceId. Never use calendar rows as bookable flight results.
+      await loadCalendarBase(payload);
+      let res = await availabilityRequest("/search", payload, 45000);
       const usedPayload = payload;
       state.returnNote = "";
       // Multi-city must come back as one ticket for all flights; if the airlines price each flight separately, say so.
@@ -2265,7 +2392,10 @@
         return;
       }
       hideLoading();
-      if (!res.ok) { $("searchErr").textContent = res.error || "Search failed."; if (res.paxLimit) syncPax(null, res.error); if (res.timeout) sarathiSay("The search timed out. Try a slightly different date."); return; }
+      if (!res.ok || !validSearchResults(res.results)) {
+        if (res.paxLimit) { syncPax(null, res.error); $("searchErr").textContent = res.error || "Please check the passenger count."; showStep("search"); return; }
+        state.searchStatus = "error"; renderResults(); showStep("results"); return;
+      }
       state.lastSearchPayload = usedPayload;
       state.searchAt = Date.now();
       state.search = rememberSearch(payload, res.search);
@@ -2278,46 +2408,13 @@
       const allCount = rawList.length;
       narrowLists();
       if (res.traceAt) startTraceClock(res.traceAt, res.traceTtlMs);
-      if (!state.results.length) {
-        const d = payload.depart;
-        const next = [];
-        if (d) {
-          const base = new Date(d + "T00:00:00");
-          for (const add of [1, 2, 3]) {
-            const n = new Date(base); n.setDate(n.getDate() + add);
-            next.push(isoLocal(n));
-          }
-        }
-        const niceDate = (iso) => prettyWhen(whenParts(iso + "T12:00")) || iso;
-        const airlineName = { "6E": "IndiGo", AI: "Air India", IX: "Air India Express", SG: "SpiceJet", QP: "Akasa Air" }[airlinePick];
-        const cabinName = { 2: "Economy", 3: "Premium economy", 4: "Business", 6: "First" }[Number(payload.cabin)];
-        let html;
-        if (airlineName && allCount) {
-          html = airlineName + " has no flights for this search. Choose All airlines to see the other carriers.";
-        } else if (cabinName && allCount) {
-          html = cabinName + " has no flights for this search. Choose All cabins to see the other cabins.";
-        } else if (next.length) {
-          html = (cabinName ? "No " + cabinName + " flights for that search." : "I could not find flights for that search.");
-          const buttons = next.map((iso) => '<button type="button" class="text-btn alt-date" data-date="' + esc(iso) + '">' + esc(niceDate(iso)) + "</button>");
-          const last = buttons.pop();
-          html += " You could try " + (buttons.length ? buttons.join(", ") + " or " + last : last) + ".";
-        } else {
-          html = "I could not find flights for that search. Try another date, airline, or special return.";
-        }
-        $("searchErr").innerHTML = html;
-        $("searchErr").querySelectorAll(".alt-date").forEach((b) => b.addEventListener("click", () => {
-          $("departInput").value = b.dataset.date;
-          $("searchForm").requestSubmit();
-        }));
-        sarathiSay("I am sorry — I could not find flights for that combination. A day or two later often helps, or a different airline source. I am here when you are ready.");
-        return;
-      }
+      state.searchStatus = !allCount ? "empty" : !state.results.length || !groupResults(state.results).length ? "filtered" : "available";
+      if (state.searchStatus === "empty" || state.searchStatus === "filtered") sarathiSay("No flights match this search. I can help you try nearby dates or change your filters.");
       renderResults();
       showStep("results");
     } catch (err) {
-      hideLoading();
-      $("searchErr").textContent = err.message || "Search failed.";
-    }
+      hideLoading(); state.searchStatus = "error"; renderResults(); showStep("results");
+    } finally { state.searching = false; $("searchBtn").disabled = false; }
   }
 
   // Calendar prices carry the same markup as every other price (domestic flat fee; international by cabin).
@@ -2332,28 +2429,27 @@
     return f + feeForFare(rule, f);
   }
   async function loadCalendar() {
-    await loadCalendarBase();
-    syncResCal();
+    // Search itself refreshes the calendar before the TBO TraceId is created.
+    state.calMap = {}; state.calError = false;
   }
-  async function loadCalendarBase() {
-    const origin = codeOf($("originInput").value);
-    const dest = codeOf($("destInput").value);
-    const depart = $("departInput").value;
-    if (!origin || !dest || !depart || tripType() === 3) return;
+  async function loadCalendarBase(p) {
+    state.calMap = {}; state.calError = false;
+    if (!p.origin || !p.dest || !validDate(p.depart) || Number(p.journeyType) === 3) return;
+    const today = $("departInput").min || isoLocal(new Date());
+    const first = shiftDate(p.depart, -3) < today ? today : shiftDate(p.depart,-3);
     try {
-      const res = await api("/calendar", { origin, dest, depart, adults: 1 });
-      if (!res.ok || !res.calendar) { state.calLoaded = false; return; }
-      const days = res.calendar.SearchResults || res.calendar.Results || res.calendar.LowFareCalendar || res.calendar;
-      const arr = Array.isArray(days) ? days : [];
-      if (!arr.length) { state.calLoaded = false; return; }
-      state.calLoaded = true;
-      state.calHtml = arr.slice(0, 16).map((d) => {
-        const date = (d.DepartureDate || d.Date || d.TravelDate || "").toString().slice(0, 10);
-        const fare = calShown(d.Fare || d.LowestFare || d.Price || d.OfferedFare, origin, dest);
-        const on = date === depart ? "on" : "";
-        return `<button type="button" class="cal-day ${on}" data-date="${date}" role="listitem"><span>${calLabel(date)}</span><b>${fare ? inr(fare) : "—"}</b></button>`;
-      }).join("");
-    } catch { state.calLoaded = false; }
+      const res = await availabilityRequest("/calendar", { origin: p.origin, dest: p.dest, depart: first, adults: 1 }, 12000);
+      if (!res.ok || !res.calendar) { state.calError = true; return; }
+      const raw = res.calendar.SearchResults || res.calendar.Results || res.calendar.LowFareCalendar || res.calendar;
+      const rows = Array.isArray(raw) ? raw.flat(Infinity) : [];
+      for (const d of rows) {
+        const date = String(d?.DepartureDate || d?.Date || d?.TravelDate || "").slice(0,10), raw = d?.Fare ?? d?.LowestFare ?? d?.Price ?? d?.OfferedFare;
+        if (!validDate(date) || date < today || typeof raw === "object" || !Number.isFinite(Number(raw)) || Number(raw) <= 0) continue;
+        // The existing endpoint is a one-adult calendar, not a quoted journey fare. Show only indicative options.
+        const fare = calShown(raw, p.origin, p.dest);
+        if (fare > 0 && (!state.calMap[date] || fare < state.calMap[date].fare)) state.calMap[date] = { status:"available", fare };
+      }
+    } catch { state.calError = true; }
   }
   // "2026-12-10" -> "Thu, 10 Dec"
   function calLabel(date) {
@@ -2370,13 +2466,15 @@
     if (!p) { showStep("search"); $("searchErr").textContent = REFRESH_MSG; return; }
     showLoading("Refreshing your fares…", "search");
     try {
+      clearFareCaches();
       const res = await api("/search", p);
       hideLoading();
-      if (!res.ok || !Array.isArray(res.results)) { $("searchErr").textContent = "Please search again to see fresh fares."; showStep("search"); return; }
+      if (!res.ok || !validSearchResults(res.results)) { $("searchErr").textContent = "Please search again to see fresh fares."; showStep("search"); return; }
       state.search = rememberSearch(p, res.search);
       state.lists = combinedOrSeparate(res.results);
       state.filters.direct = !!p.direct;
       narrowLists();
+      state.searchStatus = state.results.length ? "available" : "empty";
       state.searchAt = Date.now();
       if (!state.results.length) { $("searchErr").textContent = "Please search again to see fresh fares."; showStep("search"); return; }
       renderResults();
@@ -2393,17 +2491,20 @@
   function findInResults(key, name, results) {
     const c = (results || []).filter((x) => !isCorporate(x) && flightKey(x) === key);
     const n = String(name || "").toLowerCase();
-    return c.find((x) => resFareName(x).toLowerCase() === n) || null;
+    const matches = c.filter((x) => resFareName(x).toLowerCase() === n);
+    return matches.length === 1 ? matches[0] : null;
   }
   async function silentSearch() {
     const p = state.lastSearchPayload;
     if (!p) return null;
+    clearFareCaches();
     const res = await api("/search", p);
-    if (!res || !res.ok || !Array.isArray(res.results)) return null;
+    if (!res || !res.ok || !validSearchResults(res.results)) return null;
     state.search = rememberSearch(p, res.search);
     state.lists = combinedOrSeparate(res.results);
     state.filters.direct = !!p.direct;
     narrowLists();
+    state.searchStatus = state.results.length ? "available" : "empty";
     state.searchAt = Date.now();
     return state.results;
   }
@@ -2417,7 +2518,7 @@
     (upOpts || []).forEach((u) => {
       if (/corporate|\bsme\b|\bcorp\b/i.test(String(u.fareFamily || "") + " " + String(u.resultFareType || ""))) return;
       const uf = u.customerFare != null ? u.customerFare : u.offeredFare;
-      const dup = cols.find((c) => norm(c.fareFamily) === norm(u.fareFamily) || (Math.abs(c.customerFare - uf) < 1 && norm(c.baggage) === norm(u.baggage)));
+      const dup = cols.find((c) => u.resultIndex && String(c.resultIndex) === String(u.resultIndex) && norm(c.fareFamily) === norm(u.fareFamily));
       if (dup) { if ((u.services || []).length) dup.services = u.services; if (u.fareFamilyCode) dup.fareFamilyCode = u.fareFamilyCode; return; }
       cols.push(Object.assign({}, u, { customerFare: uf, isBase: false, fromUpsell: true }));
     });
@@ -2451,7 +2552,8 @@
       const upOpts = up && up.ok && Array.isArray(up.options) ? up.options : [];
       let ri = r2.ResultIndex, fam = (state.flags && state.flags.fareFamily) || "", isUp = false;
       if (state.pickUpsell) {
-        const opt = upOpts.find((o) => String(o.fareFamily).toLowerCase() === state.pickUpsell.toLowerCase());
+        const matches = upOpts.filter((o) => String(o.fareFamily).toLowerCase() === state.pickUpsell.toLowerCase());
+        const opt = matches.length === 1 ? matches[0] : null;
         if (!opt) { await expiredPickAgain(); return false; }
         ri = opt.resultIndex; fam = opt.fareFamily; isUp = true;
       }
@@ -2486,7 +2588,7 @@
     state.lastActive = Date.now();
     setInterval(() => {
       const step = document.querySelector(".step:not([hidden])")?.dataset.step;
-      if (!state.lastSearchPayload || !state.searchAt) return;
+      if (!state.lastSearchPayload || !state.searchAt || state.searching || state.searchStatus === "empty" || state.searchStatus === "error" || state.searchStatus === "filtered") return;
       if (!["results", "quote", "ssr", "pax", "review", "pay"].includes(step)) return;
       if (state.payBusy || state.keeping || !$("loading").hidden) return;
       if (Date.now() - state.searchAt < KEEP_MS) return;
@@ -2555,10 +2657,10 @@
     const refund = svc(/refund|cancel/i);
     const src = (state.results || []).find((r) => String(r.ResultIndex) === String(o.resultIndex)) || (o.fromSearch || o.isBase ? state.chosen : null) || {};
     return {
-      cabin: o.cabinBaggage || "Not included",
-      check: o.baggage || "Not included",
+      cabin: o.cabinBaggage || "Not supplied by airline",
+      check: o.baggage || "Not supplied by airline",
       meal: say(svc(/meal/i), "Included with this fare", "Charges apply", "Not included") || (src.IsFreeMealAvailable === true ? "Included with this fare" : src.IsFreeMealAvailable === false ? "Not included" : null),
-      seat: say(svc(/seat/i), "Free seat included", "Paid seat selection", "Not included") || (src.IsLCC ? "Not included" : null),
+      seat: say(svc(/seat/i), "Free seat included", "Paid seat selection", "Not included"),
       change: say(svc(/rebook|change|reschedul/i), "Free", "Charges apply", "Not allowed"),
       refund: refund ? say(refund, "Refundable", "Charges apply", "Non-refundable") : refundLabel(o.isRefundable),
     };
@@ -2582,7 +2684,7 @@
     if (single) {
       const sg = iterSegs(qr.Segments || [])[0] || {};
       const base = (u.options || []).find((x) => x.isBase) || (u.options || [])[0] || {};
-      opts = [Object.assign({}, base, { fareFamily: (state.flags && state.flags.fareFamily) || base.fareFamily || "", baggage: base.baggage || sg.Baggage || "", cabinBaggage: base.cabinBaggage || sg.CabinBaggage || "", isRefundable: qr.IsRefundable !== false, services: base.services || [] })];
+      opts = [Object.assign({}, base, { fareFamily: (state.flags && state.flags.fareFamily) || base.fareFamily || "", baggage: base.baggage || sg.Baggage || "", cabinBaggage: base.cabinBaggage || sg.CabinBaggage || "", isRefundable: refundOf(qr), services: base.services || [] })];
     }
     const pick = single ? 0 : state.upsellPick;
     $("upsellLead").textContent = single ? "" : "Swipe to compare. Prices include all taxes and fees for all passengers.";
@@ -2593,7 +2695,7 @@
       const on = i === pick;
       const price = on ? shownTotal(qr, offered(qr)) : shownTotal(qr, o.customerFare != null ? o.customerFare : o.offeredFare);
       const li = rows.map(([k, ic, label]) => {
-        const v = ben[i][k] || "Not included";
+        const v = ben[i][k] || "Check airline rules";
         const bad = /^(not included|not allowed|non-refundable)$/i.test(v);
         return `<li class="${bad ? "no" : ""}"><i>${ic}</i><span>${label}<b>${esc(v)}</b></span></li>`;
       }).join("");
@@ -2617,7 +2719,8 @@
       hideLoading();
       if (!ok) return;
       u = state.upsell || { options: [] };
-      i = u.options.findIndex((x) => x.fareFamily === want.fareFamily && !!x.fromUpsell === !!want.fromUpsell);
+      const matches = u.options.map((x,k) => x.fareFamily === want.fareFamily && !!x.fromUpsell === !!want.fromUpsell ? k : -1).filter(k => k >= 0);
+      i = matches.length === 1 ? matches[0] : -1;
       if (i < 0) { await expiredPickAgain(); return; }
       o = u.options[i];
       if (i === state.upsellPick) return;
@@ -2633,8 +2736,10 @@
       state.flags = quote.flags || {};
       state.ssrPicks = { meals: [], bags: [], seats: [] };
       if (o.fromUpsell) state.pickUpsell = o.fareFamily; else { state.pickName = o.fareFamily; state.pickUpsell = ""; }
+      state.fareRules = null; state.ssrLoaded = false; state.ssrSel = []; state.extras = 0;
       renderUpsell();
       renderQuote();
+      renderRuleSummary();
       sarathiSay(o.isBase ? "Back to the fare you first chose." : `${titleCase(o.fareFamily)} is now selected. I have re-priced it with the airline.`);
     } catch (err) {
       hideLoading();
@@ -2725,6 +2830,7 @@
       state.ssrLoaded = true;
       renderSsr();
     }
+    $("skipExtrasBtn").hidden = !!(state.flags?.seatMandatory || state.flags?.mealMandatory);
     showStep("ssr");
   }
 
@@ -2740,11 +2846,13 @@
   }
   function payPayload() { return { passengers: attachSsrToPax(readPaxForm()) }; }
   async function renderPay() {
+    if (!state.termsAccepted) { $("reviewErr").textContent = "Please agree to the Terms & Conditions."; return; }
     const panel = $("payPanel");
     $("payErr").textContent = "";
     if ($("payCare")) $("payCare").innerHTML = "";
     $("payBookBtn").hidden = true;
     state.gateway = "razorpay";
+    state.payMethod = "razorpay";
     state.payQuote = null;
     panel.innerHTML = '<p class="lead">Confirming the latest fare with the airline…</p>';
     showLoading(isGroup() ? "Checking seats and fares for your whole group…" : "Confirming your fare…", "pay");
@@ -2783,6 +2891,7 @@
     b.addEventListener("click", holdFare);
   }
   async function holdFare() {
+    if (!state.termsAccepted) { $("payErr").textContent = "Please review and agree to the Terms & Conditions first."; return; }
     $("payErr").textContent = "";
     const btn = $("holdBtn");
     if (btn) btn.disabled = true;
@@ -2873,6 +2982,8 @@
     return new Promise((res, rej) => { const sc = document.createElement("script"); sc.src = "https://checkout.razorpay.com/v1/checkout.js"; sc.onload = res; sc.onerror = () => rej(new Error("The payment window could not load. Please check your connection.")); document.head.appendChild(sc); });
   }
   async function startLivePay() {
+    if (!state.termsAccepted) { $("payErr").textContent = "Please review and agree to the Terms & Conditions first."; return; }
+    if (state.payBusy || state.payment?.verified) { $("payErr").textContent = "A payment is being checked. Please do not pay again."; return; }
     if (state.payMethod === "upi_qr") return startQrPay();
     $("payErr").textContent = "";
     const btn = $("rzpPayBtn");
@@ -3026,7 +3137,8 @@
       renderPass();
       showStep("confirm");
       $("boardPass")?.classList.add("is-reveal");
-      celebrate();
+      if (state.ticketed === true) celebrate();
+      if (state.pnr && state.bookingId) $("detailsBtn").click();
       sarathiSay(`Your journey is confirmed! Wishing you a wonderful trip. PNR ${res.pnr || "pending"} and Booking ID ${res.bookingId || "pending"}.`);
     } catch (err) {
       hideLoading();
@@ -3315,15 +3427,14 @@
     $("swapBtn").addEventListener("click", () => {
       const a = $("originInput").value; $("originInput").value = $("destInput").value; $("destInput").value = a; syncTripType(); loadCalendar();
     });
-    $("resRow").addEventListener("click", (e) => {
-      const b = e.target.closest("[data-date]");
-      if (!b) return;
-      const d = b.dataset.date;
-      $("departInput").value = d;
-      const ret = $("returnInput");
-      if (ret && ret.value && ret.value < d && tripType() !== 1) ret.value = d;
-      document.querySelectorAll("#resRow .cal-day").forEach((x) => x.classList.toggle("on", x.dataset.date === d));
-      $("searchBtn").click();
+    $("resRow").addEventListener("click", e => {const b=e.target.closest("[data-date]");if(b&&!b.disabled)searchDate(b.dataset.date);});
+    $("calPrev").addEventListener("click",() => {if (state.lastSearchPayload) searchDate(shiftDate(state.lastSearchPayload.depart,-1));});
+    $("calNext").addEventListener("click",() => {if (state.lastSearchPayload) searchDate(shiftDate(state.lastSearchPayload.depart,1));});
+    $("flightSort").addEventListener("change",renderResults);
+    $("applyHours").addEventListener("click",() => {
+      const a=$("resultTimeStart").value,b=$("resultTimeEnd").value;
+      if(!validHours(a,b)) { $("timeFilterError").textContent="Choose a valid time range from 00:01 to 23:59."; return; }
+      $("timeFilterError").textContent=""; state.timeStart=a;state.timeEnd=b;$("searchTimeStart").value=a;$("searchTimeEnd").value=b;renderResults();
     });
     $("loginForm").addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -3348,6 +3459,17 @@
       renderResults();
     });
     $("resultList").addEventListener("click", (e) => {
+      const date=e.target.closest("[data-date]"); if(date){searchDate(date.dataset.date);return;}
+      if(e.target.closest("[data-try-search]")){$("searchForm").requestSubmit();return;}
+      if(e.target.closest("[data-widen-search]")){
+        state.filters={lcc:false,gds:false,direct:false,refundable:false,morning:false,corporate:false};
+        state.timeStart="00:01";state.timeEnd="23:59";
+        $("searchTimeStart").value="00:01";$("searchTimeEnd").value="23:59";
+        document.querySelector('[name="direct"]').checked=false;
+        document.querySelector('[name="source"]').value="";
+        document.querySelector('[name="cabin"]').value="1";
+        $("searchForm").requestSubmit();return;
+      }
       const more = e.target.closest("[data-more]");
       if (more) { openFareModal(Number(more.dataset.more)); return; }
       const b = e.target.closest("[data-pick]");
@@ -3424,7 +3546,16 @@
       if (!lead.AddressLine1 || !lead.City) { $("paxErr").textContent = "Please enter your address and city."; return; }
       openExtras();
     });
-    $("confirmBtn").addEventListener("click", () => { renderPay(); showStep("pay"); });
+    $("confirmBtn").addEventListener("click", () => {
+      if (!$("reviewAgree").checked) { $("reviewErr").textContent = "Please tick I agree to the Terms & Conditions before continuing."; $("reviewAgree").focus(); return; }
+      state.termsAccepted = true; $("reviewErr").textContent = ""; showStep("pay"); renderPay();
+    });
+    $("skipExtrasBtn").addEventListener("click", () => {
+      if (state.flags?.seatMandatory || state.flags?.mealMandatory) { $("ssrErr").textContent = "This fare has a required seat or meal selection."; return; }
+      $("ssrBox").querySelectorAll("[data-sr]").forEach(el => { if (el.type === "checkbox") el.checked = false; else if (el.tagName === "SELECT") el.value = ""; });
+      state.ssrSel = []; state.ssrPicks = {meals:[], bags:[], seats:[]}; state.extras = 0;
+      if (state.ssrModel) readSsr(); renderReview(); showStep("review");
+    });
     $("payBookBtn").addEventListener("click", () => placeBooking(!!state.flags.isPriceChanged, false));
     $("ssrBox").addEventListener("click", (e) => {
       const sm = e.target.closest(".sm-seat");
@@ -3462,13 +3593,15 @@
       if (step === "pay") renderPay();
       showStep(step);
     });
+    $("printTicket").addEventListener("click", () => window.print());
     $("detailsBtn").addEventListener("click", async () => {
       showLoading("Refreshing booking details…");
       try {
         const res = await api("/booking-details", { pnr: state.pnr, bookingId: state.bookingId });
         hideLoading();
         if (!res.ok) { $("confirmErr").textContent = res.error; return; }
-        state.booking = res.booking;
+        state.booking = res.booking || res.raw || state.booking;
+        if (res.ticketed === true) state.ticketed = true;
         renderPass();
       } catch (err) { hideLoading(); $("confirmErr").textContent = err.message; }
     });

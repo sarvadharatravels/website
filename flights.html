@@ -17,7 +17,8 @@
   <meta name="theme-color" content="#7A1F2B" />
   <meta name="tbo-api" content="https://sarvadhara-tbo-uat.sarvadhara.workers.dev/api" />
   <link rel="icon" href="https://sarvadharatravels.in/favicon.ico" />
-  <link rel="stylesheet" href="assets/tbo-uat/tbo-uat.css?v=live48" />
+  <link rel="stylesheet" href="assets/tbo-uat/tbo-uat.css?v=immersive1" />
+  <link rel="stylesheet" href="assets/tbo-uat/immersive-scenes.css?v=1" />
 </head>
 <body>
   <a class="skip" href="#main">Skip to booking</a>
@@ -29,8 +30,9 @@
       <span class="home-lbl">Home</span>
     </a>
     <a class="brand" href="#search" data-go="search">
-      <span>Sarvadhara <small>Travels · Flights</small></span>
+      <img src="assets/img/sarvadharasai-enterprises-logo.jpg" alt="" width="52" height="52" /><span>SARVADHARA <small>TRAVELS</small></span>
     </a>
+    <nav class="journey-nav" aria-label="Main navigation"><a href="flights.html" aria-current="page">Flights</a><a href="about.html">About Us</a><a href="travel-info.html">Travel Tips</a><a href="contact.html">Contact</a><a href="manage-booking.html" class="manage-nav">Manage Booking</a></nav>
     <div class="top-actions">
       <button type="button" class="text-btn svc-btn" id="svcBtn" aria-expanded="false" aria-controls="svcMenu">Services</button>
       <button type="button" class="text-btn" id="logoutBtn" hidden>Sign out</button>
@@ -49,6 +51,7 @@
   </nav>
 
   <main id="main">
+    <ol class="timeline" id="timeline" aria-label="Booking progress"></ol>
     <section class="step" id="step-login" data-step="login" hidden>
       <div class="login-card">
         <p class="eyebrow">Booking desk</p>
@@ -94,8 +97,7 @@
             <text class="arc-code" id="arcTo" x="1120" y="214" text-anchor="middle"></text>
           </svg>
         </div>
-        <p class="eyebrow">The Sarvadhara Path</p>
-        <h1>The seal opens the sky. <em>We will hold the path with care.</em></h1>
+        <div class="signature-copy"><h1>Your next journey<br /><em>starts here.</em></h1><p>Search flights, compare fares and make the journey yours.</p></div>
       </div>
       <form class="folio search-folio" id="searchForm">
         <div class="trip-pills" role="group" aria-label="Trip type">
@@ -160,6 +162,7 @@
           <p class="pax-warn" id="paxWarn" hidden></p>
           <p class="pax-note fare-type-note" id="fareTypeNote" hidden></p>
         </div>
+        <details class="time-disclosure"><summary>Departure time <span>Optional</span></summary><div class="hour-inputs"><label>Earliest departure <input type="time" id="searchTimeStart" value="00:01" min="00:01" max="23:59" /></label><label>Latest departure <input type="time" id="searchTimeEnd" value="23:59" min="00:01" max="23:59" /></label></div><p class="hour-note">Local departure time · 24-hour clock.</p></details>
         <button class="cta" type="submit" id="searchBtn">Search flights</button>
         <p class="form-err" id="searchErr" aria-live="polite"></p>
       </form>
@@ -167,15 +170,22 @@
     </section>
 
     <section class="step" id="step-results" data-step="results" hidden>
+      <div class="journey-deck" id="journeyDeck">
+        <div class="deck-top"><span id="deckMeta"></span><button type="button" class="ghost" data-go="search">Edit search</button></div>
+        <div class="deck-route"><div><small>DEPARTURE</small><b id="deckFrom"></b></div><span class="deck-line" aria-hidden="true">✈</span><div><small>ARRIVAL</small><b id="deckTo"></b></div></div>
+        <span class="deck-caption">Illustrative Sarvadhara aircraft</span>
+      </div>
       <div class="cal-strip res-cal" id="resCal" hidden>
-        <p class="eyebrow">Nearby dates · fares for 1 adult, tap a date to search it</p>
-        <div class="cal-row" id="resRow" role="list"></div>
+        <div class="calendar-head"><div><h3>Compare nearby departure dates</h3><p id="calNote">Indicative fares for one adult · select a date to check availability.</p></div></div>
+        <div class="calendar-tray"><button type="button" class="cal-arrow" id="calPrev" aria-label="Previous departure date">‹</button><div class="cal-row" id="resRow" role="group" aria-label="Dates and indicative fares"></div><button type="button" class="cal-arrow" id="calNext" aria-label="Next departure date">›</button></div>
       </div>
       <div class="results-head">
-        <button type="button" class="step-back results-back" data-go="search">← Back to search</button>
-        <h2 id="resultsTitle">Choose a folio</h2>
+        <h2 id="resultsTitle">Choose your flight</h2>
         <p class="lead" id="resultsLead"></p>
-        <div class="filters" id="filters" role="group" aria-label="Smart filters"></div>
+        <div class="result-control"><div class="filters" id="filters" role="group" aria-label="Flight filters"></div>
+          <label>Sort by <select id="flightSort"><option value="recommended">Recommended</option><option value="price">Lowest fare</option><option value="earliest">Earliest departure</option><option value="latest">Latest departure</option><option value="duration">Shortest flight</option></select></label>
+          <details class="time-disclosure"><summary>Departure time <span id="resultTimeLabel">Any time</span></summary><div class="hour-inputs"><label>From <input type="time" id="resultTimeStart" min="00:01" max="23:59" value="00:01"/></label><label>Until <input type="time" id="resultTimeEnd" min="00:01" max="23:59" value="23:59"/></label></div><button type="button" class="ghost" id="applyHours">Apply hours</button><p id="timeFilterError" class="form-err" role="alert"></p></details>
+        </div>
       </div>
       <div id="resultList" class="result-list"></div>
       <p class="form-err" id="resultsErr" aria-live="polite"></p>
@@ -188,6 +198,7 @@
       <h2>Review the fare</h2>
       <div class="alert" id="priceAlert" hidden role="alert"></div>
       <div id="quoteCard"></div>
+      <section class="upsell" id="upsellBox" hidden><h3>Compare and choose your fare</h3><p class="upsell-lead" id="upsellLead"></p><div id="upsellList" role="radiogroup" aria-label="Fare options"></div><p id="upsellErr" class="form-err" aria-live="polite"></p></section>
       <details class="rules" open><summary>Fare rules</summary><div id="fareRules">Loading rules…</div></details>
       <div class="actions">
         <button type="button" class="ghost" data-go="results">Back to flights</button>
@@ -203,6 +214,7 @@
       <p class="form-err" id="ssrErr" aria-live="polite"></p>
       <div class="actions">
         <button type="button" class="ghost" data-go="pax">Back</button>
+        <button type="button" class="ghost" id="skipExtrasBtn">Skip optional extras</button>
         <button type="button" class="cta" id="ssrNextBtn">Continue to review</button>
       </div>
     </section>
@@ -224,6 +236,7 @@
       <div id="reviewBox"></div>
       <p class="form-err" id="reviewErr" aria-live="polite"></p>
       <div id="bookCare"></div>
+      <div class="terms-agreement"><label for="reviewAgree"><input type="checkbox" id="reviewAgree" required /> <span>I agree to the <a href="https://sarvadharatravels.in/terms.html" target="_blank" rel="noopener noreferrer">Terms &amp; Conditions</a>.</span></label><p>Read the terms and conditions in a new tab before continuing to payment.</p></div>
       <div class="actions">
         <button type="button" class="ghost" id="reviewBackBtn" data-go="ssr">Back</button>
         <button type="button" class="cta" id="confirmBtn">Confirm &amp; continue</button>
@@ -243,12 +256,13 @@
 
     <section class="step" id="step-confirm" data-step="confirm" hidden>
       <div class="celebrate" id="celebrate" aria-hidden="true"></div>
-      <h2>Your journey is confirmed!</h2>
+      <h2 id="confirmTitle">Your booking status</h2>
       <p class="lead farewell" id="sarathiFarewell">Wishing you a wonderful trip. Go gently — Sarathi, for Sarvadhara.</p>
       <div class="pass" id="boardPass"></div>
       <div class="actions">
         <a class="ghost" href="manage-booking.html" style="display:inline-flex;align-items:center;text-decoration:none">Manage booking</a>
         <button type="button" class="ghost" id="detailsBtn">Refresh booking details</button>
+        <button type="button" class="cta" id="printTicket" hidden>Print / save as PDF</button>
         <button type="button" class="ghost" id="releaseBtn" hidden>Release hold / cancel</button>
         <button type="button" class="cta" data-go="search">Book another flight</button>
       </div>
@@ -333,7 +347,7 @@
   </div>
   <div class="exit-veil" id="exitVeil" hidden></div>
   <script src="assets/airports.js?v=13"></script>
-  <script src="assets/tbo-uat/tbo-uat.js?v=live49"></script>
+  <script src="assets/tbo-uat/tbo-uat.js?v=immersive1"></script>
   <script src="assets/sv-insights.js?v=1128p"></script>
   <script>
   (function () {
