@@ -7,8 +7,8 @@
   Subject:  Your e-ticket – {{ROUTE}} {{DEPART_DATE}} – PNR {{PNR}}
   Attach:   the PDF of the same ticket, or a secure Manage Booking link (never a link that works with the PNR alone).
 
-  Placeholders: {{...}} are single values (HTML-escape them). Repeat the blocks between
-  <!-- PASSENGER_ROW -->, <!-- SEGMENT --> and <!-- SERVICE_ROW --> once per passenger / flight.
+  Placeholders: {{...}} are single values (HTML-escape them). Repeat the blocks marked
+  PASSENGER_ROW, SEGMENT and SERVICE_ROW (start and /end marker comments) once per passenger / flight.
   Payment rows: show K3/GST, extras and convenience fee only when they were really charged; the rows must add up to TOTAL_PAID.
   Never write "Not supplied" values as if they were real; leave the airline's missing facts as "Not supplied".
 -->
