@@ -215,10 +215,14 @@
       };
     }
     return {
-      title: 'Booking confirmed',
+      title: 'Successfully booked',
       details: details,
       primary: primary,
-      doneLabel: 'Done'
+      doneLabel: booking.awb && window.SVLabel ? 'See my label' : 'Done',
+      onDone: function () {
+        var l = document.getElementById('cfLabel');
+        if (l && !l.hidden) l.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
     };
   }
 

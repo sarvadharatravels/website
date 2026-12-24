@@ -24,7 +24,8 @@
   <link rel="stylesheet" href="assets/styles.css?v=1218c" />
   <link rel="stylesheet" href="assets/polish.css?v=1128p" />
   <link rel="stylesheet" href="assets/courier-book.css?v=1129cx2" />
-  <link rel="stylesheet" href="assets/courier-flow.css?v=1218a" />
+  <link rel="stylesheet" href="assets/courier-flow.css?v=1224b" />
+  <link rel="stylesheet" href="assets/courier-layers.css?v=1224b" />
   <link rel="stylesheet" href="assets/pay-secure.css?v=1129cx2" />
   <link rel="stylesheet" href="assets/confirm-popup.css?v=1129cp1" />
   <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Sarvadhara Travels", "item": "https://sarvadharatravels.in/"}, {"@type": "ListItem", "position": 2, "name": "Courier & Cargo", "item": "https://sarvadharatravels.in/courier.html"}]}</script>
@@ -117,6 +118,34 @@
     </nav>
   </aside>
 
+  <!-- The 3D parcel: opens layer by layer as you scroll -->
+  <section class="lx" id="lx" aria-label="How your parcel travels">
+    <div class="lx-pin">
+      <div class="lx-beams" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <div class="lx-orbit" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div class="lx-stage">
+        <canvas id="lxCanvas" aria-hidden="true"></canvas>
+        <div class="lx-tags" aria-hidden="true">
+          <span class="lx-tag lx-r" data-l="label">QR label</span>
+          <span class="lx-tag lx-l" data-l="lid">Sealed lid</span>
+          <span class="lx-tag lx-r" data-l="item">Your item</span>
+          <span class="lx-tag lx-l" data-l="cush">Cushioning</span>
+          <span class="lx-tag lx-r" data-l="map">Route</span>
+        </div>
+      </div>
+      <div class="lx-copy">
+        <div class="lx-step is-on"><h2>Every parcel, layer by layer.</h2><p>Compare live courier prices, book, and send from your door.</p></div>
+        <div class="lx-step"><h2>You pack it.</h2><p>Pick small, medium, large or bulky. No measuring needed.</p></div>
+        <div class="lx-step"><h2>We code it.</h2><p>You get a label to print and stick on the box.</p></div>
+        <div class="lx-step"><h2>Couriers compete.</h2><p>See every price and delivery date side by side, then choose.</p></div>
+        <div class="lx-step"><h2>You follow it.</h2><p>Scan the QR on the box to see where the parcel is.</p></div>
+        <div class="lx-step"><h2>Sealed and ready.</h2><p>Two pincodes are all you need to see your price.</p></div>
+        <div class="lx-cta"><a class="cf-btn cf-btn--gold" href="#book">Send a parcel</a><a class="lx-track" href="track.html">Track<span>&nbsp;a parcel</span></a></div>
+      </div>
+      <div class="lx-rail" aria-hidden="true"><i id="lxRail"></i></div>
+    </div>
+  </section>
+
   <!-- Courier booking: easy flow (pincodes > type > size > weight > price > details > pay) -->
   <section class="cf" id="book" aria-labelledby="cfTitle">
     <div class="cf-wrap">
@@ -125,10 +154,20 @@
         <div>
           <p class="cf-kicker">Courier &amp; Cargo</p>
           <h1 id="cfTitle">Send a parcel in a few taps</h1>
-          <p class="cf-sub">No measuring. No typing till the end.</p>
+          <p class="cf-sub">No measuring. See live prices first, then book.</p>
         </div>
         <a class="cf-help" href="tel:+919940299543" data-contact="phone" aria-label="Need help? Call +91 99402 99543"><span class="cf-help-ic" aria-hidden="true">☎</span><span class="cf-help-tx">Need help? <strong>+91 99402 99543</strong></span></a>
       </header>
+
+      <!-- The parcel builds up in layers as the booking moves on -->
+      <div class="hud" id="cfHud" data-step="1">
+        <div class="hud-stack" aria-hidden="true"><i class="hud-sheet is-now"></i><i class="hud-sheet"></i><i class="hud-sheet"></i><i class="hud-sheet"></i><i class="hud-sheet"></i></div>
+        <div class="hud-main">
+          <div class="hud-route"><strong id="hudFrom">Pickup</strong><span class="hud-line" aria-hidden="true"><i></i></span><strong id="hudTo">Delivery</strong></div>
+          <p class="hud-meta" id="hudMeta">Your parcel builds up here, layer by layer</p>
+        </div>
+        <strong class="hud-price" id="hudPrice" aria-live="polite"></strong>
+      </div>
 
       <div class="cf-layout">
         <div class="cf-main">
@@ -151,6 +190,8 @@
               <div class="cf-pin"><input id="cfFrom" inputmode="numeric" maxlength="6" autocomplete="postal-code" placeholder="6-digit pincode" aria-describedby="cfFromNote" /><i class="cf-pin-dot" aria-hidden="true"></i></div>
               <p class="cf-note" id="cfFromNote" aria-live="polite"></p>
             </div>
+
+            <button type="button" class="cf-swap" id="cfSwap" aria-label="Swap pickup and delivery pincodes"><span aria-hidden="true">⇅</span> Swap</button>
 
             <div class="cf-field" id="cfToWrap">
               <label for="cfTo">Deliver to <span>(pincode)</span></label>
@@ -176,7 +217,7 @@
 
             <p class="cf-route" id="cfRoute" aria-live="polite" hidden></p>
 
-            <div class="cf-actions">
+            <div class="cf-actions cf-actions--sticky">
               <button type="button" class="cf-btn cf-btn--primary" id="cfNext1" disabled>Continue</button>
             </div>
           </div>
@@ -255,7 +296,12 @@
           <div class="cf-panel" data-cf-step="3" hidden>
             <h2>Choose your courier</h2>
             <div class="cf-recap" id="cfRecap"></div>
+            <div class="cf-sort" id="cfSort" role="group" aria-label="Sort couriers" hidden>
+              <button type="button" class="is-on" data-sort="price" aria-pressed="true">Lowest price</button>
+              <button type="button" data-sort="time" aria-pressed="false">Fastest delivery</button>
+            </div>
             <div class="cf-offers" id="cfOffers" role="radiogroup" aria-label="Courier options"></div>
+            <button type="button" class="cf-more-offers" id="cfMoreOffers" hidden>Show more couriers</button>
             <p class="cf-msg" id="cfMsg3" aria-live="polite"></p>
             <div class="cf-actions cf-actions--sticky">
               <button type="button" class="cf-btn cf-btn--ghost" id="cfBack3">Back</button>
@@ -272,24 +318,25 @@
               <fieldset class="cf-set">
                 <legend>Sender <em id="cfSenderArea"></em></legend>
                 <label class="cf-in">Your name<input name="sender_name" autocomplete="name" /></label>
-                <label class="cf-in">Mobile number<input name="phone" type="tel" inputmode="tel" autocomplete="tel" /></label>
+                <label class="cf-in">Mobile number<input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="10-digit mobile" /></label>
                 <label class="cf-in">Email (for your confirmation)<input name="email" type="email" autocomplete="email" /></label>
                 <label class="cf-in">Pickup address<textarea name="pickup_address" rows="2" autocomplete="street-address" placeholder="House / flat, street, landmark"></textarea></label>
                 <div class="cf-two">
                   <label class="cf-in">City<input name="sender_city" autocomplete="address-level2" /></label>
                   <label class="cf-in">State<input name="sender_state" autocomplete="address-level1" /></label>
                 </div>
+                <label class="cf-terms cf-remember"><input type="checkbox" id="cfRemember" /> <span>Remember my details on this device for next time</span></label>
               </fieldset>
               <fieldset class="cf-set">
                 <legend>Receiver <em id="cfReceiverArea"></em></legend>
-                <label class="cf-in">Receiver name<input name="receiver_name" /></label>
-                <label class="cf-in">Receiver mobile<input name="receiver_phone" type="tel" inputmode="tel" /></label>
-                <label class="cf-in" id="cfRecvPinWrap" hidden>Postal / ZIP code<input name="receiver_pin" inputmode="numeric" /></label>
-                <label class="cf-in">Receiver email <small>(optional)</small><input name="receiver_email" type="email" /></label>
-                <label class="cf-in">Delivery address<textarea name="receiver_address" rows="2" placeholder="House / flat, street, landmark"></textarea></label>
+                <label class="cf-in">Receiver name<input name="receiver_name" autocomplete="section-receiver shipping name" /></label>
+                <label class="cf-in">Receiver mobile<input name="receiver_phone" autocomplete="section-receiver shipping tel" type="tel" inputmode="tel" /></label>
+                <label class="cf-in" id="cfRecvPinWrap" hidden>Postal / ZIP code<input name="receiver_pin" autocomplete="section-receiver shipping postal-code" /></label>
+                <label class="cf-in">Receiver email <small>(optional)</small><input name="receiver_email" autocomplete="section-receiver shipping email" type="email" /></label>
+                <label class="cf-in">Delivery address<textarea name="receiver_address" autocomplete="section-receiver shipping street-address" rows="2" placeholder="House / flat, street, landmark"></textarea></label>
                 <div class="cf-two">
-                  <label class="cf-in">City<input name="receiver_city" /></label>
-                  <label class="cf-in">State<input name="receiver_state" /></label>
+                  <label class="cf-in">City<input name="receiver_city" autocomplete="section-receiver shipping address-level2" /></label>
+                  <label class="cf-in">State<input name="receiver_state" autocomplete="section-receiver shipping address-level1" /></label>
                 </div>
               </fieldset>
               <fieldset class="cf-set">
@@ -305,7 +352,7 @@
               <p class="cf-msg" id="cfMsg4" aria-live="polite"></p>
               <div class="cf-actions cf-actions--sticky">
                 <button type="button" class="cf-btn cf-btn--ghost" id="cfBack4">Back</button>
-                <button type="submit" class="cf-btn cf-btn--primary" id="cfNext4" disabled>Review &amp; pay</button>
+                <button type="submit" class="cf-btn cf-btn--primary" id="cfNext4">Review &amp; pay</button>
               </div>
             </form>
           </div>
@@ -332,6 +379,26 @@
             <p class="cf-done-ref" id="cxDoneRef" hidden></p>
             <p id="cxDoneBody">Thank you. We will confirm your booking by email shortly.</p>
             <p class="cf-msg cf-done-msg" id="cfDoneMsg" role="status" aria-live="polite"></p>
+            <button type="button" class="cf-link" id="cfCopy" hidden>Copy reference</button>
+            <div class="cf-label" id="cfLabel" hidden>
+              <h3 id="cfLabelTitle">Your QR label is ready</h3>
+              <p id="cfLabelText"></p>
+              <div class="cf-printer"><div class="cf-slot" aria-hidden="true"></div><div class="cf-paper" id="cfLabelArt"></div></div>
+              <div class="cf-actions cf-actions--center" id="cfLabelActions">
+                <a class="cf-btn cf-btn--gold" id="cfLabelOfficial" href="#" target="_blank" rel="noopener" hidden>Courier shipping label</a>
+                <button type="button" class="cf-btn cf-btn--primary" id="cfLabelPrint">Print QR label</button>
+                <button type="button" class="cf-btn cf-btn--ghost" id="cfLabelSave">Save as picture</button>
+              </div>
+            </div>
+            <div class="cf-next" id="cfNextSteps" hidden>
+              <h3>What happens next</h3>
+              <ol>
+                <li id="cfNextFirst">Open your email and find the barcode shipping label.</li>
+                <li>Print the labels and stick them flat on the packed parcel.</li>
+                <li>Keep the parcel ready. The courier collects it from your pickup address.</li>
+                <li>Follow it with your tracking link.</li>
+              </ol>
+            </div>
             <div class="cf-refund-box" id="cfRefundBox" hidden>
               <label for="cfRefundContact">Your email or mobile number used for this booking</label>
               <input id="cfRefundContact" autocomplete="off" placeholder="So we know it is you" />
@@ -461,8 +528,9 @@
   <script src="assets/app.js?v=1218c"></script>
   <script src="assets/sv-insights.js?v=1128p"></script>
   <script src="assets/sv-pay.js?v=1202nb1"></script>
-  <script src="assets/confirm-popup.js?v=1218b"></script>
-  <script src="assets/courier-flow.js?v=1218c"></script>
+  <script src="assets/confirm-popup.js?v=1224b"></script>
+  <script src="assets/courier-layers.js?v=1224b"></script>
+  <script src="assets/courier-flow.js?v=1224b"></script>
   <script type="text/javascript">
     function googleTranslateElementInit() {
       new google.translate.TranslateElement({

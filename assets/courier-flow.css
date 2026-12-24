@@ -316,3 +316,31 @@
 @media (prefers-reduced-motion: reduce) {
   .page-courier-flow .sarathi-fab { animation: none; }
 }
+
+/* ---------- easier booking ---------- */
+.cf-swap { display: flex; align-items: center; gap: .4rem; min-height: 44px; margin: -.5rem 0 .3rem auto; padding: 0 1rem; border: 1.5px solid var(--gold); border-radius: 999px; background: var(--gold-soft); color: var(--maroon); font: 700 .95rem var(--font); cursor: pointer; }
+.cf-sort { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin-bottom: .9rem; border-radius: 999px; background: #f1e8d8; }
+.cf-sort button { min-height: 44px; border: 0; border-radius: 999px; background: transparent; color: var(--ink-soft); font: 700 .95rem var(--font); cursor: pointer; }
+.cf-sort button.is-on { background: #fff; color: var(--maroon); box-shadow: 0 2px 6px rgba(122,31,43,.16); }
+.cf-more-offers { width: 100%; min-height: 48px; margin-top: .8rem; border: 1.5px dashed var(--gold); border-radius: 14px; background: transparent; color: var(--maroon); font: 700 1rem var(--font); cursor: pointer; }
+.cf-swap:focus-visible, .cf-sort button:focus-visible, .cf-more-offers:focus-visible, .cf-link:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.cf-err { display: block; margin-top: .3rem; color: #a3172a; font-size: .88rem; font-weight: 600; line-height: 1.35; }
+.cf-terms + .cf-err { margin: 0 0 .5rem 2.4rem; }
+.cf .invalid { border-color: #a3172a; }
+.cf-terms input.invalid { outline: 2px solid #a3172a; outline-offset: 2px; border-radius: 4px; }
+.cf-remember { margin: 0 0 .7rem; }
+.cf-rv { position: relative; }
+.cf-edit { position: absolute; right: .4rem; top: .2rem; min-width: 44px; min-height: 44px; padding: 0 .6rem; }
+.cf-done #cfCopy { min-height: 44px; }
+.cf-next { max-width: 28rem; margin: 1rem auto 0; padding: 1rem 1.1rem; border: 1px solid rgba(201,162,77,.5); border-radius: 16px; background: #fff; text-align: left; }
+.cf-next h3 { margin: 0 0 .5rem; font: 700 1.05rem var(--font); color: var(--maroon); }
+.cf-next ol { margin: 0; padding-left: 1.3rem; }
+.cf-next li { margin: .35rem 0; line-height: 1.45; }
+@media (max-width: 959px) {
+  /* after step 1 the big heading gives its space to the booking itself */
+  .cf.is-compact .cf-head { display: none; }
+}
+@media (max-width: 400px) {
+  .cf-actions--sticky { gap: .5rem; }
+  .cf-actions--sticky .cf-btn { padding: 0 .7rem; font-size: 1rem; line-height: 1.2; }
+}
