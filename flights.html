@@ -17,7 +17,7 @@
   <meta name="theme-color" content="#7A1F2B" />
   <meta name="tbo-api" content="https://sarvadhara-tbo-uat.sarvadhara.workers.dev/api" />
   <link rel="icon" href="https://sarvadharatravels.in/favicon.ico" />
-  <link rel="stylesheet" href="assets/tbo-uat/tbo-uat.css?v=corp1" />
+  <link rel="stylesheet" href="assets/tbo-uat/tbo-uat.css?v=smooth2" />
   <!-- Background photos (450 KB) load after the page is shown, so the search form appears at once -->
   <link rel="preload" as="style" href="assets/tbo-uat/immersive-scenes.css?v=1" onload="this.onload=null;this.rel='stylesheet'" />
   <noscript><link rel="stylesheet" href="assets/tbo-uat/immersive-scenes.css?v=1" /></noscript>
@@ -35,7 +35,7 @@
       <span class="home-lbl">Home</span>
     </a>
     <a class="brand" href="#search" data-go="search">
-      <span class="lounge-brand-mark" aria-hidden="true"><img src="assets/tbo-uat/emblem.png" alt="" width="62" height="62" /></span><span class="lounge-wordmark">SARVADHARA <small>TRAVELS</small></span>
+      <span class="lounge-brand-mark" aria-hidden="true"><img src="assets/tbo-uat/emblem-128.png" alt="" width="62" height="62" /></span><span class="lounge-wordmark">SARVADHARA <small>TRAVELS</small></span>
     </a>
     <nav class="journey-nav" aria-label="Main navigation"><a href="flights.html" aria-current="page">Flights</a><a href="about.html">About Us</a><a href="travel-info.html">Travel Tips</a><a href="contact.html">Contact</a><a href="manage-booking.html" class="manage-nav">Manage Booking</a></nav>
     <div class="top-actions">
@@ -287,7 +287,7 @@
       <span class="guide-ring" aria-hidden="true"></span>
       <span class="guide-face">
         <img class="face-glad" id="loadingFace" src="3d/sarathi/pilot-search.jpg?v=pilot2" alt="" width="200" height="200" />
-        <img class="face-blink" src="3d/sarathi/pilot-blink.jpg?v=pilot1" alt="" />
+        <img class="face-blink" src="3d/sarathi/pilot-blink-s.jpg?v=s1" alt="" />
         <video id="loadingVid" muted loop playsinline poster="3d/sarathi/pilot-search.jpg?v=pilot2"><source src="3d/sarathi/pilot-search.mp4?v=pilot2" type="video/mp4" /></video>
       </span>
       <figcaption>Sarathi</figcaption>
@@ -324,16 +324,16 @@
     <button type="button" class="sx-tuck" id="sxTuck" aria-label="Minimise Sarathi">–</button>
     <button type="button" class="sx-orb" id="sxToggle" aria-expanded="false" aria-controls="sxPanel" title="Sarathi, your journey guide">
       <span class="sx-face" aria-hidden="true">
-        <img class="face-glad" src="3d/sarathi/pilot.jpg?v=pilot1" alt="" width="62" height="62" />
-        <img class="face-blink" src="3d/sarathi/pilot-blink.jpg?v=pilot1" alt="" />
-        <img class="face-sad" src="3d/sarathi/pilot-sad.jpg?v=pilot1" alt="" />
-        <video muted loop playsinline autoplay poster="3d/sarathi/pilot.jpg?v=pilot1" aria-hidden="true"><source src="3d/sarathi/pilot.mp4?v=pilot1" type="video/mp4" /></video>
+        <img class="face-glad" src="3d/sarathi/pilot-s.jpg?v=s1" alt="" width="62" height="62" />
+        <img class="face-blink" src="3d/sarathi/pilot-blink-s.jpg?v=s1" alt="" />
+        <img class="face-sad" src="3d/sarathi/pilot-sad-s.jpg?v=s1" alt="" />
+        <video muted playsinline autoplay preload="metadata" poster="3d/sarathi/pilot-s.jpg?v=s1" aria-hidden="true" onended="if((this.dataset.n=(+this.dataset.n||0)+1)<2)this.play()"><source src="3d/sarathi/pilot.mp4?v=pilot1" type="video/mp4" /></video>
       </span>
       <span class="visually-hidden">Open Sarathi</span>
     </button>
     <div class="sx-panel" id="sxPanel" hidden>
       <header>
-        <img class="sx-mini" src="3d/sarathi/pilot.jpg?v=pilot1" alt="" width="36" height="36" />
+        <img class="sx-mini" src="3d/sarathi/pilot-s.jpg?v=s1" alt="" width="36" height="36" />
         <strong>Sarathi</strong>
         <span>your journey guide</span>
         <button type="button" class="sx-x" id="sxClose" aria-label="Close Sarathi">×</button>
@@ -359,7 +359,7 @@
   </div>
   <div class="exit-veil" id="exitVeil" hidden></div>
   <script src="assets/airports.js?v=13"></script>
-  <script src="assets/tbo-uat/tbo-uat.js?v=corp1"></script>
+  <script src="assets/tbo-uat/tbo-uat.js?v=smooth2"></script>
   <script src="assets/tbo-uat/airport-lounge.js?v=1" defer></script>
   <script src="assets/sv-insights.js?v=1128p"></script>
   <script>
