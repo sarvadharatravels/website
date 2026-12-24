@@ -899,3 +899,6 @@ body.airport-lounge .pax-grid input[type="date"]{-webkit-appearance:none;appeara
 @media(max-width:420px){body.airport-lounge .top .brand .lounge-brand-mark,body.airport-lounge .top .brand .lounge-brand-mark img{width:42px;height:42px}}
 /* Seat letters line up with the seat columns (letters were 22px wide, seats 40px) */
 body.airport-lounge .sm-head em,body.airport-lounge .sm-gap{flex:0 0 40px}
+/* Corporate / SME fare rows: clearly marked */
+.frow .fr-corp{font-size:10.5px;font-weight:700;color:#7a1f2b;background:#f7ecd9;border:1px solid #e3cfa6;border-radius:999px;padding:1px 7px;white-space:nowrap}
+body.airport-lounge #step-results .fcard .fr-corp{grid-column:2/-1;justify-self:start;margin-top:2px}
