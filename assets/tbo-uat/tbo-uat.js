@@ -2741,7 +2741,12 @@
     });
     (upOpts || []).forEach((u) => {
       const uf = u.customerFare != null ? u.customerFare : u.offeredFare;
-      const dup = cols.find((c) => u.resultIndex && String(c.resultIndex) === String(u.resultIndex) && norm(c.fareFamily) === norm(u.fareFamily));
+      // The same fare can come back from FareUpsell under a plain name ("Publish", "Regular", blank) or as the base option:
+      // treat it as the fare already listed, not a second column. Also merge an identical name + price + baggage.
+      const plain = !norm(u.fareFamily) || /^(publish|published|regular|retail|fare)$/i.test(String(u.fareFamily || "").trim());
+      const sameRI = (c) => u.resultIndex && String(c.resultIndex) === String(u.resultIndex);
+      const dup = cols.find((c) => sameRI(c) && (norm(c.fareFamily) === norm(u.fareFamily) || plain || u.isBase))
+        || cols.find((c) => norm(c.fareFamily) === norm(u.fareFamily) && Math.abs(Number(c.customerFare) - Number(uf)) <= 1 && String(c.baggage || "") === String(u.baggage || c.baggage || ""));
       if (dup) { if ((u.services || []).length) dup.services = u.services; if (u.fareFamilyCode) dup.fareFamilyCode = u.fareFamilyCode; return; }
       cols.push(Object.assign({}, u, { customerFare: uf, isBase: false, fromUpsell: true }));
     });
