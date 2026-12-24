@@ -1,0 +1,104 @@
+/* Journey Lens — Sarvadhara branded aircraft and an editorial discovery workspace.
+ * This stylesheet is additive and scoped to flights.html. Existing ticket print rules stay intact.
+ */
+.journey-lens{--jl-navy:#142744;--jl-gold:#c5a165;--jl-maroon:#761733;--jl-paper:#f9f8f5;--jl-border:#ddd8d0}
+.airport-lounge.flight-atelier.journey-lens .booking-stage .hero{background-image:url("journey-aircraft.webp");background-color:#172a49;background-position:60% 52%;background-size:cover;align-items:center;isolation:isolate}
+.airport-lounge.flight-atelier.journey-lens .booking-stage .hero::before{background:linear-gradient(90deg,#061020e8 0%,#0b19379c 30%,#0b19370a 65%),linear-gradient(0deg,#0814259c,transparent 50%)}
+.journey-lens .booking-stage .signature-copy .jl-hero-title{font:400 clamp(2.2rem,5.1vw,4.4rem)/.99 var(--font,system-ui,sans-serif);letter-spacing:-.065em;color:white;margin:0 0 14px;white-space:normal;text-shadow:0 2px 14px #0008}
+.journey-lens .booking-stage .signature-copy .jl-hero-title em{font:italic 400 1em/1 Georgia,serif;color:#ead1a0;letter-spacing:-.045em}
+.journey-lens .booking-stage .signature-copy .atelier-route{font:650 clamp(1.25rem,2.1vw,2rem)/1.1 var(--font,system-ui,sans-serif);color:#fff7e8;letter-spacing:-.03em;margin:10px 0 4px}
+.journey-lens .booking-stage .signature-copy #atelierRouteCaption{font-size:14px;color:#e2e6ef}
+.journey-lens .booking-stage .signature-copy .hero-rule{display:none}
+.journey-lens .search-folio{background:#fffefb;border-radius:16px;box-shadow:0 15px 45px #17274422}
+.journey-lens .res-cal{background:white;border-radius:14px;border-color:var(--jl-border)}
+.journey-lens .cal-day{position:relative;min-height:100px;border-radius:7px;justify-content:center}
+.journey-lens .cal-day.jl-priced:after{content:"";display:block;width:var(--jl-calendar);height:5px;background:var(--jl-gold);border-radius:4px;margin:6px auto 0}
+.journey-lens .cal-day.lowest.jl-priced:after{background:#428965}
+.journey-lens .res-cal .cal-day.on{background:var(--jl-navy);border-color:var(--jl-navy)}
+.journey-lens .jl-explorer{min-width:0;margin:15px 0 17px;color:var(--jl-navy);font-family:var(--font,system-ui,sans-serif)}
+.journey-lens .jl-recommendations{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.journey-lens .jl-recommend{display:flex;flex-direction:column;gap:6px;align-items:stretch;min-width:0;text-align:left;padding:15px 17px;border-radius:14px;border:1px solid var(--jl-border);background:linear-gradient(125deg,#fff,#fbf7ef);color:var(--jl-navy);cursor:pointer;box-shadow:0 4px 18px #17274408}
+.journey-lens .jl-recommend:hover,.journey-lens .jl-recommend:focus-visible{border-color:#a67846;box-shadow:0 0 0 2px #b8965730}
+.journey-lens .jl-recommend-head{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:700;font-size:14px}
+.journey-lens .jl-recommend strong{color:var(--jl-maroon);font-size:clamp(20px,2vw,29px);letter-spacing:-.045em;line-height:1.1}
+.journey-lens .jl-rec-airline,.journey-lens .jl-recommend small{font-size:13px;overflow-wrap:anywhere}
+.journey-lens .jl-recommend small{color:#637185}
+.journey-lens .jl-logo,.journey-lens .jl-logo-text{width:31px;height:31px;object-fit:contain;border-radius:5px;background:white;flex:none;padding:2px}
+.journey-lens .jl-logo-text{display:grid;place-items:center;font-size:11px;font-weight:700}
+.journey-lens .jl-insight{font-size:14px;line-height:1.55;margin:12px 0 15px;padding:13px 17px;border-radius:10px;background:var(--jl-navy);color:#e4eaf4}
+.journey-lens .jl-workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(235px,290px);gap:14px;align-items:stretch}
+.journey-lens .jl-chart,.journey-lens .jl-selection{background:white;border:1px solid var(--jl-border);border-radius:14px;padding:17px;min-width:0}
+.journey-lens .jl-chart-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.journey-lens .jl-chart-head h3{margin:0;color:var(--jl-navy);font-size:21px;font-weight:700;letter-spacing:-.03em;font-family:inherit}
+.journey-lens .jl-chart-head p{font-size:13px;color:#637185;margin:4px 0 0}
+.journey-lens .jl-chart-head label{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:600;white-space:nowrap}
+.journey-lens .jl-chart-head select{margin:0;width:auto;min-width:100px;font-size:13px;padding:8px}
+.journey-lens .jl-chart-scroll{max-width:100%;overflow:auto;padding:5px 3px 0}
+.journey-lens .jl-chart-frame{display:grid;grid-template-columns:68px minmax(0,1fr);grid-template-rows:255px auto;gap:8px 6px;min-width:440px}
+.journey-lens .jl-axis{display:flex;flex-direction:column;justify-content:space-between;text-align:right;padding:0 3px;font-size:11px;color:#536177;white-space:nowrap;line-height:1}
+.journey-lens .jl-plot{position:relative;isolation:isolate;overflow:visible;border:1px solid #d6dce1;border-radius:7px;background:repeating-linear-gradient(0deg,#293c5317 0 1px,transparent 1px calc(100% / 3)),linear-gradient(90deg,#1f416410,#a6c3d31f 25%,#e3cba528 55%,#14274417)}
+.journey-lens .jl-clock{grid-column:2;display:flex;justify-content:space-between;color:#536177;font-size:11px}
+.journey-lens .jl-point{position:absolute;transform:translate(-50%,-50%);border-radius:50%;background:white;border:2px solid #a7b0b7;width:34px;height:34px;padding:3px;display:grid;place-items:center;cursor:pointer;z-index:1;box-shadow:0 2px 5px #1727441e}
+.journey-lens .jl-point .jl-logo,.journey-lens .jl-point .jl-logo-text{width:23px;height:23px;padding:0}
+.journey-lens .jl-point:focus-visible,.journey-lens .jl-point:hover,.journey-lens .jl-point.on{border-color:var(--jl-maroon);z-index:5;box-shadow:0 0 0 4px #76173324}
+.journey-lens .jl-count{position:absolute;top:-6px;right:-8px;background:var(--jl-navy);color:white;font-size:10px;min-width:17px;height:17px;display:grid;place-items:center;border-radius:12px;padding:0 3px;border:1px solid white}
+.journey-lens .jl-no-data{padding:18px;color:#637185;font-size:14px}
+.journey-lens .jl-graph-note{font-size:12px;line-height:1.5;color:#637185;margin:12px 0 0}
+.journey-lens .jl-selection{display:flex;align-items:flex-start;flex-direction:column;gap:9px;border-top:4px solid var(--jl-navy)}
+.journey-lens .jl-selected-airline{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px;overflow-wrap:anywhere}
+.journey-lens .jl-selected-route{font-size:25px;letter-spacing:-.04em;font-weight:750;line-height:1.15;margin:5px 0 0}
+.journey-lens .jl-selection-meta{font-size:13px;line-height:1.45;color:#637185;margin:0}
+.journey-lens .jl-selected-price{font-size:28px;line-height:1.1;color:var(--jl-maroon);letter-spacing:-.04em;margin-top:7px}
+.journey-lens .jl-action{width:100%;color:white;background:var(--jl-maroon);font-size:14px;font-weight:700;min-height:44px;border:0;border-radius:8px;padding:10px;margin:7px 0 0;cursor:pointer}
+.journey-lens .jl-cluster-list{max-height:136px;width:100%;overflow:auto;display:grid;gap:5px;margin-top:7px}
+.journey-lens .jl-cluster-choice{background:#f8f7f4;border:1px solid #dedbd5;color:var(--jl-navy);text-align:left;border-radius:5px;font-size:12px;padding:6px;cursor:pointer}
+.journey-lens .jl-fare-delta{font-size:11px;font-weight:700;color:#6f552c;line-height:1.1}
+.journey-lens .fm-hd{height:100px}
+.journey-lens .jl-cabin-banner{min-height:250px;border-radius:15px;background:linear-gradient(90deg,#081325e5,#14274420 80%),url("journey-cabin.webp") center 53%/cover;display:flex;align-items:flex-end;padding:28px;margin:0 0 18px;color:#fff}
+.journey-lens .jl-cabin-banner h3{font:600 clamp(1.7rem,3vw,2.7rem)/1.1 var(--font,system-ui,sans-serif);color:white;letter-spacing:-.04em;margin:0 0 9px}
+.journey-lens .jl-cabin-banner p{font-size:15px;margin:0 0 7px;max-width:420px;line-height:1.5}
+.journey-lens .jl-cabin-banner small{display:block;max-width:400px;color:#f6ddae;font-size:12px;line-height:1.45}
+.journey-lens .jl-booking-status{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 16px}
+.journey-lens .jl-status{padding:13px;border:1px solid #e3d2ab;border-radius:10px;background:#fff8e8;color:#71552a}
+.journey-lens .jl-status.done{background:#edf6ed;color:#286242;border-color:#bbd7c5}
+.journey-lens .jl-status span,.journey-lens .jl-status strong{display:block;line-height:1.35}
+.journey-lens .jl-status span{font-size:13px}.journey-lens .jl-status strong{font-size:15px;margin-top:4px}
+.journey-lens .jl-status-note{grid-column:1/-1;font-size:14px;color:#685339;margin:2px 0 0}
+@media(min-width:1020px){
+ .airport-lounge.flight-atelier.journey-lens main:has(#step-search:not([hidden])),.airport-lounge.flight-atelier.journey-lens main:has(#step-results:not([hidden])){display:block;width:min(1540px,100%);padding:20px 3vw 35px}
+ .airport-lounge.flight-atelier.journey-lens main #bookingStage{display:block}
+ .airport-lounge.flight-atelier.journey-lens .booking-stage .hero{height:clamp(320px,30vw,420px);padding:35px 4vw 82px;border-radius:15px}
+ .airport-lounge.flight-atelier.journey-lens .search-folio{width:calc(100% - 4vw);margin:-63px auto 0;padding:14px 20px 16px}
+ .journey-lens .trip-pills{display:flex;gap:6px;margin:0 0 11px;max-width:640px}
+ .journey-lens .trip-pills label{padding:7px 12px;min-height:36px;flex:1}
+ .journey-lens .route-grid,.journey-lens .route-grid:not(:has(#returnWrap:not([hidden]))){display:grid;grid-template-columns:minmax(110px,1.3fr) 34px minmax(110px,1.3fr) minmax(105px,1fr) minmax(105px,1fr) minmax(150px,1.2fr);gap:6px}
+ .journey-lens .route-grid:not(:has(#returnWrap:not([hidden]))){grid-template-columns:minmax(130px,1.4fr) 34px minmax(130px,1.4fr) minmax(125px,1fr) minmax(155px,1.2fr)}
+ .journey-lens .route-grid>label,.journey-lens .travel-picker{grid-column:auto!important}
+ .journey-lens .route-grid .swap{height:40px;width:34px;transform:none;align-self:center;justify-self:center}
+ .journey-lens .lounge-options{display:flex;align-items:center;flex-wrap:wrap;gap:9px 18px}
+ .journey-lens .lounge-options>label:not(.chk){display:flex;align-items:center;gap:8px}
+ .journey-lens .lounge-options>label select{width:auto}
+ .journey-lens .search-hours .hour-inputs{grid-template-columns:1fr 1fr}
+ .journey-lens .search-folio>#searchBtn{width:100%;border-radius:8px;margin-top:10px;min-height:48px}
+ .journey-lens #timeline{width:calc(100% - 4vw);margin:17px auto}
+ .journey-lens #step-results{width:calc(100% - 4vw);margin:0 auto}
+ .journey-lens #step-results .departure-board{grid-template-columns:minmax(0,1fr)}
+ .airport-lounge.flight-atelier.journey-lens main:has(#step-results:not([hidden])) .booking-stage .hero{height:210px;padding:24px 4vw 65px}
+ .journey-lens main:has(#step-results:not([hidden])) .booking-stage .signature-copy .jl-hero-title{font-size:2.1rem}
+ .journey-lens main:has(#step-results:not([hidden])) .booking-stage .signature-copy .atelier-route{display:none}
+}
+@media(max-width:1019px){.journey-lens .booking-stage .signature-copy .jl-hero-title{font-size:clamp(2rem,5.2vw,3.2rem)}.journey-lens .jl-workspace{grid-template-columns:minmax(0,1fr) minmax(210px,260px)}}
+@media(max-width:760px){
+ .journey-lens .booking-stage .signature-copy .jl-hero-title{font-size:2rem}
+ .journey-lens .booking-stage .signature-copy .atelier-route{font-size:1.25rem}
+ .journey-lens .booking-stage .signature-copy #atelierRouteCaption{font-size:12px}
+ .journey-lens .jl-recommendations{grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:8px}
+ .journey-lens .jl-recommend{padding:11px 9px}
+ .journey-lens .jl-recommend-head{font-size:12px}.journey-lens .jl-recommend strong{font-size:22px}
+ .journey-lens .jl-recommend small,.journey-lens .jl-rec-airline{font-size:12px}
+ .journey-lens .jl-workspace{grid-template-columns:minmax(0,1fr)}
+ .journey-lens .jl-chart,.journey-lens .jl-selection{padding:12px}
+ .journey-lens .jl-chart-frame{min-width:470px}
+ .journey-lens .jl-cabin-banner{min-height:195px;padding:18px}
+}
+@media print{.journey-lens .jl-booking-status,.journey-lens .jl-explorer,.journey-lens .jl-cabin-banner{display:none!important}}
