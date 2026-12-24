@@ -112,8 +112,15 @@
     const inr = (n) => "₹" + Number(n || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 });
     const esc = (t) => String(t == null ? "" : t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     let booking = null;
+    // Phones block cookies from another domain, so the booking desk session is also carried by the page (same as the Flights page).
+    let deskSession = "";
+    try { deskSession = sessionStorage.getItem("svDeskSession") || localStorage.getItem("svDeskSession") || ""; } catch (e) {}
     async function api(path, body) {
-      const res = await fetch(API + path, { method: "POST", credentials: "include", headers: { "content-type": "application/json" }, body: JSON.stringify(body || {}) });
+      const headers = { "content-type": "application/json" };
+      if (deskSession) headers["X-SV-Session"] = deskSession;
+      const res = await fetch(API + path, { method: "POST", credentials: "include", headers, body: JSON.stringify(body || {}) });
+      const sv = res.headers.get("x-sv-session");
+      if (sv) { deskSession = sv; try { sessionStorage.setItem("svDeskSession", sv); } catch (e) {} }
       const data = await res.json().catch(() => ({}));
       if (data.relookup) { $("bookingBox").hidden = true; $("findForm").hidden = false; }
       return data;
@@ -132,7 +139,30 @@
     $("findForm").addEventListener("submit", async (e) => {
       e.preventDefault(); $("findErr").textContent = "";
       const fd = new FormData(e.target);
-      const r = await api("/manage/lookup", { pnr: fd.get("pnr"), lastName: fd.get("lastName"), contact: fd.get("contact") });
+      const btn = e.target.querySelector("button[type=submit],button:not([type])");
+      // Tidy what was typed: PNR in capitals without spaces; names without extra spaces; phone tried as typed, 10 digits and +91.
+      const pnr = String(fd.get("pnr") || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+      const lastName = String(fd.get("lastName") || "").trim().replace(/\s+/g, " ");
+      const raw = String(fd.get("contact") || "").trim();
+      const tries = [];
+      if (/@/.test(raw)) tries.push(raw.toLowerCase(), raw);
+      else {
+        const d = raw.replace(/\D/g, ""), ten = d.slice(-10);
+        tries.push(raw, ten, "+91" + ten, "91" + ten, "+91 " + ten, d);
+      }
+      const names = [lastName, lastName.split(" ").pop()];
+      if (btn) { btn.disabled = true; btn.dataset.t = btn.textContent; btn.textContent = "Finding your booking…"; }
+      let r = { ok: false };
+      try {
+        const seen = new Set();
+        outer: for (const ln of names) for (const contact of tries) {
+          const k = ln + "|" + contact; if (!contact || !ln || seen.has(k)) continue; seen.add(k);
+          if (seen.size > 5) break outer; // a few tidy variants only, never a guessing loop
+          r = await api("/manage/lookup", { pnr, lastName: ln, contact });
+          if (r.ok || (r.error && !/could not find|not found|no booking/i.test(r.error))) break outer;
+        }
+      } catch (err) { r = { ok: false, error: "The booking desk could not be reached. Please check your internet and try again." }; }
+      finally { if (btn) { btn.disabled = false; btn.textContent = btn.dataset.t || "Find my booking"; } }
       if (!r.ok) { $("findErr").textContent = r.error || "We could not find that booking."; return; }
       showBooking(r.booking);
     });
