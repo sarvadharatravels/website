@@ -291,7 +291,7 @@
     $('cfNext3').disabled = true; $('cfNext3').textContent = 'Book now';
     $('cfMsg3').textContent = '';
     renderRecap();
-    box.innerHTML = '<div class="cf-skel"></div><div class="cf-skel"></div><div class="cf-skel"></div>';
+    box.innerHTML = '<p class="cf-scan" role="status">Asking every courier for a live price…</p><div class="cf-skel"></div><div class="cf-skel"></div><div class="cf-skel"></div>';
     fetchRates({ dims: currentDims(), weight: state.weight }).then(function (data) {
       if (tok !== priceToken) return;
       var list = ((data && data.couriers) || []).filter(function (c) { return isFinite(Number(c.price)); });
@@ -325,6 +325,10 @@
         return (x == null ? Infinity : x) === (y == null ? Infinity : y) ? Number(a.price) - Number(b.price) : (x == null ? Infinity : x) - (y == null ? Infinity : y);
       });
     }
+    /* the line on each card: longer means it arrives sooner, compared with the others */
+    var times = sorted.map(function (c) { return parseEtd(c.etd); }).filter(function (x) { return x != null; });
+    var tMin = Math.min.apply(null, times), tMax = Math.max.apply(null, times);
+    function speed(c) { var t = parseEtd(c.etd); return t == null ? 0 : tMax === tMin ? 100 : Math.round(100 - 70 * (t - tMin) / (tMax - tMin)); }
     /* first few only: the cheapest, the fastest and the chosen courier are never hidden */
     var hiddenCount = 0, room = sorted.length > 5 && !showAll ? 4 : sorted.length;
     sorted.forEach(function (c, i) {
@@ -337,7 +341,9 @@
         ((isCheap || isFast) ? '<span class="cf-tags">' + (isCheap ? '<b class="cf-tag cf-tag--cheap">Cheapest</b>' : '') + (isFast ? '<b class="cf-tag cf-tag--fast">Fastest</b>' : '') + '</span>' : '') +
         '<span class="cf-offer-main"><strong>' + esc(c.name || 'Courier') + '</strong><em>' + etdText(c.etd) + '</em></span>' +
         '<span class="cf-offer-price">' + rupees(c.price) + '</span>' +
+        '<span class="cf-speed" aria-hidden="true"><i style="width:' + speed(c) + '%"></i></span>' +
         '<span class="cf-radio" aria-hidden="true"></span>';
+      el.style.setProperty('--i', box.children.length);
       el.addEventListener('click', function () { selectOffer(c, el); });
       box.appendChild(el);
       if (c === chosen) selectOffer(c, el);
@@ -363,7 +369,20 @@
   }
 
   /* ---------- aside (laptop) ---------- */
+  /* tells the layer display beside the steps what to show */
+  function announce() {
+    var intl = state.scope === 'International';
+    try {
+      document.dispatchEvent(new CustomEvent('cf:state', { detail: {
+        step: state.step, from: state.from.length === 6 ? fromLabel() : '', to: (intl ? state.country : state.to.length === 6) ? destLabel() : '', routeOk: state.routeOk,
+        size: sizeLabel(), weight: state.weight ? fmtKg(state.weight) + ' kg' : '',
+        courier: state.selected && state.step >= 3 ? state.selected.name : '', price: state.selected && state.step >= 3 ? rupees(state.selected.price) : ''
+      } }));
+    } catch (e) {}
+  }
+  function showLabel(d) { if (window.SVLabel) { try { SVLabel.show(d); } catch (e) {} } }
   function renderAside() {
+    announce();
     var aside = $('cfAside'); if (!aside) return;
     var rows = [];
     if (state.fromInfo || state.from.length === 6) rows.push(['From', fromLabel()]);
@@ -722,7 +741,7 @@
     var title = $('cxDoneTitle'), body = $('cxDoneBody'), refEl = $('cxDoneRef'), trackA = $('cxDoneTrack'), waA = $('cxDoneWa');
     $('cfDoneIcon').className = 'cf-done-icon'; $('cfDoneIcon').textContent = '✓';
     $('cfRefund').hidden = true; $('cfRefundBox').hidden = true; $('cfAgain').hidden = false;
-    if (title) title.textContent = booking && booking.awb ? 'Your parcel is booked' : 'We have your request';
+    if (title) title.textContent = booking && booking.awb ? 'Successfully booked' : 'We have your request';
     if (refEl) {
       refEl.hidden = !(booking && booking.ref);
       if (booking && booking.ref) refEl.innerHTML = 'Your reference: <span>' + esc(booking.ref) + '</span>';
@@ -737,6 +756,8 @@
     if (waA) { waA.hidden = false; waA.href = waLink(booking && booking.ref); }
     $('cfCopy').hidden = !(booking && booking.ref);
     renderNext(booking && booking.awb ? 'booked' : 'request');
+    if (window.SVLabel) SVLabel.save({ ref: booking && booking.ref, p: detailsPayload() });
+    showLabel(Object.assign({}, booking, { stage: booking && booking.awb ? 'booked' : 'request' }));
     clearDraft();
     state.maxReached = 6;
     setStep(6, true);
@@ -757,6 +778,7 @@
   function paidFlow(paid, p) {
     var contact = p.sender.email || p.sender.phone;
     clearDraft();
+    if (window.SVLabel) SVLabel.save({ ref: paid.ref, p: p });
     savePending({ ref: paid.ref, contact: contact, ts: Date.now() });
     poll.contact = contact; poll.popped = false;
     renderStage({ ref: paid.ref, stage: 'paid_in_progress', selling_price: paid.amount || (state.selected && state.selected.price) });
@@ -795,11 +817,11 @@
     var amt = d.selling_price ? ' of ' + rupees(d.selling_price) : '';
     icon.className = 'cf-done-icon'; msg.textContent = '';
     refund.hidden = true; box.hidden = true; trackA.hidden = true;
-    $('cfCopy').hidden = !d.ref; renderNext(d.stage);
+    $('cfCopy').hidden = !d.ref; renderNext(d.stage); showLabel(d);
     if (d.ref) { refEl.hidden = false; refEl.innerHTML = 'Your reference: <span>' + esc(d.ref) + '</span>'; }
     if (d.stage === 'booked') {
       icon.textContent = '✓';
-      title.textContent = 'Your parcel is booked';
+      title.textContent = 'Successfully booked';
       body.textContent = 'Thank you. You can follow your parcel with the tracking link below. A copy is also on its way to your email.';
       trackA.hidden = false;
       trackA.href = d.track_url || (d.awb ? 'track.html?awb=' + encodeURIComponent(d.awb) : 'track.html');
@@ -943,6 +965,7 @@
   function reset() {
     var sender = senderValues();
     stopPoll(); poll.ref = ''; clearPending(); clearDraft(); sarathiHidden = false;
+    if (window.SVLabel) SVLabel.clear();
     $('cfRefund').hidden = true; $('cfRefundBox').hidden = true; $('cfDoneIcon').className = 'cf-done-icon'; $('cfDoneIcon').textContent = '✓'; $('cfDoneMsg').textContent = '';
     state.type = ''; state.size = ''; state.weightChoice = ''; state.weight = 0; state.dims = null;
     state.selected = null; state.keepId = null; state.couriers = []; state.maxReached = 1; filledFor = { sender: '', receiver: '' };
