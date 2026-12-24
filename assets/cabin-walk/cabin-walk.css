@@ -51,4 +51,5 @@
   .cw-sc.sky img{object-position:72% 50%}
   .cw-sc.window img{object-position:50% 50%}
 }
+@media (max-width:370px){.cw-tabs button{padding:8px 7px}}
 @media (prefers-reduced-motion:reduce){.cw-sc,.cw-cd{transition:none}.cw-sc img{transform:none}}
