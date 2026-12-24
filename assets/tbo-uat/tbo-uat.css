@@ -909,3 +909,6 @@ body.airport-lounge .plane-wrap,.plane-wrap{animation-iteration-count:2;animatio
 @media(max-width:900px){body.airport-lounge .top,.top{backdrop-filter:none;-webkit-backdrop-filter:none;background:#fbf8f3}}
 #resultList .fcard{content-visibility:auto;contain-intrinsic-size:auto 430px}
 @media(prefers-reduced-motion:reduce){.plane-wrap,.sarathi .sx-orb{animation:none!important}}
+/* Corporate / SME fare rows: clearly marked */
+.frow .fr-corp{font-size:10.5px;font-weight:700;color:#7a1f2b;background:#f7ecd9;border:1px solid #e3cfa6;border-radius:999px;padding:1px 7px;white-space:nowrap}
+body.airport-lounge #step-results .fcard .fr-corp{grid-column:2/-1;justify-self:start;margin-top:2px}

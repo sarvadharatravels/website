@@ -827,10 +827,10 @@
     return n.replace(/[._]+/g, " ");
   }
   function resTotal(r) { return Math.round(groupFare(r) + markupFor(r, offered(r))); }
-  // One flight card per flight; every fare type TBO returns for it becomes a row. Corporate / SME fares are never shown.
+  // One flight card per flight; every fare type TBO returns for it becomes a row, Corporate / SME fares included (labelled; company GST needed).
   function groupResults(list) {
     const map = new Map();
-    list.forEach((r) => { if (isCorporate(r)) return; const k = flightKey(r); if (!map.has(k)) map.set(k, []); map.get(k).push(r); });
+    list.forEach((r) => { const k = flightKey(r); if (!map.has(k)) map.set(k, []); map.get(k).push(r); });
     return [...map.values()].map((g) => {
       g.sort((a, b) => resTotal(a) - resTotal(b));
       const seen = new Set();
@@ -848,13 +848,13 @@
     const cur = fares ? fares[sel] : r;
     const bag = iterSegs(cur.Segments)[0] || {};
     const fareType = fareTypeLabel(r);
-    const fareClass = r.FareClassification?.Type && !/^(publish|regular)/i.test(r.FareClassification.Type) && !isCorporate(r) ? r.FareClassification.Type : "";
+    const fareClass = r.FareClassification?.Type && !/^(publish|regular)/i.test(r.FareClassification.Type) ? r.FareClassification.Type : "";
     const opBy = iterSegs(r.Segments).map((s) => s.Airline && s.Airline.OperatingCarrier).filter(Boolean).find((c) => c !== code);
     const left = fares ? seatsLeft(cur) : null;
     const total = opts.total != null ? opts.total : (fares ? resTotal(cur) : groupFare(r));
     const rows = fares ? `<div class="frows" role="radiogroup" aria-label="Fare types">${fares.map((f, k) => {
       const sg = iterSegs(f.Segments)[0] || {}; const ref = refundOf(f);
-      return `<label class="frow ${k === sel ? "on" : ""}"><input type="radio" name="fr${i}" value="${k}" ${k === sel ? "checked" : ""} /><span class="fr-ic" title="Cabin baggage">🎒 ${esc(sg.CabinBaggage || "Not listed")}</span><span class="fr-ic" title="Check-in baggage">🧳 ${esc(sg.Baggage || "Not listed")}</span><span class="fr-ref ${ref === true ? "y" : ref === false ? "n" : "u"}" title="${refundLabel(ref)}" aria-label="${refundLabel(ref)}">R</span><span class="fr-tag">${esc(resFareName(f))}</span><b class="fr-price">${inr(resTotal(f))}</b></label>`;
+      return `<label class="frow ${k === sel ? "on" : ""}"><input type="radio" name="fr${i}" value="${k}" ${k === sel ? "checked" : ""} /><span class="fr-ic" title="Cabin baggage">🎒 ${esc(sg.CabinBaggage || "Not listed")}</span><span class="fr-ic" title="Check-in baggage">🧳 ${esc(sg.Baggage || "Not listed")}</span><span class="fr-ref ${ref === true ? "y" : ref === false ? "n" : "u"}" title="${refundLabel(ref)}" aria-label="${refundLabel(ref)}">R</span><span class="fr-tag">${esc(resFareName(f))}</span>${isCorporate(f) ? '<span class="fr-corp" title="Corporate / SME fare: book with your company GST details">Company GST needed</span>' : ""}<b class="fr-price">${inr(resTotal(f))}</b></label>`;
     }).join("")}</div>` : "";
     const more = fares && fares.length ? `<button type="button" class="more-fares" data-more="${i}">Compare fares and rules</button>` : "";
     return `<article class="fcard tbo" style="--i:${i}" data-card="${i}">
@@ -1997,15 +1997,16 @@
           ` : ""}
         </div>
       </fieldset>
-    `).join("") + (flags.isGstMandatory ? `
+    `).join("") + (flags.isGstMandatory || isCorporate(state.quote || {}) || isCorporate(state.chosen || {}) ? `
       <fieldset class="pax-card">
         <h3>GST details (required)</h3>
+        ${isCorporate(state.quote || {}) || isCorporate(state.chosen || {}) ? '<p class="small">This is a Corporate / SME fare. The airline only allows it for a registered business, so enter your company\'s GST details. The airline may check them at check-in.</p>' : ""}
         <div class="pax-grid">
-          <label>GST number<input name="GSTNumber" value="" required placeholder="Your company GSTIN" /></label>
+          <label>GST number<input name="GSTNumber" value="" required placeholder="Your company GSTIN" maxlength="15" autocapitalize="characters" /></label>
           <label>Company name<input name="GSTCompanyName" value="" required /></label>
-          <label class="w2">Company address<input name="GSTCompanyAddress" value="" /></label>
-          <label>GST email<input name="GSTCompanyEmail" value="" /></label>
-          <label>GST phone<input name="GSTCompanyContactNumber" value="" /></label>
+          <label class="w2">Company address<input name="GSTCompanyAddress" value=""${isCorporate(state.quote || {}) || isCorporate(state.chosen || {}) ? " required" : ""} /></label>
+          <label>GST email<input name="GSTCompanyEmail" value="" type="email"${isCorporate(state.quote || {}) || isCorporate(state.chosen || {}) ? " required" : ""} /></label>
+          <label>GST phone<input name="GSTCompanyContactNumber" value="" inputmode="tel"${isCorporate(state.quote || {}) || isCorporate(state.chosen || {}) ? " required" : ""} /></label>
         </div>
       </fieldset>` : "") + '<p class="req-note">* Mandatory fields</p>';
     decorateRequired(form);
@@ -2728,7 +2729,7 @@
 
   const KEEP_MS = 12 * 60 * 1000;
   function findInResults(key, name, results) {
-    const c = (results || []).filter((x) => !isCorporate(x) && flightKey(x) === key);
+    const c = (results || []).filter((x) => flightKey(x) === key);
     const n = String(name || "").toLowerCase();
     const matches = c.filter((x) => resFareName(x).toLowerCase() === n);
     return matches.length === 1 ? matches[0] : null;
@@ -2755,9 +2756,13 @@
       return { resultIndex: f.ResultIndex, fareFamily: resFareName(f), fareFamilyCode: "", offeredFare: offered(f), customerFare: offered(f), baggage: sg.Baggage || "", cabinBaggage: sg.CabinBaggage || "", isRefundable: refundOf(f), services: [], isBase: f.ResultIndex === r.ResultIndex, fromSearch: true };
     });
     (upOpts || []).forEach((u) => {
-      if (/corporate|\bsme\b|\bcorp\b/i.test(String(u.fareFamily || "") + " " + String(u.resultFareType || ""))) return;
       const uf = u.customerFare != null ? u.customerFare : u.offeredFare;
-      const dup = cols.find((c) => u.resultIndex && String(c.resultIndex) === String(u.resultIndex) && norm(c.fareFamily) === norm(u.fareFamily));
+      // The same fare can come back from FareUpsell under a plain name ("Publish", "Regular", blank) or as the base option:
+      // treat it as the fare already listed, not a second column. Also merge an identical name + price + baggage.
+      const plain = !norm(u.fareFamily) || /^(publish|published|regular|retail|fare)$/i.test(String(u.fareFamily || "").trim());
+      const sameRI = (c) => u.resultIndex && String(c.resultIndex) === String(u.resultIndex);
+      const dup = cols.find((c) => sameRI(c) && (norm(c.fareFamily) === norm(u.fareFamily) || plain || u.isBase))
+        || cols.find((c) => norm(c.fareFamily) === norm(u.fareFamily) && Math.abs(Number(c.customerFare) - Number(uf)) <= 1 && String(c.baggage || "") === String(u.baggage || c.baggage || ""));
       if (dup) { if ((u.services || []).length) dup.services = u.services; if (u.fareFamilyCode) dup.fareFamilyCode = u.fareFamilyCode; return; }
       cols.push(Object.assign({}, u, { customerFare: uf, isBase: false, fromUpsell: true }));
     });
