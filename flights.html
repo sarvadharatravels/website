@@ -23,10 +23,11 @@
   <noscript><link rel="stylesheet" href="assets/tbo-uat/immersive-scenes.css?v=1" /></noscript>
   <link rel="stylesheet" href="assets/tbo-uat/airport-lounge.css?v=1" />
   <link rel="stylesheet" href="assets/tbo-uat/flight-atelier.css?v=1" />
+  <link rel="stylesheet" href="assets/tbo-uat/journey-lens.css?v=2" />
   <link rel="preload" as="style" href="assets/tbo-uat/airport-lounge-art.css?v=1" onload="this.onload=null;this.rel='stylesheet'" />
   <noscript><link rel="stylesheet" href="assets/tbo-uat/airport-lounge-art.css?v=1" /></noscript>
 </head>
-<body class="airport-lounge flight-atelier">
+<body class="airport-lounge flight-atelier journey-lens">
   <a class="skip" href="#main">Skip to booking</a>
 
   <header class="top">
@@ -102,7 +103,7 @@
             <text class="arc-code" id="arcTo" x="1120" y="214" text-anchor="middle"></text>
           </svg>
         </div>
-        <div class="signature-copy"><p class="atelier-route" id="atelierRoute">Where to next?</p><p id="atelierRouteCaption">Find the flight that suits your journey.</p><span class="hero-rule" aria-hidden="true"></span></div>
+        <div class="signature-copy"><h1 class="jl-hero-title">See your flight.<br><em>Find your fit.</em></h1><p class="atelier-route" id="atelierRoute">Where to next?</p><p id="atelierRouteCaption">Find the flight that suits your journey.</p><span class="hero-rule" aria-hidden="true"></span></div>
         <small class="lounge-photo-note">Illustrative Sarvadhara aircraft</small>
       </div>
       <form class="folio search-folio" id="searchForm">
@@ -190,6 +191,18 @@
         <div class="calendar-head"><div><h3>Compare nearby departure dates</h3><p id="calNote">Indicative fares for one adult · select a date to check availability.</p></div></div>
         <div class="calendar-tray"><button type="button" class="cal-arrow" id="calPrev" aria-label="Previous departure date">‹</button><div class="cal-row" id="resRow" role="group" aria-label="Dates and indicative fares"></div><button type="button" class="cal-arrow" id="calNext" aria-label="Next departure date">›</button></div>
       </div>
+      <section class="jl-explorer" id="journeyLens" aria-label="Interactive flight explorer" hidden>
+        <div class="jl-recommendations" id="jlRecommendations" aria-label="Compare flight choices"></div>
+        <p class="jl-insight" id="jlInsight" aria-live="polite"></p>
+        <div class="jl-workspace">
+          <div class="jl-chart">
+            <div class="jl-chart-head"><div><h3>Find your departure</h3><p>Compare price and time across the displayed flights.</p></div><label>View <select id="jlMetric"><option value="price">Fare by time</option><option value="duration">Flying time by time</option></select></label></div>
+            <div class="jl-chart-scroll"><div class="jl-chart-frame"><div class="jl-axis" id="jlAxis" aria-hidden="true"></div><div class="jl-plot" id="jlPlot" role="group" aria-label="Selectable flights by local departure time"></div><div class="jl-clock" aria-hidden="true"><span>00:01</span><span>06:00</span><span>12:00</span><span>18:00</span><span>23:59</span></div></div></div>
+            <p class="jl-graph-note" id="jlGraphNote"></p>
+          </div>
+          <aside class="jl-selection" id="jlSelection" aria-live="polite"></aside>
+        </div>
+      </section>
       <section class="atelier-departures" id="atelierDepartures" aria-labelledby="atelierDeparturesTitle" hidden>
         <div class="atelier-departures-head"><h3 id="atelierDeparturesTitle">Departure timeline</h3><p id="atelierDeparturesCaption">Local time at first departure · select an hour to jump to a displayed flight.</p></div>
         <div class="atelier-timeline-scroll"><div class="atelier-time-scale" aria-hidden="true"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>23:59</span></div>
@@ -225,6 +238,7 @@
       <p class="eyebrow">Special requests</p>
       <h2>Meals, seats, baggage and assistance</h2>
       <p class="lead">Choose for each traveller. The meals, wheelchair and other services shown are the ones this airline offers online for this flight. Each airline is different. If you need something this airline has not listed, use Specific request and our desk will confirm it with the airline.</p>
+      <div class="jl-cabin-banner"><div><h3>Make yourself comfortable</h3><p>Choose seats, meals and baggage from the options supplied for your selected flight.</p><small>Illustrative cabin photograph; actual availability and cabin layout vary by airline and aircraft.</small></div></div>
       <div id="ssrBox"></div>
       <p class="form-err" id="ssrErr" aria-live="polite"></p>
       <div class="actions">
@@ -260,7 +274,7 @@
 
     <section class="step" id="step-pay" data-step="pay" hidden>
       <h2>Payment</h2>
-      <p class="lead">Check the fare breakdown, then pay securely. Your ticket is issued as soon as the payment is confirmed.</p>
+      <p class="lead">Check the fare breakdown, then pay securely. Payment confirmation and airline ticket issuance are separate. Your ticket will be available once the airline confirms all ticket details.</p>
       <div id="payPanel"></div>
       <p class="form-err" id="payErr" aria-live="polite"></p>
       <div class="actions">
@@ -273,6 +287,7 @@
       <div class="celebrate" id="celebrate" aria-hidden="true"></div>
       <h2 id="confirmTitle">Your booking status</h2>
       <p class="lead farewell" id="sarathiFarewell">Wishing you a wonderful trip. Go gently — Sarathi, for Sarvadhara.</p>
+      <div class="jl-booking-status" id="jlBookingStatus" aria-live="polite" hidden></div>
       <div class="pass" id="boardPass"></div>
       <div class="actions">
         <a class="ghost" href="manage-booking.html" style="display:inline-flex;align-items:center;text-decoration:none">Manage booking</a>
@@ -370,6 +385,7 @@
   <script src="assets/tbo-uat/tbo-uat.js?v=ix2"></script>
   <script src="assets/tbo-uat/airport-lounge.js?v=mob1" defer></script>
   <script src="assets/tbo-uat/flight-atelier.js?v=1" defer></script>
+  <script src="assets/tbo-uat/journey-lens.js?v=2" defer></script>
   <script src="assets/sv-insights.js?v=1128p"></script>
   <script>
   (function () {
