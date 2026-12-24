@@ -1070,7 +1070,20 @@
     $("resultList").innerHTML = `<section class="empty-results" role="status"><div class="empty-copy"><div class="empty-icon" aria-hidden="true">⌕</div><div><h2>${title}</h2><p>${esc(msg)}</p><div class="empty-actions">${kind === "error" ? '<button type="button" class="cta" data-try-search>Try again</button>' : kind === "filters" ? '<button type="button" class="cta" data-widen-search>Clear filters and search again</button>' : choices.length ? '<button type="button" class="cta" data-date="' + esc(choices[0]) + '">Check nearby date</button>' : ""}<button type="button" class="ghost" data-go="search">Edit search</button></div></div></div>${tiles && kind !== "error" ? '<div class="empty-alternatives"><h3>Explore nearby dates</h3><p>Indicative prices when supplied; availability is checked when you select a date.</p><div class="alternate-dates">'+ tiles +'</div></div>' : ""}<div class="empty-help">${deskHelp()}</div></section>`;
     state.viewGroups = []; state.viewList = []; state.selIdx = [];
   }
+  // Phones: on the results page, a one-line summary of the search replaces the big photo and form ("Modify" brings them back).
+  const isPhone = () => window.matchMedia && window.matchMedia("(max-width: 760px)").matches;
+  function syncMobileSummary() {
+    const s = state.search || {};
+    if (!$("mSumRoute")) return;
+    $("mSumRoute").textContent = routeLabel(s);
+    $("mSumMeta").textContent = [datesLabel(s), paxSummary(s)].filter(Boolean).join(" · ");
+    document.body.classList.remove("sv-edit-search");
+    // Departure-time filter starts folded on phones so the first flight is near the top.
+    const td = document.querySelector("#step-results .time-disclosure");
+    if (td && isPhone() && !td.dataset.mFolded) { td.open = false; td.dataset.mFolded = "1"; }
+  }
   function renderResults() {
+    try { syncMobileSummary(); } catch (e) {}
     const lists = state.lists || { combined: state.results || [], ob: [], ib: [] };
     const split = !(lists.combined && lists.combined.length) && lists.ob && lists.ob.length && lists.ib && lists.ib.length;
     const s = state.search || {};
@@ -3688,6 +3701,7 @@
     syncPax();
     $("fareTypeSel").addEventListener("change", syncFareType);
     document.addEventListener("click", openDateOnTap);
+    $("mSumEdit")?.addEventListener("click", () => { document.body.classList.add("sv-edit-search"); window.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" }); });
     syncFareType();
     ["adultsSel", "childrenSel", "infantsSel"].forEach((id) => $(id).addEventListener("change", (e) => syncPax(e.target.dataset.pax)));
     if ($("upsellList")) $("upsellList").addEventListener("click", (e) => {
