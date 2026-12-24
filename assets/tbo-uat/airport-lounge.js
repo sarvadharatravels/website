@@ -37,7 +37,7 @@
   const resultStep = byId("step-results");
   const scrollResults = () => {
     if (!resultStep.hidden && window.matchMedia("(max-width: 600px)").matches)
-      requestAnimationFrame(() => heading?.scrollIntoView({block:"start", behavior:"instant"}));
+      requestAnimationFrame(() => (byId("mSummary")||heading)?.scrollIntoView({block:"start", behavior:"instant"}));
   };
   new MutationObserver(records => {
     if(records.some(r => r.target === resultStep && !resultStep.hidden)) scrollResults();

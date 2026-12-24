@@ -915,3 +915,38 @@ body.airport-lounge #step-results .fcard .fr-corp{grid-column:2/-1;justify-self:
 /* Airline logo in the "Compare fares and rules" title */
 #fmTitle{display:flex;align-items:center;gap:8px}
 #fmTitle .alogo{width:30px;height:30px;flex:none;margin:0}
+/* ===== Phones (owner: "mobile access is not friendly") ===== */
+.m-summary{display:none}
+@media(max-width:760px){
+  /* Results: a compact search summary instead of the photo + full form; Modify opens the form again */
+  body.airport-lounge:not(.sv-edit-search) main:has(#step-results:not([hidden])) #bookingStage{display:none}
+  #step-results .m-summary{display:flex;align-items:center;justify-content:space-between;gap:10px;scroll-margin-top:110px;margin:0 0 10px;padding:10px 12px;background:#fffaf2;border:1px solid #e7d9c5;border-radius:10px;box-shadow:0 4px 14px #4a2b1a14}
+  #step-results .m-summary b{display:block;font-size:15px;color:#7a1f2b}
+  #step-results .m-summary span{display:block;font-size:12.5px;color:#5b4e44}
+  #step-results .m-summary .ghost{flex:none;padding:8px 14px;min-height:40px}
+  /* Results: filters take less room */
+  body.airport-lounge #step-results .lounge-filters{padding:10px 12px}
+  body.airport-lounge #step-results .lounge-filters h3{margin:6px 0 4px;font-size:13px}
+  /* Fare choices: two per row instead of three squeezed ones */
+  body.airport-lounge #step-results .fcard .frows{grid-template-columns:repeat(2,minmax(0,1fr))}
+  /* Buttons and choices big enough for a thumb */
+  body.airport-lounge .cta,body.airport-lounge .ghost,body.airport-lounge button.cta{min-height:44px}
+  /* Sarathi stays out of the way on the money steps (fare, extras, passengers, confirm, pay) */
+  body:has(#step-results:not([hidden])) .sarathi,body:has(#step-quote:not([hidden])) .sarathi,body:has(#step-ssr:not([hidden])) .sarathi,body:has(#step-pax:not([hidden])) .sarathi,
+  body:has(#step-review:not([hidden])) .sarathi,body:has(#step-pay:not([hidden])) .sarathi{display:none}
+}
+@media(max-width:400px){body.airport-lounge #step-results .fcard .frows{grid-template-columns:1fr 1fr;gap:6px}}
+@media(max-width:760px){
+  /* Header on one line: back button, logo, Services — no second row for Services */
+  body.airport-lounge .top{flex-wrap:wrap!important;column-gap:8px;row-gap:6px}
+  body.airport-lounge .top .journey-nav{order:9;flex:1 0 100%}
+  body.airport-lounge .top .brand{min-width:0;flex:1 1 0;overflow:hidden}
+  body.airport-lounge .top .brand .lounge-brand-mark{width:40px!important;height:40px!important}
+  body.airport-lounge .top .brand .lounge-brand-mark img{width:40px;height:40px}
+  body.airport-lounge .top .lounge-wordmark{font-size:19px!important}
+  body.airport-lounge .top .top-actions{flex:none;margin:0 0 0 auto;order:3}
+  body.airport-lounge .top .svc-btn{padding:8px 12px;min-height:40px}
+  body.airport-lounge .top .step-back{flex:none;padding:8px 12px}
+}
+@media(max-width:380px){body.airport-lounge .top .lounge-wordmark{font-size:16px!important}body.airport-lounge .top .brand .lounge-brand-mark,body.airport-lounge .top .brand .lounge-brand-mark img{width:34px!important;height:34px!important}body.airport-lounge .top .svc-btn,body.airport-lounge .top .step-back{padding:8px 10px}}
+@media(max-width:760px){body.airport-lounge .top .journey-nav{overflow-x:auto;scrollbar-width:none;white-space:nowrap}}
