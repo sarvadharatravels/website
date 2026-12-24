@@ -154,6 +154,14 @@
       else { setNote(noteId, 'Pincode accepted. City will be confirmed with the price.', 'ok'); setPinState(input.id, 'ok'); }
       checkRoute();
     });
+    /* move straight on to the delivery pincode once the pickup one is complete */
+    if (which === 'from' && document.activeElement === input && state.scope !== 'International' && state.to.length < 6) $('cfTo').focus();
+  }
+  function swapPins() {
+    var a = $('cfFrom').value;
+    $('cfFrom').value = $('cfTo').value; $('cfTo').value = a;
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    onPinInput('from'); onPinInput('to');
   }
   function infoGood(i) { return i && (i.ok || i.unknown); }
   function checkRoute() {
@@ -196,6 +204,9 @@
     var intl = state.scope === 'International';
     var ok = infoGood(state.fromInfo) && (intl ? !!state.country : infoGood(state.toInfo)) && state.routeOk;
     $('cfNext1').disabled = !ok;
+    /* route is fine: put the phone keyboard away so Continue is in view */
+    if (ok && document.activeElement === $('cfTo') && window.matchMedia && window.matchMedia('(max-width: 700px)').matches) $('cfTo').blur();
+    saveDraft();
     renderAside();
   }
   function setScope(scope) {
@@ -205,7 +216,7 @@
       b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
     var intl = scope === 'International';
-    $('cfToWrap').hidden = intl; $('cfCountryWrap').hidden = !intl;
+    $('cfToWrap').hidden = intl; $('cfSwap').hidden = intl; $('cfCountryWrap').hidden = !intl;
     state.routeOk = false; $('cfRoute').hidden = true;
     checkRoute();
   }
@@ -241,6 +252,7 @@
     var msg = $('cfMsg2'); msg.textContent = '';
     if (more && $('cfMoreKg').value && !okWeight) msg.textContent = 'Please enter a weight between 10 and 200 kg.';
     renderAside();
+    saveDraft();
   }
 
   /* ---------- step 3: prices ---------- */
@@ -269,18 +281,24 @@
       '<button type="button" class="cf-link" id="cfEdit">Change</button>';
     var b = $('cfEdit'); if (b) b.addEventListener('click', function () { setStep(2, true); });
   }
+  var priceToken = 0, sortBy = 'price', showAll = false;
   function loadPrices() {
-    var box = $('cfOffers');
-    state.selected = null; state.couriers = [];
+    var box = $('cfOffers'), tok = ++priceToken;
+    /* coming back to this step keeps the courier the customer had already chosen */
+    if (state.selected) state.keepId = state.selected.id;
+    state.selected = null; state.couriers = []; showAll = false;
+    $('cfSort').hidden = true; $('cfMoreOffers').hidden = true;
     $('cfNext3').disabled = true; $('cfNext3').textContent = 'Book now';
     $('cfMsg3').textContent = '';
     renderRecap();
     box.innerHTML = '<div class="cf-skel"></div><div class="cf-skel"></div><div class="cf-skel"></div>';
     fetchRates({ dims: currentDims(), weight: state.weight }).then(function (data) {
+      if (tok !== priceToken) return;
       var list = ((data && data.couriers) || []).filter(function (c) { return isFinite(Number(c.price)); });
       state.couriers = list;
       renderOffers(list);
     }).catch(function (err) {
+      if (tok !== priceToken) return;
       box.innerHTML = '';
       if (err && err.noService) {
         $('cfMsg3').textContent = 'No couriers are available for this size and weight. Try a smaller size or lower weight, or call +91 99402 99543.';
@@ -298,8 +316,20 @@
     var cheapest = sorted[0], fastest = sorted[0], ft = parseEtd(sorted[0].etd);
     sorted.forEach(function (c) { var t = parseEtd(c.etd); if (t != null && (ft == null || t < ft)) { ft = t; fastest = c; } });
     if (sorted.length < 2) { cheapest = fastest = null; }
-    sorted.forEach(function (c) {
+    var keep = sorted.filter(function (c) { return state.keepId != null && String(c.id) === String(state.keepId); })[0];
+    /* preselect the cheapest (or the earlier choice) so the customer can just tap Book now */
+    var chosen = state.selected || keep || sorted[0];
+    if (sortBy === 'time') {
+      sorted = sorted.slice().sort(function (a, b) {
+        var x = parseEtd(a.etd), y = parseEtd(b.etd);
+        return (x == null ? Infinity : x) === (y == null ? Infinity : y) ? Number(a.price) - Number(b.price) : (x == null ? Infinity : x) - (y == null ? Infinity : y);
+      });
+    }
+    /* first few only: the cheapest, the fastest and the chosen courier are never hidden */
+    var hiddenCount = 0, room = sorted.length > 5 && !showAll ? 4 : sorted.length;
+    sorted.forEach(function (c, i) {
       var isCheap = cheapest && c === cheapest, isFast = fastest && c === fastest;
+      if (i >= room && !isCheap && !isFast && c !== chosen) { hiddenCount++; return; }
       var el = document.createElement('button');
       el.type = 'button'; el.setAttribute('role', 'radio'); el.setAttribute('aria-checked', 'false');
       el.className = 'cf-offer' + (isCheap ? ' is-cheap' : '') + (isFast ? ' is-fast' : '');
@@ -310,17 +340,26 @@
         '<span class="cf-radio" aria-hidden="true"></span>';
       el.addEventListener('click', function () { selectOffer(c, el); });
       box.appendChild(el);
-      c._el = el;
+      if (c === chosen) selectOffer(c, el);
     });
-    /* preselect the cheapest so the customer can just tap Book now */
-    selectOffer(sorted[0], sorted[0]._el);
+    $('cfSort').hidden = sorted.length < 3;
+    var more = $('cfMoreOffers');
+    more.hidden = !hiddenCount;
+    more.textContent = 'Show ' + hiddenCount + ' more courier' + (hiddenCount === 1 ? '' : 's');
+  }
+  function setSort(by) {
+    sortBy = by;
+    qa('#cfSort button').forEach(function (b) { var on = b.getAttribute('data-sort') === by; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+    if (state.couriers.length) renderOffers(state.couriers);
   }
   function selectOffer(c, el) {
     state.selected = c;
     qa('.cf-offer').forEach(function (b) { var on = b === el; b.classList.toggle('is-on', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); });
     $('cfNext3').disabled = false;
     $('cfNext3').textContent = 'Book now · ' + rupees(c.price);
+    state.keepId = c.id;
     renderAside();
+    saveDraft();
   }
 
   /* ---------- aside (laptop) ---------- */
@@ -348,6 +387,7 @@
     3: "Cheapest and fastest are marked. Tap Book now when you're ready.",
     4: "Just the names and addresses now. City and state are already filled in.",
     5: "Please read the note above Pay. Charges are revised at pickup if the size or weight is different.",
+    request: "We have your request. We'll confirm it by email shortly.",
     booked: "All set. You can track your parcel from here, or from the email we'll send.",
     paid_in_progress: "Payment received. I'm watching the booking for you — please don't pay again.",
     failed: "Your payment is safe. You can ask for a refund, or wait while we keep trying.",
@@ -411,15 +451,17 @@
     qa('#cfBar li').forEach(function (li, i) { li.classList.toggle('is-on', (i < n && n <= 5) || n === 6); });
     $('cfStepName').innerHTML = n === 6 ? '<strong>Booked</strong>' : '<strong>Step ' + n + ' of 5</strong> · ' + esc(STEP_NAMES[n - 1]);
     $('cfBack').hidden = n === 1 || n === 6;
+    $('book').classList.toggle('is-compact', n > 1);
+    saveDraft();
     if (n === 3) loadPrices();
     renderAside();
     showSarathiTip(n);
     if (!noHistory) { try { history.pushState({ cf: n }, '', location.pathname + location.search + '#book'); } catch (e) {} }
-    var top = $('book');
-    if (top && fromUser !== false) {
-      var y = top.getBoundingClientRect().top + window.pageYOffset - 8;
-      if (Math.abs(y - window.pageYOffset) > 4) window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
-    }
+    if (fromUser !== false) toTop();
+  }
+  function toTop() {
+    var y = $('book').getBoundingClientRect().top + window.pageYOffset - 8;
+    if (Math.abs(y - window.pageYOffset) > 4) window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
   }
   function back() { if (state.step > 1 && state.step < 6) setStep(state.step - 1, true); }
 
@@ -429,32 +471,75 @@
     var el = field(name);
     if (el && v != null && String(v) !== '' && (force || !el.value)) el.value = v;
   }
+  /* City and state always follow the pincode: a changed pincode replaces the old city and state. */
+  var filledFor = { sender: '', receiver: '' };
+  function fillPlace(who, key, info) {
+    var changed = filledFor[who] && filledFor[who] !== key;
+    ['city', 'state'].forEach(function (k) {
+      var el = field(who + '_' + k);
+      if (changed) { el.value = (info && info[k]) || ''; clearErr(el); } else setField(who + '_' + k, info && info[k]);
+    });
+    if (changed && who === 'receiver' && field('receiver_pin')) field('receiver_pin').value = '';
+    filledFor[who] = key;
+  }
   function enterDetails() {
     var intl = state.scope === 'International';
-    var fi = state.fromInfo || {}, ti = state.toInfo || {};
-    setField('sender_city', fi.city); setField('sender_state', fi.state);
-    if (!intl) { setField('receiver_city', ti.city); setField('receiver_state', ti.state); }
+    fillPlace('sender', state.from, state.fromInfo);
+    fillPlace('receiver', intl ? state.country : state.to, intl ? null : state.toInfo);
     $('cfRecvPinWrap').hidden = !intl;
     $('cfSenderArea').textContent = '· pickup at ' + fromLabel();
     $('cfReceiverArea').textContent = '· delivery to ' + destLabel();
     $('cfDetailsLead').textContent = 'Your ' + (state.selected ? state.selected.name : 'courier') + ' booking is ' + rupees(state.selected && state.selected.price) + '. Fill this in and pay.';
     setStep(4, true);
   }
+  function clearErr(el) {
+    el.classList.remove('invalid'); el.removeAttribute('aria-invalid'); el.removeAttribute('aria-describedby');
+    var e = $('cfErr_' + (el.name || el.id)); if (e) e.parentNode.removeChild(e);
+  }
+  function setErr(el, text) {
+    clearErr(el);
+    var e = document.createElement('span');
+    e.className = 'cf-err'; e.id = 'cfErr_' + (el.name || el.id); e.textContent = text;
+    el.classList.add('invalid'); el.setAttribute('aria-invalid', 'true'); el.setAttribute('aria-describedby', e.id);
+    if (el.type === 'checkbox') el.parentNode.insertAdjacentElement('afterend', e); else el.insertAdjacentElement('afterend', e);
+  }
+  /* +91 98400 12345, 098400 12345 and 9840012345 all become 9840012345 */
+  function indianMobile(v) {
+    var d = String(v || '').replace(/\D/g, '').replace(/^0+/, '');
+    if (d.length === 12 && d.indexOf('91') === 0) d = d.slice(2);
+    return /^[6-9]\d{9}$/.test(d) ? d : '';
+  }
+  var ERR = {
+    sender_name: 'Please enter your name.', phone: 'Please enter a 10-digit mobile number.', email: 'Please enter your email. Your shipping label is sent there.',
+    pickup_address: 'Please enter the house number and street.', sender_city: 'Please enter the city.', sender_state: 'Please enter the state.',
+    receiver_name: "Please enter the receiver's name.", receiver_phone: "Please enter the receiver's mobile number.", receiver_pin: 'Please enter the postal or ZIP code.',
+    receiver_address: 'Please enter the house number and street.', receiver_city: 'Please enter the city.', receiver_state: 'Please enter the state.',
+    contents: 'Please tell us what is inside.', declared_value: 'Please enter a value in rupees.'
+  };
+  function fieldError(n) {
+    var intl = state.scope === 'International', v = g(n), mail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (n === 'receiver_email') return v && !mail.test(v) ? 'Please check this email address.' : '';
+    if (!v) return ERR[n];
+    if (n === 'email' && !mail.test(v)) return 'Please check this email address.';
+    if (n === 'phone' && !indianMobile(v)) return 'Please enter a 10-digit Indian mobile number.';
+    if (n === 'receiver_phone') {
+      if (!intl && !indianMobile(v)) return 'Please enter a 10-digit Indian mobile number.';
+      if (intl && !/^[+\d][\d\s()-]{6,}$/.test(v)) return 'Please check this number.';
+    }
+    if (/_address$/.test(n) && v.length < 10) return 'Please add the house number, street and area so the courier can find it.';
+    if (n === 'declared_value' && !(Number(v) >= 1)) return ERR[n];
+    return '';
+  }
   function markInvalid(names) {
-    var f = $('cfDetails'), first = null;
-    qa('.invalid', f).forEach(function (el) { el.classList.remove('invalid'); });
-    names.forEach(function (n) {
-      var el = field(n);
-      if (el && !String(el.value || '').trim()) { el.classList.add('invalid'); if (!first) first = el; }
-    });
-    var em = field('email');
-    if (em && em.value && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em.value.trim())) { em.classList.add('invalid'); if (!first) first = em; }
-    ['phone', 'receiver_phone'].forEach(function (n) {
-      var el = field(n);
-      if (el && el.value && !/^[+\d][\d\s()-]{6,}$/.test(el.value.trim())) { el.classList.add('invalid'); if (!first) first = el; }
+    var first = null;
+    qa('#cfDetails input, #cfDetails textarea').forEach(function (el) {
+      if (names.indexOf(el.name) < 0) { if (el.name) clearErr(el); return; }
+      var e = fieldError(el.name);
+      if (e) { setErr(el, e); if (!first) first = el; } else clearErr(el);
     });
     return first;
   }
+  function checkOnLeave(el) { if (el.name && String(el.value || '').trim()) { var e = fieldError(el.name); if (e) setErr(el, e); } }
   function g(n) { var el = field(n); return el ? String(el.value || '').trim() : ''; }
   function detailsPayload() {
     var intl = state.scope === 'International';
@@ -470,20 +555,24 @@
       contents: g('contents'),
       parcel_type: state.type,
       country: intl ? state.country : 'IN',
-      sender: { name: g('sender_name'), phone: g('phone'), email: g('email'), address: g('pickup_address'), city: g('sender_city'), state: g('sender_state'), pin: state.from, country: 'India' },
-      receiver: { name: g('receiver_name'), phone: g('receiver_phone'), email: g('receiver_email'), address: g('receiver_address'), city: g('receiver_city'), state: g('receiver_state'), pin: intl ? g('receiver_pin') : state.to, country: intl ? (COUNTRY_NAMES[state.country] || state.country) : 'India' }
+      sender: { name: g('sender_name'), phone: indianMobile(g('phone')) || g('phone'), email: g('email'), address: g('pickup_address'), city: g('sender_city'), state: g('sender_state'), pin: state.from, country: 'India' },
+      receiver: { name: g('receiver_name'), phone: (!intl && indianMobile(g('receiver_phone'))) || g('receiver_phone'), email: g('receiver_email'), address: g('receiver_address'), city: g('receiver_city'), state: g('receiver_state'), pin: intl ? g('receiver_pin') : state.to, country: intl ? (COUNTRY_NAMES[state.country] || state.country) : 'India' }
     };
   }
   function goReview(e) {
     if (e) e.preventDefault();
     var intl = state.scope === 'International';
-    var needed = ['sender_name', 'phone', 'email', 'pickup_address', 'sender_city', 'sender_state', 'receiver_name', 'receiver_phone', 'receiver_address', 'receiver_city', 'receiver_state', 'contents', 'declared_value'];
+    var needed = ['sender_name', 'phone', 'email', 'pickup_address', 'sender_city', 'sender_state', 'receiver_name', 'receiver_phone', 'receiver_address', 'receiver_city', 'receiver_state', 'contents', 'declared_value', 'receiver_email'];
     if (intl) needed.push('receiver_pin');
     var first = markInvalid(needed);
     var msg = $('cfMsg4');
-    if (first) { msg.textContent = 'Please fill the highlighted boxes.'; first.focus(); return; }
-    if (!$('cfLabelAgree').checked) { msg.textContent = 'Please tick the shipping label box to continue.'; $('cfLabelAgree').focus(); return; }
-    if (!$('cfAgree').checked) { msg.textContent = 'Please tick the Terms & Conditions box to continue.'; $('cfAgree').focus(); return; }
+    var boxes = [['cfAgree', 'Please tick this box to accept the Terms & Conditions.'], ['cfLabelAgree', 'Please tick this box so we know you will print the label.']];
+    boxes.forEach(function (b) {
+      var el = $(b[0]);
+      if (!el.checked) { setErr(el, b[1]); if (!first) first = el; } else clearErr(el);
+    });
+    if (first) { msg.textContent = 'Please check the boxes marked in red.'; first.focus({ preventScroll: true }); first.scrollIntoView({ block: 'center' }); return; }
+    rememberSender();
     msg.textContent = 'Confirming your price…';
     var btn = $('cfNext4'); btn.disabled = true;
     /* Re-check the price with the real declared value, so what they see is what the server charges. */
@@ -500,18 +589,30 @@
         ? 'That courier is no longer available for these details. Please choose again.'
         : 'We could not confirm the price just now. Please try again in a moment.';
       if (err && err.gone) setTimeout(function () { setStep(3, true); }, 1200);
-    }).finally(function () { btn.disabled = !$('cfLabelAgree').checked; });
+    }).then(function () { btn.disabled = false; });
+  }
+  function edit(step, name, what) {
+    return '<button type="button" class="cf-link cf-edit" data-step="' + step + '" data-field="' + name + '" aria-label="Edit ' + what + '">Edit</button>';
   }
   function renderReview(priceChanged) {
     var p = detailsPayload();
     $('cfReview').innerHTML =
-      '<div class="cf-rv cf-rv--main"><h4>Your courier</h4><p><strong>' + esc(state.selected.name) + '</strong></p>' +
+      '<div class="cf-rv cf-rv--main">' + edit(3, '', 'courier') + '<h4>Your courier</h4><p><strong>' + esc(state.selected.name) + '</strong></p>' +
       '<p>' + esc(fromLabel()) + ' → ' + esc(destLabel()) + ' · ' + esc(sizeLabel()) + ' · ' + esc(fmtKg(p.weight)) + ' kg</p>' +
       (state.selected.etd ? '<p>' + etdText(state.selected.etd) + '</p>' : '') +
       '<p class="cf-rv-price">' + rupees(state.selected.price) + '</p>' +
       (priceChanged ? '<p class="cf-rv-flag">Price updated to match your details.</p>' : '') + '</div>' +
-      '<div class="cf-rv"><h4>Pickup</h4><p>' + esc(p.sender.name) + '</p><p>' + esc(p.sender.phone) + '</p><p>' + esc(p.sender.address) + ', ' + esc(p.sender.city) + ', ' + esc(p.sender.state) + ' ' + esc(p.sender.pin) + '</p></div>' +
-      '<div class="cf-rv"><h4>Delivery</h4><p>' + esc(p.receiver.name) + '</p><p>' + esc(p.receiver.phone) + '</p><p>' + esc(p.receiver.address) + ', ' + esc(p.receiver.city) + ', ' + esc(p.receiver.state) + ' ' + esc(p.receiver.pin) + '</p></div>';
+      '<div class="cf-rv">' + edit(4, 'sender_name', 'pickup details') + '<h4>Pickup</h4><p>' + esc(p.sender.name) + '</p><p>' + esc(p.sender.phone) + '</p><p>' + esc(p.sender.address) + ', ' + esc(p.sender.city) + ', ' + esc(p.sender.state) + ' ' + esc(p.sender.pin) + '</p></div>' +
+      '<div class="cf-rv">' + edit(4, 'receiver_name', 'delivery details') + '<h4>Delivery</h4><p>' + esc(p.receiver.name) + '</p><p>' + esc(p.receiver.phone) + '</p><p>' + esc(p.receiver.address) + ', ' + esc(p.receiver.city) + ', ' + esc(p.receiver.state) + ' ' + esc(p.receiver.pin) + '</p></div>' +
+      '<div class="cf-rv cf-rv--main">' + edit(4, 'contents', 'parcel details') + '<h4>Inside the parcel</h4><p>' + esc(p.contents) + ' · value ' + rupees(p.declared_value) + '</p></div>';
+    qa('#cfReview .cf-edit').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var f = b.getAttribute('data-field');
+        setStep(Number(b.getAttribute('data-step')), false);
+        var el = f && field(f);
+        if (el) { el.focus({ preventScroll: true }); el.scrollIntoView({ block: 'center' }); } else toTop();
+      });
+    });
     var mount = $('cxPayMount');
     if (mount && window.SVPay) {
       SVPay.mount(mount, {
@@ -528,7 +629,82 @@
     setStep(5, true);
   }
 
+  /* ---------- nothing typed is lost ----------
+     Draft: this tab only (sessionStorage), so a refresh or a dropped connection does not mean starting again.
+     Sender: kept on this device only when the customer ticks "Remember my details". */
+  var DRAFT_KEY = 'sv_cx_draft', SENDER_KEY = 'sv_cx_sender';
+  var SENDER_FIELDS = ['sender_name', 'phone', 'email', 'pickup_address', 'sender_city', 'sender_state'];
+  var draftReady = false;
+  function saveDraft() {
+    if (!draftReady || state.step >= 6) return;
+    var f = {};
+    qa('#cfDetails input, #cfDetails textarea').forEach(function (el) { if (el.name && el.value) f[el.name] = el.value; });
+    var s = {};
+    ['step', 'scope', 'from', 'to', 'country', 'type', 'size', 'weightChoice', 'keepId'].forEach(function (k) { s[k] = state[k]; });
+    s.dims = ['cfL', 'cfW', 'cfH', 'cfMoreKg'].map(function (id) { return $(id).value; });
+    try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ ts: Date.now(), s: s, f: f, filled: filledFor })); } catch (e) {}
+  }
+  function clearDraft() { try { sessionStorage.removeItem(DRAFT_KEY); } catch (e) {} }
+  function restoreDraft() {
+    var d = null;
+    try { d = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || 'null'); } catch (e) {}
+    if (!d || !d.s || Date.now() - d.ts > 6 * 3600e3 || !(d.s.from || d.s.to)) return false;
+    var s = d.s;
+    Object.keys(d.f || {}).forEach(function (n) { setField(n, d.f[n], true); });
+    if (d.filled) filledFor = d.filled;
+    state.keepId = s.keepId; state.country = s.country || ''; $('cfCountry').value = state.country;
+    if (s.scope === 'International') setScope('International');
+    $('cfFrom').value = s.from || ''; $('cfTo').value = s.to || '';
+    if (s.from) onPinInput('from');
+    if (s.to) onPinInput('to');
+    (s.dims || []).forEach(function (v, i) { $(['cfL', 'cfW', 'cfH', 'cfMoreKg'][i]).value = v; });
+    state.type = s.type || ''; state.size = s.size || ''; state.weightChoice = s.weightChoice || '';
+    state.weight = num(state.weightChoice === 'more' ? $('cfMoreKg').value : state.weightChoice);
+    pick('.cf-type-btn', 'data-type', state.type); pick('.cf-size', 'data-size', state.size); pick('.cf-chip', 'data-w', state.weightChoice);
+    refreshStep2();
+    /* later steps need a fresh live price, so go back to the prices with the same courier chosen */
+    var target = Math.min(s.step || 1, 3);
+    if (target === 3 && $('cfNext2').disabled) target = 2;
+    if (target > 1) {
+      var full = s.scope === 'International' ? /^\d{6}$/.test(s.from) && s.country : /^\d{6}$/.test(s.from) && /^\d{6}$/.test(s.to);
+      if (full) Promise.all([lookupPin(s.from), s.scope === 'International' ? null : lookupPin(s.to)]).then(function () {
+        if (state.step === 1) { state.maxReached = target; setStep(target, false); }
+      });
+    }
+    return true;
+  }
+  function senderValues() { var o = {}; SENDER_FIELDS.forEach(function (n) { o[n] = g(n); }); o.pin = state.from; return o; }
+  function rememberSender() {
+    try {
+      if ($('cfRemember').checked) localStorage.setItem(SENDER_KEY, JSON.stringify(senderValues()));
+      else localStorage.removeItem(SENDER_KEY);
+    } catch (e) {}
+  }
+  function useSender(o, withPin) {
+    SENDER_FIELDS.forEach(function (n) { setField(n, o[n]); });
+    filledFor.sender = o.pin || '';
+    if (withPin && /^\d{6}$/.test(o.pin || '') && !$('cfFrom').value) { $('cfFrom').value = o.pin; onPinInput('from'); }
+  }
+  function loadSender() {
+    var o = null;
+    try { o = JSON.parse(localStorage.getItem(SENDER_KEY) || 'null'); } catch (e) {}
+    if (!o) return;
+    $('cfRemember').checked = true;
+    useSender(o, true);
+  }
+
   /* ---------- confirmation (preview/test mode) ---------- */
+  function renderNext(stage) {
+    var box = $('cfNextSteps');
+    box.hidden = !(stage === 'booked' || stage === 'request' || stage === 'paid_in_progress');
+    $('cfNextFirst').textContent = stage === 'booked' ? 'Open your email and find the barcode shipping label.' : 'We confirm your booking by email and send your barcode shipping label.';
+  }
+  function copyRef() {
+    var ref = ($('cxDoneRef').querySelector('span') || {}).textContent || '', b = $('cfCopy');
+    function done(ok) { b.textContent = ok ? 'Copied ✓' : 'Press and hold the reference to copy'; setTimeout(function () { b.textContent = 'Copy reference'; }, 2500); }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(ref).then(function () { done(true); }, function () { done(false); });
+    else done(false);
+  }
   function waLink(ref) {
     var p = detailsPayload();
     var lines = [
@@ -559,8 +735,15 @@
       trackA.href = booking && (booking.track_url || booking.awb) ? (booking.track_url || ('track.html?awb=' + encodeURIComponent(booking.awb))) : 'track.html';
     }
     if (waA) { waA.hidden = false; waA.href = waLink(booking && booking.ref); }
+    $('cfCopy').hidden = !(booking && booking.ref);
+    renderNext(booking && booking.awb ? 'booked' : 'request');
+    clearDraft();
     state.maxReached = 6;
     setStep(6, true);
+    /* no payment was taken on this path, so never say "Payment received" here */
+    var got = booking && booking.awb ? 'booked' : 'request';
+    showSarathiTip(6, got);
+    if (got === 'request') $('cfStepName').innerHTML = '<strong>Request received</strong>';
   }
 
   /* ---------- after payment: a clear status for the customer ---------- */
@@ -573,6 +756,7 @@
 
   function paidFlow(paid, p) {
     var contact = p.sender.email || p.sender.phone;
+    clearDraft();
     savePending({ ref: paid.ref, contact: contact, ts: Date.now() });
     poll.contact = contact; poll.popped = false;
     renderStage({ ref: paid.ref, stage: 'paid_in_progress', selling_price: paid.amount || (state.selected && state.selected.price) });
@@ -611,6 +795,7 @@
     var amt = d.selling_price ? ' of ' + rupees(d.selling_price) : '';
     icon.className = 'cf-done-icon'; msg.textContent = '';
     refund.hidden = true; box.hidden = true; trackA.hidden = true;
+    $('cfCopy').hidden = !d.ref; renderNext(d.stage);
     if (d.ref) { refEl.hidden = false; refEl.innerHTML = 'Your reference: <span>' + esc(d.ref) + '</span>'; }
     if (d.stage === 'booked') {
       icon.textContent = '✓';
@@ -682,7 +867,8 @@
   function submitBooking(e) {
     if (e) e.preventDefault();
     var p = detailsPayload();
-    if (!p || !p.agree_terms || !p.label_consent || !state.selected) return;
+    if (!state.selected) { setStep(3, true); return; }
+    if (!p.agree_terms || !p.label_consent) { setStep(4, true); goReview(); return; }
     var btn = $('cxSendBooking'), status = $('cxBookStatus');
     if (btn) btn.disabled = true;
     if (status) status.textContent = 'Sending your booking…';
@@ -755,13 +941,18 @@
       .catch(function () {});
   }
   function reset() {
-    stopPoll(); poll.ref = ''; clearPending(); sarathiHidden = false;
+    var sender = senderValues();
+    stopPoll(); poll.ref = ''; clearPending(); clearDraft(); sarathiHidden = false;
     $('cfRefund').hidden = true; $('cfRefundBox').hidden = true; $('cfDoneIcon').className = 'cf-done-icon'; $('cfDoneIcon').textContent = '✓'; $('cfDoneMsg').textContent = '';
     state.type = ''; state.size = ''; state.weightChoice = ''; state.weight = 0; state.dims = null;
-    state.selected = null; state.couriers = []; state.maxReached = 1;
+    state.selected = null; state.keepId = null; state.couriers = []; state.maxReached = 1; filledFor = { sender: '', receiver: '' };
+    $('cfTo').value = ''; onPinInput('to');
     pick('.cf-type-btn', 'data-type', ''); pick('.cf-size', 'data-size', ''); pick('.cf-chip', 'data-w', '');
     ['cfL', 'cfW', 'cfH', 'cfMoreKg'].forEach(function (id) { $(id).value = ''; });
-    $('cfDetails').reset(); $('cfAgree').checked = false; $('cfLabelAgree').checked = false; $('cfNext4').disabled = true;
+    $('cfDetails').reset(); $('cfAgree').checked = false; $('cfLabelAgree').checked = false; $('cfNext4').disabled = false;
+    qa('#cfDetails .invalid').forEach(clearErr); $('cfMsg4').textContent = '';
+    /* the next parcel usually goes from the same person */
+    if (sender.sender_name) { useSender(sender, false); loadSender(); }
     $('cxSendBooking').disabled = false; $('cxBookStatus').textContent = '';
     refreshStep2();
     setStep(1, true);
@@ -811,8 +1002,13 @@
     $('cfNext2').addEventListener('click', function () { setStep(3, true); });
     $('cfNext3').addEventListener('click', function () { if (state.selected) enterDetails(); });
     $('cfDetails').addEventListener('submit', goReview);
-    $('cfLabelAgree').addEventListener('change', function () { $('cfNext4').disabled = !this.checked; $('cxSendBooking').disabled = !this.checked; });
-    qa('#cfQuick button').forEach(function (b) { b.addEventListener('click', function () { var i = $('cfContents'); i.value = b.textContent; i.classList.remove('invalid'); }); });
+    ['cfAgree', 'cfLabelAgree'].forEach(function (id) { $(id).addEventListener('change', function () { if (this.checked) clearErr(this); }); });
+    $('cfRemember').addEventListener('change', function () { if (!this.checked) rememberSender(); });
+    $('cfSwap').addEventListener('click', swapPins);
+    $('cfMoreOffers').addEventListener('click', function () { showAll = true; renderOffers(state.couriers); });
+    qa('#cfSort button').forEach(function (b) { b.addEventListener('click', function () { setSort(b.getAttribute('data-sort')); }); });
+    $('cfCopy').addEventListener('click', copyRef);
+    qa('#cfQuick button').forEach(function (b) { b.addEventListener('click', function () { var i = $('cfContents'); i.value = b.textContent; clearErr(i); saveDraft(); }); });
     ['cfBack', 'cfBack2', 'cfBack3', 'cfBack4', 'cfBack5'].forEach(function (id) { $(id).addEventListener('click', back); });
     $('cxSendBooking').addEventListener('click', submitBooking);
     $('cfAgain').addEventListener('click', reset);
@@ -821,7 +1017,11 @@
     if ($('cfSarathiOpen')) $('cfSarathiOpen').addEventListener('click', openSarathiChat);
     bindSarathiTipSync();
     syncSarathiTipWithChat();
-    qa('#cfDetails input, #cfDetails textarea').forEach(function (el) { el.addEventListener('input', function () { el.classList.remove('invalid'); }); });
+    qa('#cfDetails input, #cfDetails textarea').forEach(function (el) { 
+      if (el.type === 'checkbox') return;
+      el.addEventListener('input', function () { clearErr(el); saveDraft(); });
+      el.addEventListener('blur', function () { checkOnLeave(el); });
+    });
 
     window.addEventListener('popstate', function (ev) {
       var n = ev.state && ev.state.cf;
@@ -830,10 +1030,11 @@
     });
     try { history.replaceState({ cf: 1 }, '', location.href); } catch (e) {}
     loadConfig();
-    prefillFromUrl();
     setStep(1, false, true);
     refreshStep2();
-    resumeIfPending();
+    prefillFromUrl();
+    if (!resumeIfPending()) { if ($('cfFrom').value || $('cfTo').value || !restoreDraft()) loadSender(); }
+    draftReady = true;
   }
   document.addEventListener('DOMContentLoaded', bind);
 })();
