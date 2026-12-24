@@ -120,3 +120,6 @@ footer a{color:#e0c06a}
   *{animation:none!important;transition:none!important}
   .say.s-wave{opacity:1;transform:translateX(-50%)}
 }
+
+.tm{font-size:.58em;font-weight:700;letter-spacing:0;line-height:0;vertical-align:super;position:relative;top:-.08em}
+.tm-note{margin:8px 0 0;font-size:.78rem;line-height:1.45;color:var(--muted)}

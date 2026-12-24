@@ -374,3 +374,5 @@ body.intro .skipfilm,body.part-film .skipfilm{display:inline-flex}
 .aboutus ul{margin:0 0 10px;padding-left:1.2em}.aboutus li{margin:0 0 6px}.aboutus li::marker{color:var(--gold-bright)}
 .aboutus a{color:var(--gold-bright);font-weight:600}.aboutus .hello{margin-top:14px}
 
+.tm{font-size:.58em;font-weight:700;letter-spacing:0;line-height:0;vertical-align:super;position:relative;top:-.08em}
+.tm-note{font-size:.72rem!important;line-height:1.45;color:#9c8e80!important;max-width:72ch;margin-top:8px}

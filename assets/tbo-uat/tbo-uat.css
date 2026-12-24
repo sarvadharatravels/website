@@ -950,3 +950,6 @@ body.airport-lounge #step-results .fcard .fr-corp{grid-column:2/-1;justify-self:
 }
 @media(max-width:380px){body.airport-lounge .top .lounge-wordmark{font-size:16px!important}body.airport-lounge .top .brand .lounge-brand-mark,body.airport-lounge .top .brand .lounge-brand-mark img{width:34px!important;height:34px!important}body.airport-lounge .top .svc-btn,body.airport-lounge .top .step-back{padding:8px 10px}}
 @media(max-width:760px){body.airport-lounge .top .journey-nav{overflow-x:auto;scrollbar-width:none;white-space:nowrap}}
+
+.tm{font-size:.58em;font-weight:700;letter-spacing:0;line-height:0;vertical-align:super;position:relative;top:-.08em}
+.tm-note{margin:6px 0 0;font-size:.72rem;line-height:1.45;color:#6f675e}
