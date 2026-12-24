@@ -22,6 +22,7 @@
   <link rel="preload" as="style" href="assets/tbo-uat/immersive-scenes.css?v=1" onload="this.onload=null;this.rel='stylesheet'" />
   <noscript><link rel="stylesheet" href="assets/tbo-uat/immersive-scenes.css?v=1" /></noscript>
   <link rel="stylesheet" href="assets/tbo-uat/airport-lounge.css?v=1" />
+  <link rel="stylesheet" href="assets/cabin-layer/cabin-layer.css?v=1" />
   <link rel="preload" as="style" href="assets/tbo-uat/airport-lounge-art.css?v=1" onload="this.onload=null;this.rel='stylesheet'" />
   <noscript><link rel="stylesheet" href="assets/tbo-uat/airport-lounge-art.css?v=1" /></noscript>
 </head>
@@ -177,6 +178,37 @@
     </div>
     <ol class="timeline" id="timeline" aria-label="Booking progress"></ol>
     <section class="step search-marker" id="step-search" data-step="search"></section>
+
+    <div class="cl-pill" id="clPill" hidden><button type="button"><span class="cl-dot" aria-hidden="true">✈</span>Preview your <b>Economy</b> cabin</button></div>
+    <div class="cl" id="cabinLayer" role="dialog" aria-modal="true" aria-labelledby="clTitle" hidden>
+      <div class="cl-scrim" data-close></div>
+      <div class="cl-sheet">
+        <header class="cl-top"><div><small>Your cabin preview</small><h2 id="clTitle">Economy cabin</h2></div><button type="button" class="cl-x" data-close aria-label="Close the cabin preview">×</button></header>
+        <div class="cl-chips" role="tablist" aria-label="Preview options"><button type="button" role="tab" data-view="plane" aria-selected="true"><i aria-hidden="true">✈</i><span>Plane</span></button><button type="button" role="tab" data-view="layers" aria-selected="false"><i aria-hidden="true">◫</i><span>Layers</span></button><button type="button" role="tab" data-view="class" aria-selected="false"><i aria-hidden="true">★</i><span>Your class</span></button><button type="button" role="tab" data-view="walk" aria-selected="false"><i aria-hidden="true">↟</i><span>Walk the aisle</span></button><button type="button" role="tab" data-view="window" aria-selected="false"><i aria-hidden="true">◐</i><span>Window seat</span></button></div>
+        <div class="cl-stage" data-view="plane">
+          <div class="cl-plane">
+            <img class="cl-l cl-bg" src="assets/img/plane/bg-1600.webp" srcset="assets/img/plane/bg-900.webp 900w, assets/img/plane/bg-1600.webp 1600w" sizes="(max-width:640px) 100vw, 1040px" alt="" decoding="async" loading="lazy" />
+            <div class="cl-craft"><div class="cl-float">
+              <img class="cl-l cl-base" src="assets/img/plane/base-1600.webp" srcset="assets/img/plane/base-900.webp 900w, assets/img/plane/base-1600.webp 1600w" sizes="(max-width:640px) 100vw, 1040px" alt="" decoding="async" loading="lazy" />
+              <img class="cl-l cl-glow" src="assets/img/plane/glow-economy-1600.webp" srcset="assets/img/plane/glow-economy-900.webp 900w, assets/img/plane/glow-economy-1600.webp 1600w" sizes="(max-width:640px) 100vw, 1040px" alt="" decoding="async" loading="lazy" />
+              <img class="cl-l cl-roof" src="assets/img/plane/roof-1600.webp" srcset="assets/img/plane/roof-900.webp 900w, assets/img/plane/roof-1600.webp 1600w" sizes="(max-width:640px) 100vw, 1040px" alt="" decoding="async" loading="lazy" />
+              <span class="cl-pin" data-k="business" style="--x:27.1%;--y:67.6%"><span>Business</span></span><span class="cl-pin" data-k="premium" style="--x:37.1%;--y:60.1%"><span>Premium economy</span></span><span class="cl-pin" data-k="economy" style="--x:57%;--y:45.1%"><span>Economy</span></span>
+            </div></div>
+          </div>
+          <div class="cl-photo walk"><img class="cl-l " src="assets/img/cabin/economy-1600.webp" srcset="assets/img/cabin/economy-900.webp 900w, assets/img/cabin/economy-1600.webp 1600w" sizes="(max-width:640px) 100vw, 1040px" alt="" decoding="async" loading="lazy" /></div>
+          <div class="cl-photo win"><img class="cl-l " src="assets/img/cabin/window-1600.webp" srcset="assets/img/cabin/window-900.webp 900w, assets/img/cabin/window-1600.webp 1600w" sizes="(max-width:640px) 100vw, 1040px" alt="" decoding="async" loading="lazy" /></div>
+          <div class="cl-vig"></div>
+          <span class="cl-step">1 of 5</span>
+        </div>
+        <div class="cl-info">
+          <div><h3 id="clHead">Your flight, above the clouds</h3><p id="clText"></p></div>
+          <div class="cl-btns"><button type="button" class="cl-next">Next: Layers →</button><button type="button" class="cl-search">Search Economy flights →</button></div>
+          <div class="cl-switch">See another class: <button type="button" data-k="economy" aria-pressed="true">Economy</button><button type="button" data-k="premium" aria-pressed="false">Premium economy</button><button type="button" data-k="business" aria-pressed="false">Business</button></div>
+        </div>
+        <small class="cl-note">Illustrative aircraft and cabin. Seats, meals and baggage vary by airline, aircraft and fare.</small>
+      </div>
+    </div>
+
 
     <section class="step" id="step-results" data-step="results" hidden>
       <div class="m-summary" id="mSummary"><div><b id="mSumRoute"></b><span id="mSumMeta"></span></div><button type="button" class="ghost" id="mSumEdit">Modify</button></div>
@@ -361,6 +393,7 @@
   <script src="assets/airports.js?v=14"></script>
   <script src="assets/tbo-uat/tbo-uat.js?v=ix2"></script>
   <script src="assets/tbo-uat/airport-lounge.js?v=mob1" defer></script>
+  <script src="assets/cabin-layer/cabin-layer.js?v=1" defer></script>
   <script src="assets/sv-insights.js?v=1128p"></script>
   <script>
   (function () {
