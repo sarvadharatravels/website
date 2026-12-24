@@ -1164,7 +1164,7 @@
   }
   // Start the fare lookups as soon as the customer shows interest (fare row tapped, finger on "View fares").
   function warmFare(f) { if (!f || !f.ResultIndex || state.searching) return; ruleRaw(f.ResultIndex).catch(() => {}); upsellRaw(f); }
-  function clearFareCaches() { for (const c of [fmRuleCache, fmUpsellCache, rawRuleCache, rawUpsellCache]) Object.keys(c).forEach(k => delete c[k]); state.ruleToken = (state.ruleToken || 0) + 1; state.ssrPrefetch = null; }
+  function clearFareCaches() { state.colRules = {}; for (const c of [fmRuleCache, fmUpsellCache, rawRuleCache, rawUpsellCache]) Object.keys(c).forEach(k => delete c[k]); state.ruleToken = (state.ruleToken || 0) + 1; state.ssrPrefetch = null; }
   function fmIsoHours(d) { const m = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?$/.exec(String(d || "")); if (!m) return null; return Number(m[1] || 0) * 24 + Number(m[2] || 0) + Number(m[3] || 0) / 60; }
   function fmCompactRules(body) {
     const out = [];
@@ -1179,7 +1179,81 @@
     });
     out.basis = basis;
     out.full = body || null;
+    // Some airlines (Air India Express and others) send the fees only as a table inside the rule text, not as MiniFareRules.
+    try { fmReadRuleTables(body, out); } catch (e) {}
     return out;
+  }
+  // Reads TBO's FareRuleDetail tables: Reschedule / Cancellation fee windows, "Other Inclusion", "No Show Window".
+  // Only fills what the MiniFareRules did not already give. Fees are the airline's, exactly as TBO sent them.
+  function fmReadRuleTables(body, out) {
+    if (typeof DOMParser === "undefined") return;
+    const html = [];
+    ((body && body.FareRules) || []).forEach((fr) => { if (fr && fr.FareRuleDetail) html.push(String(fr.FareRuleDetail)); });
+    if (!html.length) return;
+    const hasType = (t) => out.some((r) => r.t === t);
+    const want = { 0: !hasType(0), 1: !hasType(1) };
+    const txt = (e) => String((e && e.textContent) || "").replace(/\s+/g, " ").trim();
+    const hrs = (n, u) => /day/i.test(u) ? n * 24 : n;
+    const windowOf = (t) => {
+      let m = /(\d+(?:\.\d+)?)\s*(hrs?|hours?|days?)?\s*(?:to|-|–)\s*(\d+(?:\.\d+)?)\s*(hrs?|hours?|days?)/i.exec(t);
+      if (m) return { from: hrs(+m[1], m[2] || m[4]), to: hrs(+m[3], m[4]) };
+      m = /(?:>|more than|above|beyond)\s*(\d+(?:\.\d+)?)\s*(hrs?|hours?|days?)/i.exec(t);
+      if (m) return { from: hrs(+m[1], m[2]), to: null };
+      m = /(?:<|less than|within|upto|up to|0\s*-)\s*(\d+(?:\.\d+)?)\s*(hrs?|hours?|days?)/i.exec(t);
+      if (m) return { from: 0, to: hrs(+m[1], m[2]) };
+      return null;
+    };
+    const intl = (() => { try { const f = state.quote || state.chosen; const sg = iterSegs(f.Segments); const o = sg[0].Origin.Airport.AirportCode, d = sg[sg.length - 1].Destination.Airport.AirportCode; return !(INDIA_CODES.has(o) && INDIA_CODES.has(d)); } catch (e) { return null; } })();
+    html.forEach((h) => {
+      const doc = new DOMParser().parseFromString("<body>" + h + "</body>", "text/html");
+      doc.querySelectorAll("table").forEach((table) => {
+        // Grid with colspan/rowspan expanded, so every cell knows the headers above it.
+        const grid = [];
+        Array.from(table.rows).forEach((tr, r) => {
+          grid[r] = grid[r] || [];
+          let c = 0;
+          Array.from(tr.cells).forEach((cell) => {
+            while (grid[r][c]) c++;
+            const cs = Math.max(1, +cell.colSpan || 1), rs = Math.max(1, +cell.rowSpan || 1);
+            for (let i = 0; i < rs; i++) for (let j = 0; j < cs; j++) { grid[r + i] = grid[r + i] || []; grid[r + i][c + j] = { t: txt(cell), cell }; }
+            c += cs;
+          });
+        });
+        grid.forEach((row, r) => {
+          const label = row[0] ? row[0].t : "";
+          const val = row.slice(1).map((x) => x && x.t).filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(", ");
+          if (/^other inclusion/i.test(label) && val) out.inclusion = val;
+          if (/^no show/i.test(label) && val) out.noShow = val;
+          if (/^cabin baggage/i.test(label) && val) out.cabin = out.cabin || val;
+          if (/^check.?in baggage\s*\((child|adult)/i.test(label) && val) out.checkin = out.checkin || val;
+          // A fee row: first cell is a currency, the rest are amounts.
+          if (!/^(INR|Rs\.?|₹)$/i.test(label)) return;
+          for (let c = 1; c < row.length; c++) {
+            const amt = Number(String((row[c] && row[c].t) || "").replace(/[^0-9.]/g, ""));
+            if (!row[c] || !/\d/.test(row[c].t) || !Number.isFinite(amt)) continue;
+            const heads = [];
+            for (let k = 0; k < r; k++) { const x = grid[k] && grid[k][c]; if (x && x !== row[c] && heads[heads.length - 1] !== x.t) heads.push(x.t); }
+            const all = heads.join(" | ");
+            if (intl === false && /international/i.test(all) && !/domestic/i.test(all)) continue;
+            if (intl === true && /domestic/i.test(all) && !/international/i.test(all)) continue;
+            const type = /cancel/i.test(all) ? 0 : /reschedul|date change|change/i.test(all) ? 1 : -1;
+            if (type < 0 || !want[type]) continue;
+            const w = windowOf(heads.slice().reverse().find((t) => windowOf(t)) || "");
+            if (!w) continue;
+            if (out.some((x) => x.t === type && x.from === w.from && x.to === w.to && x.fromTable)) continue;
+            out.push({ t: type, from: w.from, to: w.to, fees: { 1: amt }, fromTable: true });
+          }
+        });
+      });
+    });
+  }
+  // What the fare rule says is included (e.g. "No Inclusion", "Complimentary meal"), worded for the seat or meal line.
+  function fmRuleIncl(rules, kind) {
+    const inc = String((rules && rules.inclusion) || "").trim();
+    if (!inc) return "";
+    if (/^(no inclusion|none|nil|not applicable|na)$/i.test(inc)) return "Not included, can be bought at booking";
+    const re = kind === "seat" ? /seat/i : /meal|snack|food|beverage|refreshment/i;
+    return re.test(inc) ? "Included: " + inc : "Not included, can be bought at booking";
   }
   // Our date-change service charge for one passenger (same rules as Manage booking: domestic flat; international % of the fare).
   function fmOurCharge(f) {
@@ -1317,7 +1391,8 @@
     return note.split(". ").map((p) => p.trim()).filter((p) => p && re.test(p)).join(". ").replace(/\.$/, "");
   }
   function fmCancelText(f, rules) {
-    const slabs = fmPenaltyText(rules, f, 0);
+    let slabs = fmPenaltyText(rules, f, 0);
+    if (slabs && rules && rules.noShow) slabs += " No-show window: " + String(rules.noShow).replace(/\bhrs?\b/gi, "hours").replace(/\s+the\s+departure/i, " departure").replace(/^within/i, "within").replace(/\.$/, "") + ".";
     if (f && f.IsRefundable === false) return slabs ? "Non-refundable. " + slabs : "Non-refundable";
     if (slabs) return slabs;
     if (f && f.IsRefundable === true) return "Refundable with a cancellation fee. The fee is not listed on this fare, so please ask our desk before you book.";
@@ -1340,8 +1415,8 @@
         row("Date change (per passenger)", L || fmChangeText(f, rules, svcs)) +
         row("Cabin baggage", sg.CabinBaggage || FM_NA) +
         row("Check-in baggage", sg.Baggage || FM_NA) +
-        row("Seat", L || fmSeatText(f, svcs)) +
-        row("Meal", L || fmMealText(f, svcs)) +
+        row("Seat", L || fmSeatText(f, svcs, rules)) +
+        row("Meal", L || fmMealText(f, svcs, rules)) +
         row("Airline note", fmRemark(f) || "Not stated on this fare") +
         (L ? "" : row("All fare benefits", fmAllBenefits(svcs))) +
         '</div>' +
@@ -1371,8 +1446,9 @@
     if (/saver|promo|lite|regular|sale|family|student|senior|armed/.test(n)) return { seat: "Not included, can be bought at booking", meal: "Not included, can be bought at booking" };
     return null;
   }
-  function fmSeatText(f, svcs) {
+  function fmSeatText(f, svcs, rules) {
     const s = fmBenefit(svcs, /^(standard\s+)?seat|seat\s*(selection|assignment)/i) || fmBenefit(svcs, /seat/i);
+    if (!s && fmRuleIncl(rules, "seat")) return fmRuleIncl(rules, "seat");
     const said = String((s && s.text) || "").replace(/\|/g, " ").trim();
     if (s && s.included) {
       if (/standard/i.test(said)) return "Free standard seat";
@@ -1390,8 +1466,9 @@
     if (f && f.IsLCC) return /saver|promo|lite|value|sale|regular|standard/i.test(resFareName(f)) ? "Not included, can be bought at booking" : "Not listed for this fare, ask our desk";
     return "Not listed on this fare";
   }
-  function fmMealText(f, svcs) {
+  function fmMealText(f, svcs, rules) {
     const s = fmBenefit(svcs, /meal|food|snack|refreshment/i);
+    if (!s && fmRuleIncl(rules, "meal")) return fmRuleIncl(rules, "meal");
     const said = String((s && s.text) || "").replace(/\|/g, " ").trim();
     if (s && s.included) return said && !/^meal$/i.test(said) && !/applicable|included/i.test(said) ? fmTidy(said) + (/free|complimentary/i.test(said) ? "" : " (included)") : "Included with this fare";
     if (s && s.chargeable) return "Payable, can be bought at booking";
@@ -1458,7 +1535,7 @@
       if (!col) return;
       const rows = col.querySelectorAll(".fm-row");
       const pending = "Not loaded, see the note above";
-      const vals = [got && got.miss ? pending : fmCancelText(f, rules), got && got.miss ? pending : fmChangeText(f, rules, svcs), fmSeatText(f, svcs), fmMealText(f, svcs)];
+      const vals = [got && got.miss ? pending : fmCancelText(f, rules), got && got.miss ? pending : fmChangeText(f, rules, svcs), fmSeatText(f, svcs, rules), fmMealText(f, svcs, rules)];
       [2, 3, 4, 5].forEach((i, n) => { if (rows[i]) rows[i].textContent = vals[n]; });
       if (rows[7]) rows[7].textContent = (rules && rules.basis && rules.basis.length) ? rules.basis.join(", ") : (got && got.miss ? pending : "Not listed");
       if (rows[8]) { rows[8].textContent = fmAllBenefits(svcs, ups && ups.miss); rows[8].classList.add("fm-list"); }
@@ -2917,13 +2994,17 @@
     const base = src.Segments ? src : (state.chosen || state.quote || {});
     const perkFare = { Segments: base.Segments, AirlineCode: airlineOf(base), IsLCC: base.IsLCC, FareClassification: { Type: o.fareFamily || resFareName(base) },
       AirlineRemark: src.Segments ? src.AirlineRemark : "", IsFreeMealAvailable: src.Segments ? src.IsFreeMealAvailable : undefined };
+    // This fare's own airline rule (fees, "Other Inclusion"), when it has loaded.
+    const rules = (state.colRules || {})[String(o.resultIndex || "")] || null;
+    const feeFare = src.Segments ? src : base;
+    const has = (t) => !!(rules && rules.some && rules.some((r) => r.t === t));
     return {
       cabin: o.cabinBaggage || "Not supplied by airline",
       check: o.baggage || "Not supplied by airline",
-      meal: fmMealText(perkFare, o.services || []),
-      seat: fmSeatText(perkFare, o.services || []),
-      change: say(svc(/rebook|change|reschedul/i), "Free", "Charges apply", "Not allowed"),
-      refund: refund ? say(refund, "Refundable", "Charges apply", "Non-refundable") : refundLabel(o.isRefundable),
+      meal: fmMealText(perkFare, o.services || [], rules),
+      seat: fmSeatText(perkFare, o.services || [], rules),
+      change: has(1) ? fmChangeText(feeFare, rules, o.services || []) : say(svc(/rebook|change|reschedul/i), "Free", "Charges apply", "Not allowed"),
+      refund: has(0) ? fmCancelText(feeFare, rules) : refund ? say(refund, "Refundable", "Charges apply", "Non-refundable") : refundLabel(o.isRefundable),
     };
   }
   function fareName(o) {
@@ -2967,6 +3048,17 @@
         <ul>${li}</ul>
       </button>`;
     }).join("");
+    loadColRules(opts);
+  }
+  // Fetch each fare option's own airline rule once (cached), then redraw the cards with its fees and inclusions.
+  function loadColRules(opts) {
+    state.colRules = state.colRules || {};
+    const need = opts.map((o) => String(o.resultIndex || "")).filter((ri) => ri && !(ri in state.colRules) && (state.results || []).some((r) => String(r.ResultIndex) === ri));
+    if (!need.length) return;
+    need.forEach((ri) => { state.colRules[ri] = null; });
+    const bag = state.colRules;
+    Promise.all(need.map((ri) => fmRulesFor({ ResultIndex: ri }).then((got) => { if (got && !got.miss) bag[ri] = got; else delete bag[ri]; }).catch(() => { delete bag[ri]; })))
+      .then(() => { if (bag === state.colRules && need.some((ri) => bag[ri]) && $("upsellList")) renderUpsell(); });
   }
 
   async function chooseUpsell(i) {
@@ -3001,6 +3093,7 @@
       prefetchSsr();
       renderUpsell();
       renderQuote();
+      updateCart(); queueSave();
       renderRuleSummary();
       sarathiSay(o.isBase ? "Back to the fare you first chose." : `${titleCase(o.fareFamily)} is now selected. I have re-priced it with the airline.`);
     } catch (err) {
