@@ -22,6 +22,7 @@
   <link rel="preload" as="style" href="assets/tbo-uat/immersive-scenes.css?v=1" onload="this.onload=null;this.rel='stylesheet'" />
   <noscript><link rel="stylesheet" href="assets/tbo-uat/immersive-scenes.css?v=1" /></noscript>
   <link rel="stylesheet" href="assets/tbo-uat/airport-lounge.css?v=1" />
+  <link rel="stylesheet" href="assets/cabin-walk/cabin-walk.css?v=1" />
   <link rel="preload" as="style" href="assets/tbo-uat/airport-lounge-art.css?v=1" onload="this.onload=null;this.rel='stylesheet'" />
   <noscript><link rel="stylesheet" href="assets/tbo-uat/airport-lounge-art.css?v=1" /></noscript>
 </head>
@@ -178,6 +179,35 @@
     </div>
     <ol class="timeline" id="timeline" aria-label="Booking progress"></ol>
     <section class="step search-marker" id="step-search" data-step="search"></section>
+
+    <section class="cw" id="cabinWalk" aria-labelledby="cwTitle">
+      <div class="cw-head">
+        <span class="cw-kick">Step inside before you fly</span>
+        <h2 id="cwTitle">Walk the cabin, then choose your class</h2>
+        <p>Scroll down the aisle from Economy to Business, and search the class that suits you.</p>
+      </div>
+      <div class="cw-walk" data-cw>
+        <div class="cw-stage">
+          <div class="cw-sc sky on"><img src="assets/img/cabin/sky-1600.webp" srcset="assets/img/cabin/sky-900.webp 900w, assets/img/cabin/sky-1600.webp 1600w" sizes="(max-width:900px) 900px, 1424px" alt="" loading="eager" decoding="async" width="1600" height="900" /></div>
+          <div class="cw-sc economy"><img src="assets/img/cabin/economy-1600.webp" srcset="assets/img/cabin/economy-900.webp 900w, assets/img/cabin/economy-1600.webp 1600w" sizes="(max-width:900px) 900px, 1424px" alt="" loading="lazy" decoding="async" width="1600" height="900" /></div>
+          <div class="cw-sc premium"><img src="assets/img/cabin/premium-1600.webp" srcset="assets/img/cabin/premium-900.webp 900w, assets/img/cabin/premium-1600.webp 1600w" sizes="(max-width:900px) 900px, 1424px" alt="" loading="lazy" decoding="async" width="1600" height="900" /></div>
+          <div class="cw-sc business"><img src="assets/img/cabin/business-1600.webp" srcset="assets/img/cabin/business-900.webp 900w, assets/img/cabin/business-1600.webp 1600w" sizes="(max-width:900px) 900px, 1424px" alt="" loading="lazy" decoding="async" width="1600" height="900" /></div>
+          <div class="cw-sc window"><img src="assets/img/cabin/window-1600.webp" srcset="assets/img/cabin/window-900.webp 900w, assets/img/cabin/window-1600.webp 1600w" sizes="(max-width:900px) 900px, 1424px" alt="" loading="lazy" decoding="async" width="1600" height="900" /></div>
+          <div class="cw-vig"></div>
+          <div class="cw-tabs" role="group" aria-label="Cabin classes"><button type="button" data-c="0" aria-pressed="true">Sky</button><button type="button" data-c="1" aria-pressed="false">Economy</button><button type="button" data-c="2" aria-pressed="false">Premium</button><button type="button" data-c="3" aria-pressed="false">Business</button><button type="button" data-c="4" aria-pressed="false">Window</button></div>
+          <div class="cw-cards" aria-live="polite">
+            <div class="cw-cd on" aria-hidden="false"><small>Your journey starts here</small><b>Above the clouds</b><ul><li>Domestic and international flights</li><li>Fares from the main Indian and global airlines</li><li>One booking desk from search to ticket</li></ul><span class="cw-go" aria-hidden="true">Scroll to step inside ↓</span></div>
+            <div class="cw-cd" aria-hidden="true"><small>Smart and simple</small><b>Economy</b><ul><li>Window, middle or aisle seat</li><li>Cabin bag, plus check-in bag on most fares</li><li>Meals and extra baggage you can add</li></ul><button type="button" class="cw-go" data-cabin="2">Search Economy fares →</button></div>
+            <div class="cw-cd" aria-hidden="true"><small>A little more room</small><b>Premium economy</b><ul><li>More legroom and a wider seat</li><li>Priority check-in on many airlines</li><li>Offered on select routes and aircraft</li></ul><button type="button" class="cw-go" data-cabin="3">Search Premium fares →</button></div>
+            <div class="cw-cd" aria-hidden="true"><small>Arrive rested</small><b>Business</b><ul><li>Larger recliner or lie-flat seat</li><li>Lounge access and priority boarding</li><li>Extra baggage allowance</li></ul><button type="button" class="cw-go" data-cabin="4">Search Business fares →</button></div>
+            <div class="cw-cd" aria-hidden="true"><small>Pick it when you book</small><b>Your window seat</b><ul><li>Choose seats, meals and baggage in the Extras step</li><li>Seat maps shown where the airline allows</li><li>Our team helps with special assistance</li></ul><button type="button" class="cw-go" data-cabin="1">Start your search →</button></div>
+          </div>
+          <span class="cw-hint">Scroll to walk the aisle ↓</span>
+          <div class="cw-bar"><i></i></div>
+        </div>
+      </div>
+      <small class="cw-note">Illustrative cabin. Seats, meals and baggage vary by airline, aircraft and fare.</small>
+    </section>
 
     <section class="step" id="step-results" data-step="results" hidden>
       <div id="journeyDeck" class="journey-deck visually-hidden" aria-hidden="true"><span id="deckMeta"></span><span id="deckFrom"></span><span id="deckTo"></span></div>
@@ -361,6 +391,7 @@
   <script src="assets/airports.js?v=13"></script>
   <script src="assets/tbo-uat/tbo-uat.js?v=fast1"></script>
   <script src="assets/tbo-uat/airport-lounge.js?v=1" defer></script>
+  <script src="assets/cabin-walk/cabin-walk.js?v=1" defer></script>
   <script src="assets/sv-insights.js?v=1128p"></script>
   <script>
   (function () {
