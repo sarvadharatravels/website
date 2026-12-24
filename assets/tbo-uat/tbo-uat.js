@@ -1188,7 +1188,9 @@
   function fmReadRuleTables(body, out) {
     if (typeof DOMParser === "undefined") return;
     const html = [];
-    ((body && body.FareRules) || []).forEach((fr) => { if (fr && fr.FareRuleDetail) html.push(String(fr.FareRuleDetail)); });
+    const walk = (n, d) => { if (!n || d > 6) return; if (Array.isArray(n)) return n.forEach((x) => walk(x, d + 1));
+      if (typeof n === "object") { if (typeof n.FareRuleDetail === "string") html.push(n.FareRuleDetail); Object.values(n).forEach((v) => { if (v && typeof v === "object") walk(v, d + 1); }); } };
+    walk(body, 0);
     if (!html.length) return;
     const hasType = (t) => out.some((r) => r.t === t);
     const want = { 0: !hasType(0), 1: !hasType(1) };
@@ -1203,7 +1205,9 @@
       if (m) return { from: 0, to: hrs(+m[1], m[2]) };
       return null;
     };
-    const intl = (() => { try { const f = state.quote || state.chosen; const sg = iterSegs(f.Segments); const o = sg[0].Origin.Airport.AirportCode, d = sg[sg.length - 1].Destination.Airport.AirportCode; return !(INDIA_CODES.has(o) && INDIA_CODES.has(d)); } catch (e) { return null; } })();
+    // Domestic or international, from the countries TBO gives on each segment (new airports such as NMI may not be in our list).
+    const intl = (() => { try { const f = state.quote || state.chosen; const cc = []; iterSegs(f.Segments).forEach((g) => [g.Origin, g.Destination].forEach((n) => { const c = n && (n.Airport ? n.Airport.CountryCode : n.CountryCode); if (c) cc.push(String(c).toUpperCase()); }));
+      if (cc.length) return cc.some((c) => c !== "IN"); return null; } catch (e) { return null; } })();
     html.forEach((h) => {
       const doc = new DOMParser().parseFromString("<body>" + h + "</body>", "text/html");
       doc.querySelectorAll("table").forEach((table) => {
@@ -1234,8 +1238,9 @@
             const heads = [];
             for (let k = 0; k < r; k++) { const x = grid[k] && grid[k][c]; if (x && x !== row[c] && heads[heads.length - 1] !== x.t) heads.push(x.t); }
             const all = heads.join(" | ");
-            if (intl === false && /international/i.test(all) && !/domestic/i.test(all)) continue;
-            if (intl === true && /domestic/i.test(all) && !/international/i.test(all)) continue;
+            const both = /domestic/i.test(table.textContent) && /international/i.test(table.textContent);
+            if (both && intl === false && /international/i.test(all) && !/domestic/i.test(all)) continue;
+            if (both && intl === true && /domestic/i.test(all) && !/international/i.test(all)) continue;
             const type = /cancel/i.test(all) ? 0 : /reschedul|date change|change/i.test(all) ? 1 : -1;
             if (type < 0 || !want[type]) continue;
             const w = windowOf(heads.slice().reverse().find((t) => windowOf(t)) || "");
@@ -1427,7 +1432,17 @@
     const token = (state.ruleToken = (state.ruleToken || 0) + 1);
     const [got, ups] = await Promise.all([fmRulesFor(f), fmUpsellFor(f)]);
     if (token !== state.ruleToken) return;
-    const rules = got && got.miss ? null : got;
+    let rules = got && got.miss ? null : got;
+    // If the per-fare rule had no fee table, read the one that came with the fare quote.
+    if (state.fareRules && (!rules || !rules.some((r) => r.t === 0 || r.t === 1) || !rules.inclusion)) {
+      const extra = []; try { fmReadRuleTables(state.fareRules, extra); } catch (e) {}
+      if (extra.length || extra.inclusion || extra.noShow) {
+        const merged = (rules ? rules.slice() : []); Object.assign(merged, { basis: (rules && rules.basis) || basis, full: (rules && rules.full) || state.fareRules });
+        extra.forEach((r) => { if (!merged.some((x) => x.t === r.t && !x.fromTable)) merged.push(r); });
+        merged.inclusion = (rules && rules.inclusion) || extra.inclusion; merged.noShow = (rules && rules.noShow) || extra.noShow;
+        rules = merged;
+      }
+    }
     if (rules && rules.full) full = formatRules(rules.full);
     const norm = (x) => String(x || "").toLowerCase().replace(/[^a-z0-9]/g, "");
     const name = (state.flags && state.flags.fareFamily) || resFareName(f);
