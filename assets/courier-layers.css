@@ -150,3 +150,7 @@
 .page-courier-flow .cf-head-logo { display: none; }
 .page-courier-flow .cf-head { grid-template-columns: 1fr auto; }
 .cf-printer { padding-top: 25px; }
+/* headings stop below the fixed top bar when the page moves to the next question */
+.page-courier-flow .cf-block, .page-courier-flow .cf-dims { scroll-margin-top: calc(var(--nav-h, 72px) + 14px); }
+.page-courier-flow .cx-tile .cx-tile-copy { background: none; box-shadow: none; }
+.page-courier-flow .cx-tile::before, .page-courier-flow .cx-tile::after, .page-courier-flow .cx-tile .cx-tile-copy::before, .page-courier-flow .cx-tile .cx-tile-copy::after { display: none; }
