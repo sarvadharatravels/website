@@ -1476,7 +1476,7 @@
     state.fmGroup = i;
     const sel = (state.selIdx || [])[i] || 0;
     state.fmOpenGroup = g;
-    $("fmTitle").textContent = airlineName(g[0]) + " " + flightNos(g[0]);
+    $("fmTitle").innerHTML = alogo(airlineOf(g[0]), "sm") + " " + esc(airlineName(g[0]) + " " + flightNos(g[0]));
     $("fmLabels").innerHTML = '<div class="fm-hd"></div>' + FM_LABELS.map((l) => '<div class="fm-row">' + l + "</div>").join("") + '<div class="fm-foot"></div>';
     $("fmCols").innerHTML = g.map((f, k) => '<div class="fm-col' + (k === sel ? " on" : "") + '"><div class="fm-hd"><span class="fr-tag">' + esc(resFareName(f)) + "</span><b>" + inr(resTotal(f)) + "</b></div>" +
       fmValues(f).map((v) => '<div class="fm-row">' + esc(v) + "</div>").join("") +
@@ -2762,7 +2762,9 @@
       const plain = !norm(u.fareFamily) || /^(publish|published|regular|retail|fare)$/i.test(String(u.fareFamily || "").trim());
       const sameRI = (c) => u.resultIndex && String(c.resultIndex) === String(u.resultIndex);
       const dup = cols.find((c) => sameRI(c) && (norm(c.fareFamily) === norm(u.fareFamily) || plain || u.isBase))
-        || cols.find((c) => norm(c.fareFamily) === norm(u.fareFamily) && Math.abs(Number(c.customerFare) - Number(uf)) <= 1 && String(c.baggage || "") === String(u.baggage || c.baggage || ""));
+        || cols.find((c) => norm(c.fareFamily) === norm(u.fareFamily) && Math.abs(Number(c.customerFare) - Number(uf)) <= 1 && String(c.baggage || "") === String(u.baggage || c.baggage || ""))
+        // A plain-named option ("Your fare") at the same price and baggage as a fare already listed is that fare (TBO may give it a new ResultIndex).
+        || (plain ? cols.find((c) => Math.abs(Number(c.customerFare) - Number(uf)) <= 1 && (!u.baggage || !c.baggage || norm(c.baggage) === norm(u.baggage)) && (!u.cabinBaggage || !c.cabinBaggage || norm(c.cabinBaggage) === norm(u.cabinBaggage))) : null);
       if (dup) { if ((u.services || []).length) dup.services = u.services; if (u.fareFamilyCode) dup.fareFamilyCode = u.fareFamilyCode; return; }
       cols.push(Object.assign({}, u, { customerFare: uf, isBase: false, fromUpsell: true }));
     });
