@@ -22,10 +22,11 @@
   <link rel="preload" as="style" href="assets/tbo-uat/immersive-scenes.css?v=1" onload="this.onload=null;this.rel='stylesheet'" />
   <noscript><link rel="stylesheet" href="assets/tbo-uat/immersive-scenes.css?v=1" /></noscript>
   <link rel="stylesheet" href="assets/tbo-uat/airport-lounge.css?v=1" />
+  <link rel="stylesheet" href="assets/tbo-uat/flight-atelier.css?v=1" />
   <link rel="preload" as="style" href="assets/tbo-uat/airport-lounge-art.css?v=1" onload="this.onload=null;this.rel='stylesheet'" />
   <noscript><link rel="stylesheet" href="assets/tbo-uat/airport-lounge-art.css?v=1" /></noscript>
 </head>
-<body class="airport-lounge">
+<body class="airport-lounge flight-atelier">
   <a class="skip" href="#main">Skip to booking</a>
 
   <header class="top">
@@ -101,10 +102,11 @@
             <text class="arc-code" id="arcTo" x="1120" y="214" text-anchor="middle"></text>
           </svg>
         </div>
-        <div class="signature-copy"><h1>Where to next?</h1><p>Find the flight that suits your journey.</p><span class="hero-rule" aria-hidden="true"></span></div>
+        <div class="signature-copy"><p class="atelier-route" id="atelierRoute">Where to next?</p><p id="atelierRouteCaption">Find the flight that suits your journey.</p><span class="hero-rule" aria-hidden="true"></span></div>
         <small class="lounge-photo-note">Illustrative Sarvadhara aircraft</small>
       </div>
       <form class="folio search-folio" id="searchForm">
+        <h1 class="atelier-form-title">Plan your flight</h1>
         <div class="trip-pills" role="group" aria-label="Trip type">
           <label><input type="radio" name="journeyType" value="1" checked /> One way</label>
           <label><input type="radio" name="journeyType" value="2" /> Return</label>
@@ -138,7 +140,6 @@
             </select>
           </label>
           </div><button type="button" id="closeTravelPicker" class="ghost">Done</button></div></details>
-          <button class="cta lounge-search-btn" type="submit" id="searchBtn"><span class="search-icon" aria-hidden="true"></span>Search flights</button>
         </div>
         <div class="legs-box" id="legsBox" hidden>
           <div id="legRows"></div>
@@ -172,12 +173,13 @@
           <p class="pax-warn" id="paxWarn" hidden></p>
           <p class="pax-note fare-type-note" id="fareTypeNote" hidden></p>
         </div>
+          <button class="cta lounge-search-btn" type="submit" id="searchBtn"><span class="search-icon" aria-hidden="true"></span>Search flights</button>
         <p class="form-err" id="searchErr" aria-live="polite"></p>
       </form>
       <datalist id="airportList"></datalist>
     </div>
     <ol class="timeline" id="timeline" aria-label="Booking progress"></ol>
-    <section class="step search-marker" id="step-search" data-step="search"></section>
+    <section class="step search-marker" id="step-search" data-step="search"><div class="atelier-search-guide"><h2>Compare your options</h2><p>Search to see fares for nearby departure dates, flight times, airline benefits and cancellation rules.</p></div></section>
 
     <section class="step" id="step-results" data-step="results" hidden>
       <div class="m-summary" id="mSummary"><div><b id="mSumRoute"></b><span id="mSumMeta"></span></div><button type="button" class="ghost" id="mSumEdit">Modify</button></div>
@@ -188,6 +190,11 @@
         <div class="calendar-head"><div><h3>Compare nearby departure dates</h3><p id="calNote">Indicative fares for one adult · select a date to check availability.</p></div></div>
         <div class="calendar-tray"><button type="button" class="cal-arrow" id="calPrev" aria-label="Previous departure date">‹</button><div class="cal-row" id="resRow" role="group" aria-label="Dates and indicative fares"></div><button type="button" class="cal-arrow" id="calNext" aria-label="Next departure date">›</button></div>
       </div>
+      <section class="atelier-departures" id="atelierDepartures" aria-labelledby="atelierDeparturesTitle" hidden>
+        <div class="atelier-departures-head"><h3 id="atelierDeparturesTitle">Departure timeline</h3><p id="atelierDeparturesCaption">Local time at first departure · select an hour to jump to a displayed flight.</p></div>
+        <div class="atelier-timeline-scroll"><div class="atelier-time-scale" aria-hidden="true"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>23:59</span></div>
+        <div class="atelier-hours" id="atelierHours" role="group" aria-label="Displayed flight departures by hour"></div></div>
+      </section>
       <div class="departure-board">
         <aside class="result-control lounge-filters" aria-label="Flight filters">
           <details class="time-disclosure" open><summary>Departure time <span id="resultTimeLabel">Any time</span></summary><div class="hour-inputs"><label>From <input type="time" id="resultTimeStart" min="00:01" max="23:59" value="00:01"/></label><label>Until <input type="time" id="resultTimeEnd" min="00:01" max="23:59" value="23:59"/></label></div><button type="button" class="ghost" id="applyHours">Apply hours</button><p id="timeFilterError" class="form-err" role="alert"></p></details>
@@ -359,9 +366,10 @@
     <div class="cart-total"><small>Total</small><strong id="cartTotal"></strong></div>
   </div>
   <div class="exit-veil" id="exitVeil" hidden></div>
-  <script src="assets/airports.js?v=13"></script>
-  <script src="assets/tbo-uat/tbo-uat.js?v=ix1"></script>
+  <script src="assets/airports.js?v=14"></script>
+  <script src="assets/tbo-uat/tbo-uat.js?v=ix2"></script>
   <script src="assets/tbo-uat/airport-lounge.js?v=mob1" defer></script>
+  <script src="assets/tbo-uat/flight-atelier.js?v=1" defer></script>
   <script src="assets/sv-insights.js?v=1128p"></script>
   <script>
   (function () {

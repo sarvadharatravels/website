@@ -1,0 +1,110 @@
+/* Phase one: visual flight workspace. Scope entirely to this page and keep booking controls native. */
+.flight-atelier .atelier-form-title{font:600 clamp(1.6rem,2.3vw,2.15rem)/1.15 Georgia,serif;color:var(--maroon);margin:0 0 16px;letter-spacing:-.025em}
+.flight-atelier .booking-stage .signature-copy .atelier-route{font:500 clamp(1.75rem,4vw,3.8rem)/1.05 Georgia,serif;color:#fff7e5;max-width:none;margin:0 0 8px;text-shadow:0 3px 15px #160b09}
+.flight-atelier .booking-stage .signature-copy #atelierRouteCaption{max-width:none;font-size:clamp(.9rem,1.7vw,1.25rem);margin:0}
+.flight-atelier .booking-stage .signature-copy{max-width:90%;position:relative}
+.flight-atelier .booking-stage .hero{align-items:flex-end;padding:25px 4vw 82px;background-position:74% 45%}
+.flight-atelier .booking-stage .hero::before{background:linear-gradient(0deg,#20100dc9 0%,#20100d36 49%,transparent 85%)}
+.flight-atelier .booking-stage .lounge-photo-note{top:12px;bottom:auto;right:12px;background:#240e1499;border-radius:4px;padding:4px 7px;font-size:10px}
+.flight-atelier .search-folio>#searchBtn{width:100%;min-height:52px;margin:14px 0 0;border-radius:7px;font-size:16px;box-shadow:none}
+.flight-atelier .search-marker .atelier-search-guide{display:none}
+.flight-atelier .atelier-departures{padding:15px 16px 18px;background:#fffdfa;border:1px solid #ded1bf;border-radius:8px;margin:0 0 18px}
+.flight-atelier .atelier-departures-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.flight-atelier .atelier-departures-head h3{font:600 1.2rem/1.25 Georgia,serif;color:var(--maroon);margin:0}
+.flight-atelier .atelier-departures-head p{font-size:12px;color:var(--muted);margin:0}
+.flight-atelier .atelier-time-scale{display:flex;justify-content:space-between;color:var(--muted);font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.flight-atelier .atelier-hours{position:relative;display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:3px;align-items:end;min-width:0;border-bottom:1px solid #b9a381;min-height:48px;padding-top:6px}
+.flight-atelier .atelier-hour{min-width:0;width:100%;height:44px;position:relative;border:0;border-radius:3px 3px 0 0;padding:0;background:transparent;cursor:pointer;display:flex;align-items:end;justify-content:center}
+.flight-atelier .atelier-hour span{pointer-events:none;width:min(100%,22px);height:var(--barheight,3px);background:#e5d7c6;border-radius:3px 3px 0 0}
+.flight-atelier .atelier-hour:not(:disabled) span{background:#841a35}
+.flight-atelier .atelier-hour:not(:disabled):hover span,.flight-atelier .atelier-hour:not(:disabled):focus-visible span{background:#c18c43}
+.flight-atelier .atelier-hour:disabled{cursor:default;opacity:1}
+.flight-atelier #resultList .fcard{scroll-margin-top:120px}
+.flight-atelier #resultList .fcard.atelier-highlight{outline:2px solid var(--maroon);outline-offset:2px}
+.flight-atelier .calendar-head h3{font:600 1.2rem/1.2 Georgia,serif;color:var(--maroon)}
+.flight-atelier .res-cal .cal-day.on{background:var(--maroon);border-color:var(--maroon)}
+.flight-atelier .res-cal .cal-day.on b,.flight-atelier .res-cal .cal-day.on span,.flight-atelier .res-cal .cal-day.on small{color:#fff}
+.flight-atelier .res-cal .cal-day:disabled{opacity:.55}
+.flight-atelier .cal-day{min-width:0}
+@media(min-width:1020px){
+  .flight-atelier main:has(#step-search:not([hidden])),.flight-atelier main:has(#step-results:not([hidden])){
+    display:grid;grid-template-columns:minmax(280px,clamp(300px,25vw,365px)) minmax(0,1fr);grid-template-rows:auto auto auto 1fr;align-content:start;align-items:start;column-gap:25px;row-gap:0;width:min(1600px,100%);padding:24px 26px 40px;margin:auto
+  }
+  .flight-atelier main:has(#step-search:not([hidden])) #bookingStage,.flight-atelier main:has(#step-results:not([hidden])) #bookingStage{display:contents}
+  .flight-atelier .booking-stage .hero{grid-row:1;grid-column:2;height:clamp(305px,28vw,430px);padding:35px 32px;border-radius:11px;background-position:74% center}
+  .flight-atelier .search-folio{grid-row:1/5;grid-column:1;align-self:start;width:100%;margin:0;padding:20px 19px;border-radius:10px;min-width:0}
+  .flight-atelier .trip-pills{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;border:0;margin:0 0 14px}
+  .flight-atelier .trip-pills label{justify-content:center;padding:8px 4px;font-size:13px;min-height:42px;white-space:nowrap;border:1px solid #d9cdbc;border-radius:5px}
+  .flight-atelier .trip-pills label:has(input:checked){color:#fff;background:var(--maroon);border-color:var(--maroon)}
+  .flight-atelier .route-grid,.flight-atelier .route-grid:not(:has(#returnWrap:not([hidden]))){display:grid;grid-template-columns:minmax(0,1fr);gap:9px}
+  .flight-atelier .route-grid>label,.flight-atelier .travel-picker{grid-column:1/-1!important}
+  .flight-atelier .route-grid>label,.flight-atelier .travel-picker>summary{padding:11px 12px;min-height:62px;font-size:13px;border-radius:7px}
+  .flight-atelier .route-grid>label:not(.chk)>input{height:30px;font-size:16px}
+  .flight-atelier .route-grid .swap{display:grid;place-items:center;justify-self:center;width:38px;height:32px;border-radius:99px;border:1px solid #dfd1ba;background:#faf5eb;transform:rotate(90deg);margin:0}
+  .flight-atelier .travel-picker-panel{right:auto;left:0;width:100%;min-width:0}
+  .flight-atelier .lounge-options{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:12px 0 0;margin:14px 0 0}
+  .flight-atelier .lounge-options>label:not(.chk){display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
+  .flight-atelier .lounge-options>label select{width:100%;min-height:40px}
+  .flight-atelier .lounge-options .chk{display:flex;justify-content:flex-start}
+  .flight-atelier .group-booking{justify-self:start;white-space:normal;text-align:left}
+  .flight-atelier .search-hours{min-width:0;margin:0;padding:11px 10px}
+  .flight-atelier .search-hours .hour-inputs{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+  .flight-atelier #legsBox .leg-row{display:grid;grid-template-columns:minmax(0,1fr)}
+  .flight-atelier #timeline{grid-row:2;grid-column:2;width:100%;margin:15px 0 12px}
+  .flight-atelier #step-search{grid-row:3;grid-column:2;height:auto;margin:0!important;width:100%!important}
+  .flight-atelier #step-search .atelier-search-guide{display:block;padding:22px 5px 8px;border-top:1px solid #ded1bf}
+  .flight-atelier .atelier-search-guide h2{font:600 1.55rem/1.2 Georgia,serif;color:var(--maroon);margin:0 0 8px}
+  .flight-atelier .atelier-search-guide p{font-size:15px;line-height:1.5;color:var(--muted);max-width:56ch}
+  .flight-atelier #step-results{grid-row:3/5;grid-column:2;width:100%;min-width:0;margin:0;align-self:start}
+  .flight-atelier #step-results .departure-board{grid-template-columns:minmax(0,1fr)}
+  .flight-atelier #step-results .lounge-filters{display:grid;grid-template-columns:minmax(160px,1fr) minmax(0,1.4fr);gap:8px 20px;align-items:start}
+  .flight-atelier #step-results .lounge-filters .time-disclosure{grid-row:1/3;border:0;padding:0;margin:0}
+  .flight-atelier #step-results .lounge-filters h3{margin:0}
+  .flight-atelier #step-results .lounge-filters .filters{display:flex;flex-wrap:wrap;gap:3px 12px}
+  .flight-atelier #step-results .cal-row{grid-template-columns:repeat(7,minmax(96px,1fr));overflow-x:auto}
+}
+@media(min-width:1020px) and (max-width:1250px){
+  .flight-atelier #step-results .fcard.tbo{grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
+  .flight-atelier #step-results .fcard .fc-head{grid-column:1;grid-row:1}
+  .flight-atelier #step-results .fcard .leg,.flight-atelier #step-results .fcard .leg-segs{grid-column:2;grid-row:auto}
+  .flight-atelier #step-results .fcard .price{grid-column:1/-1;grid-row:auto;border-left:0;border-top:1px solid var(--line);padding:9px 0 0;flex-direction:row;align-items:center;justify-content:space-between}
+}
+@media(max-width:1019px){
+  .flight-atelier .booking-stage .hero{height:300px}
+  .flight-atelier .search-folio{margin-top:-56px}
+  .flight-atelier .atelier-form-title{font-size:1.35rem;margin-bottom:10px}
+  .flight-atelier .route-grid .travel-picker{grid-column:1/-1}
+}
+@media(max-width:600px){
+  .flight-atelier .booking-stage .hero{height:215px;padding:16px 16px 60px}
+  .flight-atelier .search-folio{margin-top:-34px}
+  .flight-atelier .atelier-departures{padding:12px 9px 14px}
+  .flight-atelier .atelier-departures-head p{font-size:11px}
+  .flight-atelier .atelier-hours{gap:2px}
+  .flight-atelier .atelier-time-scale{font-size:11px}
+}
+@media print{
+  .flight-atelier .atelier-departures,.flight-atelier .atelier-search-guide{display:none!important}
+}
+.flight-atelier .atelier-timeline-scroll{max-width:100%;overflow-x:auto}
+@media(max-width:600px){
+  .flight-atelier .atelier-time-scale,.flight-atelier .atelier-hours{min-width:760px}
+  .flight-atelier .atelier-hour{height:48px}
+}
+/* Keep the primary search action visible earlier and reserve results space for actual flights. */
+@media(min-width:1020px){
+  .flight-atelier .search-folio{padding:17px 16px}
+  .flight-atelier .atelier-form-title{margin-bottom:12px}
+  .flight-atelier .trip-pills{margin-bottom:10px}
+  .flight-atelier .trip-pills label{min-height:36px;padding:5px 4px}
+  .flight-atelier .route-grid,.flight-atelier .route-grid:not(:has(#returnWrap:not([hidden]))){gap:6px}
+  .flight-atelier .route-grid>label,.flight-atelier .travel-picker>summary{min-height:54px;padding:7px 10px}
+  .flight-atelier .route-grid .swap{height:27px;width:31px}
+  .flight-atelier .lounge-options{gap:7px;padding-top:9px;margin-top:10px}
+  .flight-atelier .lounge-options>label:not(.chk){grid-template-columns:74px minmax(0,1fr);align-items:center}
+  .flight-atelier .lounge-options>label select{min-height:36px}
+  .flight-atelier .search-hours{padding:8px 9px}
+  .flight-atelier .search-folio>#searchBtn{margin-top:10px}
+  .flight-atelier main:has(#step-results:not([hidden])) .booking-stage .hero{height:clamp(200px,18vw,275px);padding:23px 28px;background-position:74% 35%}
+  .flight-atelier main:has(#step-results:not([hidden])) .signature-copy .atelier-route{font-size:clamp(2rem,3vw,2.7rem)}
+}
