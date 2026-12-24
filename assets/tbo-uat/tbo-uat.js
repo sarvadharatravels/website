@@ -445,17 +445,22 @@
         }
       };
       input.addEventListener("focus", () => { show(); setTimeout(releaseSelection, 0); });
+      // One Backspace or Delete clears a chosen city completely ("MAA — Chennai, India"), ready to type a new one.
+      const isPicked = (v) => !!pickedAirport(v) || /\s—\s/.test(String(v || ""));
       input.addEventListener("keydown", (e) => {
         if (e.key !== "Backspace" && e.key !== "Delete") return;
-        if (input.selectionStart !== 0 || input.selectionEnd !== input.value.length) return;
-        const picked = pickedAirport(input.value);
-        if (!picked) return;
+        if (!isPicked(input.value)) return;
         e.preventDefault();
-        const text = e.key === "Backspace" ? picked.city.slice(0, -1) : picked.city.slice(1);
-        input.value = text;
-        const pos = e.key === "Backspace" ? text.length : 0;
-        try { input.setSelectionRange(pos, pos); } catch (err) {}
+        input.value = "";
         input.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      // Some phone keyboards do not send keydown for Backspace: if a chosen city loses characters, clear it all.
+      let before = "";
+      input.addEventListener("beforeinput", () => { before = input.value; });
+      input.addEventListener("input", (e) => {
+        if (e.inputType && /^delete/.test(e.inputType) && isPicked(before) && input.value !== "" && input.value.length < before.length) {
+          input.value = ""; before = ""; show();
+        }
       });
       input.addEventListener("blur", () => { setTimeout(close, 150); });
       box.addEventListener("mousedown", (e) => {
@@ -468,6 +473,17 @@
     }
   }
 
+  // A tap anywhere in a date box (its label, the text or the icon) opens the calendar, not only the small icon.
+  function openDateOnTap(e) {
+    const t = e.target;
+    if (!t || !t.closest) return;
+    let inp = null;
+    if (t.matches('input[type="date"]')) inp = t;
+    else { const lab = t.closest("label"); if (lab && !t.closest('select,button,a,textarea,input')) inp = lab.querySelector('input[type="date"]'); }
+    if (!inp || inp.disabled || inp.readOnly || typeof inp.showPicker !== "function") return;
+    if (t !== inp) e.preventDefault(); // the label would forward a second click to the field
+    try { inp.focus({ preventScroll: true }); inp.showPicker(); } catch (err) { /* if the browser refuses, the normal tap on the field still works */ }
+  }
   function isoLocal(x) {
     const y = x.getFullYear();
     const m = String(x.getMonth() + 1).padStart(2, "0");
@@ -3664,6 +3680,7 @@
     syncTripType();
     syncPax();
     $("fareTypeSel").addEventListener("change", syncFareType);
+    document.addEventListener("click", openDateOnTap);
     syncFareType();
     ["adultsSel", "childrenSel", "infantsSel"].forEach((id) => $(id).addEventListener("change", (e) => syncPax(e.target.dataset.pax)));
     if ($("upsellList")) $("upsellList").addEventListener("click", (e) => {
