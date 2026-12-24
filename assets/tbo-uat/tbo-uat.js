@@ -1118,7 +1118,24 @@
   const FM_NA = "As per airline rules";
   const fmRuleCache = {};   // ResultIndex -> Promise of compact rules (null when unavailable)
   const fmUpsellCache = {}; // flight key -> Promise of upsell options
-  function clearFareCaches() { for (const c of [fmRuleCache, fmUpsellCache]) Object.keys(c).forEach(k => delete c[k]); state.ruleToken = (state.ruleToken || 0) + 1; }
+  // One TBO answer per fare, shared by "Compare fares and rules", "View fares" and early loading. Failed answers are never kept.
+  const rawRuleCache = {}, rawUpsellCache = {};
+  function ruleRaw(ri) {
+    const k = String(ri || "");
+    if (!rawRuleCache[k]) rawRuleCache[k] = api("/fare-rule", { resultIndex: k }).then((r) => { if (!(r && r.ok)) delete rawRuleCache[k]; return r || { ok: false }; })
+      .catch((e) => { delete rawRuleCache[k]; throw e; });
+    return rawRuleCache[k];
+  }
+  function upsellRaw(f) {
+    const k = String(f.ResultIndex || "");
+    if (!rawUpsellCache[k]) rawUpsellCache[k] = api("/fare-upsell", { resultIndex: f.ResultIndex, baseFare: offered(f), baseFareType: (f.FareClassification && f.FareClassification.Type) || "" })
+      .then((r) => { if (!(r && r.ok)) delete rawUpsellCache[k]; return r || { ok: false }; })
+      .catch(() => { delete rawUpsellCache[k]; return { ok: false }; });
+    return rawUpsellCache[k];
+  }
+  // Start the fare lookups as soon as the customer shows interest (fare row tapped, finger on "View fares").
+  function warmFare(f) { if (!f || !f.ResultIndex || state.searching) return; ruleRaw(f.ResultIndex).catch(() => {}); upsellRaw(f); }
+  function clearFareCaches() { for (const c of [fmRuleCache, fmUpsellCache, rawRuleCache, rawUpsellCache]) Object.keys(c).forEach(k => delete c[k]); state.ruleToken = (state.ruleToken || 0) + 1; state.ssrPrefetch = null; }
   function fmIsoHours(d) { const m = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?$/.exec(String(d || "")); if (!m) return null; return Number(m[1] || 0) * 24 + Number(m[2] || 0) + Number(m[3] || 0) / 60; }
   function fmCompactRules(body) {
     const out = [];
@@ -1143,7 +1160,7 @@
   }
   function fmRulesFor(f) {
     const k = String(f.ResultIndex || "");
-    if (!fmRuleCache[k]) fmRuleCache[k] = api("/fare-rule", { resultIndex: k }).then((r) => {
+    if (!fmRuleCache[k]) fmRuleCache[k] = ruleRaw(k).then((r) => {
       if (r && r.ok) return fmCompactRules(r.fareRule);
       delete fmRuleCache[k]; // never keep a failed lookup: the next open asks again
       return { miss: true, expired: !!(r && r.traceExpired) };
@@ -1152,7 +1169,7 @@
   }
   function fmUpsellFor(f) {
     const k = flightKey(f);
-    if (!fmUpsellCache[k]) fmUpsellCache[k] = api("/fare-upsell", { resultIndex: f.ResultIndex, baseFare: offered(f), baseFareType: (f.FareClassification && f.FareClassification.Type) || "" }).then((r) => {
+    if (!fmUpsellCache[k]) fmUpsellCache[k] = upsellRaw(f).then((r) => {
       if (r && r.ok && Array.isArray(r.options)) return r.options;
       delete fmUpsellCache[k];
       return Object.assign([], { miss: true, expired: !!(r && r.traceExpired) });
@@ -2773,6 +2790,7 @@
       state.chosen = r2;
       state.quote = quote.quote;
       state.flags = Object.assign({}, quote.flags || {}, { isPriceChanged: changed, previousFare: was, newFare: now });
+      prefetchSsr();
       const group = groupFor(r2);
       const cols = buildFareColumns(r2, group, upOpts);
       state.upsell = { options: cols, available: cols.length > 1, message: "" };
@@ -2816,12 +2834,8 @@
       if (!group) group = groupFor(r);
       // TBO V11 order: Search → FareRule + FareUpsell → FareQuote (with the chosen fare's ResultIndex)
       // → SSR → Book / Ticket → GetBookingDetails, all on the same ResultIndex.
-      const ruleP = api("/fare-rule", { resultIndex: r.ResultIndex });
-      const upP = api("/fare-upsell", {
-        resultIndex: r.ResultIndex,
-        baseFare: offered(r),
-        baseFareType: r.FareClassification?.Type || "",
-      }).catch(() => ({ ok: false }));
+      const ruleP = ruleRaw(r.ResultIndex);
+      const upP = upsellRaw(r);
       const [rule, up] = await Promise.all([ruleP, upP]);
       if (up.traceExpired || rule.traceExpired) { hideLoading(); return refreshExpiredSearch(); }
       showLoading("Re-pricing this fare…");
@@ -2834,6 +2848,7 @@
       state.quote = quote.quote;
       state.flags = quote.flags || {};
       state.fareRules = rule.ok ? rule.fareRule : null;
+      prefetchSsr();
       const cols = buildFareColumns(r, group, (up.ok && Array.isArray(up.options)) ? up.options : []);
       state.upsell = { options: cols, available: cols.length > 1, message: up.message || "" };
       state.upsellPick = Math.max(0, cols.findIndex((o) => o.isBase));
@@ -2947,6 +2962,7 @@
       state.ssrPicks = { meals: [], bags: [], seats: [] };
       if (o.fromUpsell) state.pickUpsell = o.fareFamily; else { state.pickName = o.fareFamily; state.pickUpsell = ""; }
       state.fareRules = null; state.ssrLoaded = false; state.ssrSel = []; state.extras = 0;
+      prefetchSsr();
       renderUpsell();
       renderQuote();
       renderRuleSummary();
@@ -3027,13 +3043,22 @@
     renderPaxForm(); renderGroupDeskBox(); showStep("pax");
   }
 
+  // Bags, meals and seats are asked for right after the fare is re-priced (TBO order: FareQuote → SSR),
+  // while the customer types passenger details, so Extras opens without a wait. Only for the fare now chosen.
+  function ssrKey() { return String(state.quote?.ResultIndex || state.chosen?.ResultIndex || ""); }
+  function prefetchSsr() {
+    if (isGroup() || !ssrKey()) { state.ssrPrefetch = null; return; }
+    const key = ssrKey();
+    state.ssrPrefetch = { key, promise: api("/ssr", { resultIndex: key }).catch(() => ({ ok: false })) };
+  }
   // Extras come after passenger details: load the airline's extras once, then show them.
   async function openExtras() {
     if (isGroup()) { renderReview(); showStep("review"); return; }
     if (!state.ssrLoaded) {
       showLoading("Checking bags, meals and seats…");
       try {
-        const ssr = await api("/ssr", { resultIndex: state.quote?.ResultIndex || state.chosen?.ResultIndex });
+        const pre = state.ssrPrefetch && state.ssrPrefetch.key === ssrKey() ? await state.ssrPrefetch.promise : null;
+        const ssr = pre && pre.ok ? pre : await api("/ssr", { resultIndex: ssrKey() });
         state.ssr = ssr.ok ? ssr.ssr : null;
       } catch (err) { state.ssr = null; }
       hideLoading();
@@ -3705,6 +3730,12 @@
       const g = (state.viewGroups || [])[gi];
       if (g) pickFlight(g[(state.selIdx || [])[gi] || 0] || g[0], g);
     });
+    $("resultList").addEventListener("pointerdown", (e) => {
+      const b = e.target.closest("[data-pick]");
+      if (!b || b.dataset.pick === "-1") return;
+      const gi = Number(b.dataset.pick), g = (state.viewGroups || [])[gi];
+      if (g) warmFare(g[(state.selIdx || [])[gi] || 0] || g[0]);
+    });
     $("resultList").addEventListener("change", (e) => {
       const rd = e.target.closest('input[type="radio"]');
       if (!rd) return;
@@ -3712,6 +3743,7 @@
       const gi = Number(card.dataset.card), k = Number(rd.value);
       state.selIdx[gi] = k;
       const f = state.viewGroups[gi][k];
+      warmFare(f);
       card.querySelectorAll(".frow").forEach((x, n) => x.classList.toggle("on", n === k));
       const pb = card.querySelector(".price-amt b");
       if (pb) pb.textContent = inr(resTotal(f));
