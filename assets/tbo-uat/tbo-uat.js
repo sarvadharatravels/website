@@ -850,15 +850,16 @@
     const code = airlineOf(r);
     const trips = legsByTrip(r);
     const fares = opts.fares;
-    const sel = fares ? (opts.sel || 0) : -1;
-    const cur = fares ? fares[sel] : r;
+    // No fare row is pre-selected: the customer (or admin) must tap a fare row. Until then the card shows "From" the lowest fare.
+    const sel = fares && opts.sel != null && opts.sel >= 0 ? opts.sel : -1;
+    const cur = fares ? (fares[sel] || fares[0]) : r;
     const bag = iterSegs(cur.Segments)[0] || {};
     const fareType = fareTypeLabel(r);
     const fareClass = r.FareClassification?.Type && !/^(publish|regular)/i.test(r.FareClassification.Type) ? r.FareClassification.Type : "";
     const opBy = iterSegs(r.Segments).map((s) => s.Airline && s.Airline.OperatingCarrier).filter(Boolean).find((c) => c !== code);
     const left = fares ? seatsLeft(cur) : null;
     const total = opts.total != null ? opts.total : (fares ? resTotal(cur) : groupFare(r));
-    const rows = fares ? `<div class="frows" role="radiogroup" aria-label="Fare types">${fares.map((f, k) => {
+    const rows = fares ? `<div class="frows${sel < 0 ? " need-choice" : ""}" role="radiogroup" aria-label="Fare types">${fares.map((f, k) => {
       const sg = iterSegs(f.Segments)[0] || {}; const ref = refundOf(f);
       return `<label class="frow ${k === sel ? "on" : ""}"><input type="radio" name="fr${i}" value="${k}" ${k === sel ? "checked" : ""} /><span class="fr-ic" title="Cabin baggage">🎒 ${esc(sg.CabinBaggage || "Not listed")}</span><span class="fr-ic" title="Check-in baggage">🧳 ${esc(sg.Baggage || "Not listed")}</span><span class="fr-ref ${ref === true ? "y" : ref === false ? "n" : "u"}" title="${refundLabel(ref)}" aria-label="${refundLabel(ref)}">R</span><span class="fr-tag">${esc(resFareName(f))}</span>${isCorporate(f) ? '<span class="fr-corp" title="Corporate / SME fare: book with your company GST details">Company GST needed</span>' : ""}<b class="fr-price">${inr(resTotal(f))}</b></label>`;
     }).join("")}</div>` : "";
@@ -877,8 +878,9 @@
       ${Object.keys(trips).map(Number).sort((a, b) => a - b).filter((t) => trips[t] && trips[t].length).map((t) => renderLeg(trips[t])).join("")}
       ${fares ? "" : `<div class="bags">${bag.Baggage ? `<span>🧳 ${bag.Baggage}</span>` : ""}${bag.CabinBaggage ? `<span>🎒 ${bag.CabinBaggage}</span>` : ""}</div>`}
       ${rows}
+      ${fares ? `<p class="fare-need-msg" role="alert" hidden>Please choose a fare option above first.</p>` : ""}
       <div class="price">
-        <div class="price-amt"><b>${inr(total)}</b>
+        <div class="price-amt"><b>${fares && sel < 0 && opts.total == null ? "From " : ""}${inr(total)}</b>
         <small>${isGroup() ? "for all " + groupTotal() + " passengers" : "total fare"}</small></div>
         ${more}
         <button type="button" class="cta" data-pick="${pickIndex}">View fares</button>
@@ -1117,7 +1119,7 @@
       const obGroups = sortGroups(groupResults(applyFilters(lists.ob)));
       const ibGroups = sortGroups(groupResults(applyFilters(lists.ib)));
       state.viewGroups = obGroups.concat(ibGroups);
-      state.selIdx = state.viewGroups.map(() => 0);
+      state.selIdx = state.viewGroups.map(() => null);
       state.viewList = state.viewGroups.map((g) => g[0]);
       $("resultsTitle").textContent = `${state.viewGroups.length} flight${state.viewGroups.length === 1 ? "" : "s"} found`;
       if (!state.viewGroups.length) {
@@ -1127,7 +1129,7 @@
       const block = (title, groups) => {
         let html = `<h3 class="leg-head">${esc(title)}</h3>`;
         if (!groups.length) html += `<p class="lead">No flights match these filters.</p>`;
-        groups.forEach((g) => { html += renderCard(g[0], n, n, { fares: g, sel: 0 }); n += 1; });
+        groups.forEach((g) => { html += renderCard(g[0], n, n, { fares: g, sel: null }); n += 1; });
         return html;
       };
       const retWhen = s.ret || (state.lastSearchPayload && state.lastSearchPayload.returnDate) || "";
@@ -1143,9 +1145,9 @@
       return renderNoFlights(state.results.length ? "filters" : "empty");
     }
     state.viewGroups = groups;
-    state.selIdx = groups.map(() => 0);
+    state.selIdx = groups.map(() => null);
     state.viewList = groups.map((g) => g[0]);
-    $("resultList").innerHTML = groups.map((g, i) => renderCard(g[0], i, i, { fares: g, sel: 0 })).join("");
+    $("resultList").innerHTML = groups.map((g, i) => renderCard(g[0], i, i, { fares: g, sel: null })).join("");
   }
 
   // "More fares": side-by-side comparison of every fare type for one flight.
@@ -1585,7 +1587,7 @@
     const g = (state.viewGroups || [])[i];
     if (!g) return;
     state.fmGroup = i;
-    const sel = (state.selIdx || [])[i] || 0;
+    const sel = (state.selIdx || [])[i] ?? -1;
     state.fmOpenGroup = g;
     $("fmTitle").innerHTML = alogo(airlineOf(g[0]), "sm") + " " + esc(airlineName(g[0]) + " " + flightNos(g[0]));
     $("fmLabels").innerHTML = '<div class="fm-hd"></div>' + FM_LABELS.map((l) => '<div class="fm-row">' + l + "</div>").join("") + '<div class="fm-foot"></div>';
@@ -1599,6 +1601,35 @@
     const col = $("fmCols").children[sel];
     if (col) $("fmCols").scrollLeft = col.offsetLeft - $("fmCols").offsetLeft;
   }
+  // Card "View fares" pressed before any fare row was tapped: stay on the results, explain, and point at the fare rows.
+  function askFareChoice(card) {
+    if (!card) return;
+    if (!document.getElementById("fareNeedCss")) {
+      const st = document.createElement("style");
+      st.id = "fareNeedCss";
+      st.textContent = ".fare-need-msg{margin:8px 0 0;padding:8px 12px;border-radius:8px;background:#fbefeb;border:1px solid #e3b7ad;color:#7a1f2b;font-size:.85rem;font-weight:600}"
+        + ".frows.nudge{border-radius:8px;animation:fareNudge 1.2s ease 2}"
+        + ".frows.nudge .frow{border-color:var(--maroon,#7a1f2b);box-shadow:0 0 0 2px rgba(122,31,43,.18)}"
+        + "@keyframes fareNudge{0%,100%{box-shadow:none}50%{box-shadow:0 0 0 4px rgba(122,31,43,.28)}}"
+        + "@media (prefers-reduced-motion:reduce){.frows.nudge{animation:none}}";
+      document.head.appendChild(st);
+    }
+    const msg = card.querySelector(".fare-need-msg");
+    if (msg) msg.hidden = false;
+    const fr = card.querySelector(".frows");
+    if (fr) {
+      fr.classList.remove("nudge");
+      void fr.offsetWidth;
+      fr.classList.add("nudge");
+      // Scroll vertically only: on phones the fare rows can be wider than the screen, and a sideways scroll would hide the message.
+      try {
+        const rc = fr.getBoundingClientRect();
+        const dy = rc.top + rc.height / 2 - window.innerHeight / 2;
+        if (Math.abs(dy) > 4) window.scrollBy({ top: dy, left: 0, behavior: "smooth" });
+      } catch (e) {}
+    }
+  }
+
   function closeFareModal() { $("fareModal").hidden = true; $("fareModal").classList.remove("expanded"); if ($("fmFull")) $("fmFull").hidden = true; }
 
   /* ---------- special requests (SSR) ---------- */
@@ -3990,13 +4021,17 @@
       if (!b || b.dataset.pick === "-1") return;
       const gi = Number(b.dataset.pick);
       const g = (state.viewGroups || [])[gi];
-      if (g) pickFlight(g[(state.selIdx || [])[gi] || 0] || g[0], g);
+      if (!g) return;
+      const k = (state.selIdx || [])[gi];
+      if (k == null || !g[k]) { askFareChoice(b.closest(".fcard")); return; }
+      pickFlight(g[k], g);
     });
     $("resultList").addEventListener("pointerdown", (e) => {
       const b = e.target.closest("[data-pick]");
       if (!b || b.dataset.pick === "-1") return;
       const gi = Number(b.dataset.pick), g = (state.viewGroups || [])[gi];
-      if (g) warmFare(g[(state.selIdx || [])[gi] || 0] || g[0]);
+      const k = (state.selIdx || [])[gi];
+      if (g && k != null && g[k]) warmFare(g[k]);
     });
     $("resultList").addEventListener("change", (e) => {
       const rd = e.target.closest('input[type="radio"]');
@@ -4009,6 +4044,10 @@
       card.querySelectorAll(".frow").forEach((x, n) => x.classList.toggle("on", n === k));
       const pb = card.querySelector(".price-amt b");
       if (pb) pb.textContent = inr(resTotal(f));
+      const fr = card.querySelector(".frows");
+      if (fr) fr.classList.remove("need-choice", "nudge");
+      const msg = card.querySelector(".fare-need-msg");
+      if (msg) msg.hidden = true;
     });
     $("fmClose").addEventListener("click", closeFareModal);
     $("fareModal").addEventListener("click", (e) => { if (e.target === $("fareModal")) closeFareModal(); });
