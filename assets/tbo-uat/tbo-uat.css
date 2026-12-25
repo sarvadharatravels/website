@@ -978,3 +978,57 @@ body.airport-lounge #step-results .fcard .fr-corp{grid-column:2/-1;justify-self:
   body.airport-lounge #step-results .fcard .frows{grid-template-columns:minmax(0,1fr)!important}
   .airport-lounge #step-results #resultList,.airport-lounge #step-results .leg-head{min-width:0;max-width:100%}
 }
+
+/* Flight results sorting bar: every option shown as a clear button, active one highlighted */
+.sv-sort{flex:1 1 100%;max-width:100%;min-width:0}
+.sv-sort-native{position:absolute!important;width:1px!important;height:1px!important;opacity:0!important;pointer-events:none!important;overflow:hidden!important;clip:rect(0 0 0 0)!important}
+.sv-sort-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:0 0 8px}
+.sv-sort-head>span{font-size:14px;font-weight:700;color:#3c3028}
+.sv-sort-active{display:inline-block;font-size:13px;font-weight:700;color:#fff;background:#5a1422;border-radius:999px;padding:4px 12px}
+.sv-sort-options{display:flex;flex-wrap:wrap;gap:8px}
+.sv-sort-options button{appearance:none;border:1.5px solid #c9a24d;background:#fffdf8;color:#3c1a22;border-radius:10px;padding:9px 12px;min-height:44px;font:600 13.5px/1.25 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;cursor:pointer;text-align:left}
+.sv-sort-options button small{display:block;font-size:11.5px;font-weight:500;opacity:.85}
+.sv-sort-options button:hover{background:#f8efdc}
+.sv-sort-options button:focus-visible{outline:3px solid #1d4ed8;outline-offset:2px}
+.sv-sort-options button.on{background:#5a1422;border-color:#5a1422;color:#fff;box-shadow:0 0 0 2px #c9a24d}
+.sv-sort-options button.on::before{content:"✓ "}
+@media(max-width:600px){
+  .sv-sort-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  .sv-sort-options button{padding:8px 9px;font-size:12.5px;min-width:0}
+  .sv-sort-options button small{font-size:11px}
+  .sv-sort-active{font-size:12px}
+}
+
+/* Admin Wallet Mode: share flight itinerary */
+.sv-share[hidden],.sv-share-split[hidden]{display:none!important}
+.sv-share{margin:14px 0;padding:12px 14px;border:2px solid #c9a24d;border-radius:12px;background:#fffdf8;color:#1a1214;font:600 14px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.sv-share-title{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin-bottom:8px}
+.sv-share-title b{font-size:15.5px;color:#5a1422}
+.sv-share-title small{font-size:11.5px;color:#7a5a1e;border:1px solid #c9a24d;border-radius:999px;padding:1px 8px}
+.sv-share-fare{display:inline-flex;border:1.5px solid #5a1422;border-radius:9px;overflow:hidden;margin:0 0 8px}
+.sv-share-fare button{appearance:none;border:0;background:#fff;color:#5a1422;padding:9px 14px;min-height:42px;font:700 13.5px/1.2 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;cursor:pointer}
+.sv-share-fare button.on{background:#5a1422;color:#fff}
+.sv-share-fare button.on::before{content:"✓ "}
+.sv-share-actions{display:flex;flex-wrap:wrap;gap:8px}
+.sv-share button[data-share-go],.sv-share-split button[data-share-go]{appearance:none;border:0;border-radius:9px;padding:10px 14px;min-height:44px;font:700 14px/1.2 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;cursor:pointer;color:#fff}
+.sv-share-wa{background:#1d8f4e}
+.sv-share-mail{background:#1f4f8f}
+.sv-share-copy{background:#fff!important;color:#5a1422!important;border:1.5px solid #5a1422!important}
+.sv-share button:disabled,.sv-share-split button:disabled{opacity:.5;cursor:not-allowed}
+.sv-share-hint{margin:8px 0 0;font-size:12.5px;font-weight:600;color:#5a4636}
+.sv-share-preview{margin-top:6px}
+.sv-share-preview summary{cursor:pointer;font-size:12.5px;color:#5a1422}
+.sv-share-preview pre{white-space:pre-wrap;word-break:break-word;font:500 12.5px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#fff;border:1px solid #e6d9c3;border-radius:8px;padding:8px 10px;margin:6px 0 0;max-height:320px;overflow:auto}
+.sv-share-split{flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;border-top:1px dashed #c9a24d;padding-top:8px;margin-top:2px}
+.sv-share-split-label{font-weight:700;color:#5a1422}
+.sv-share-split .sv-share-fare{margin:0}
+.sv-share-split .sv-share-fare button{padding:7px 10px;min-height:38px;font-size:12.5px}
+.sv-share-split button[data-share-go]{padding:8px 12px;min-height:38px;font-size:13px}
+@media(max-width:600px){
+  .sv-share-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .sv-share-actions .sv-share-copy{grid-column:1 / -1}
+  .sv-share-split{gap:6px}
+}
+@media print{.sv-share,.sv-share-split,.sv-sort{display:none!important}}
+
+.sv-share,.sv-sort{scroll-margin-top:150px;scroll-margin-bottom:200px}

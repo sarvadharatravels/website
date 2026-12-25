@@ -17,7 +17,7 @@
   <meta name="theme-color" content="#7A1F2B" />
   <meta name="tbo-api" content="https://sarvadhara-tbo-uat.sarvadhara.workers.dev/api" />
   <link rel="icon" href="https://sarvadharatravels.in/favicon.ico" />
-  <link rel="stylesheet" href="assets/tbo-uat/tbo-uat.css?v=1225fx" />
+  <link rel="stylesheet" href="assets/tbo-uat/tbo-uat.css?v=1225g68" />
   <!-- Background photos (450 KB) load after the page is shown, so the search form appears at once -->
   <link rel="preload" as="style" href="assets/tbo-uat/immersive-scenes.css?v=1" onload="this.onload=null;this.rel='stylesheet'" />
   <noscript><link rel="stylesheet" href="assets/tbo-uat/immersive-scenes.css?v=1" /></noscript>
@@ -185,8 +185,20 @@
     <section class="step" id="step-results" data-step="results" hidden>
       <div class="m-summary" id="mSummary"><div><b id="mSumRoute"></b><span id="mSumMeta"></span></div><button type="button" class="ghost" id="mSumEdit">Modify</button></div>
       <div id="journeyDeck" class="journey-deck visually-hidden" aria-hidden="true"><span id="deckMeta"></span><span id="deckFrom"></span><span id="deckTo"></span></div>
-      <div class="results-head lounge-results-head"><div><h2 id="resultsTitle">Choose your flight</h2><p class="lead" id="resultsLead"></p></div><div class="sort-control">
-          <label>Sort by <select id="flightSort"><option value="recommended">Recommended</option><option value="price">Lowest fare</option><option value="earliest">Earliest departure</option><option value="latest">Latest departure</option><option value="duration">Shortest flight</option></select></label></div></div>
+      <div class="results-head lounge-results-head"><div><h2 id="resultsTitle">Choose your flight</h2><p class="lead" id="resultsLead"></p></div><div class="sort-control sv-sort">
+          <div class="sv-sort-head"><span id="sortFlightsLabel">Sort flights by</span><strong class="sv-sort-active" id="sortActiveLabel" aria-live="polite">Sorted by: Recommended</strong></div>
+          <div class="sv-sort-options" id="flightSortBar" role="group" aria-labelledby="sortFlightsLabel">
+            <button type="button" data-sort="recommended" class="on" aria-pressed="true">Recommended</button>
+            <button type="button" data-sort="price" aria-pressed="false">Lowest Fare <small>(Cheapest first)</small></button>
+            <button type="button" data-sort="priceHigh" aria-pressed="false">Highest Fare</button>
+            <button type="button" data-sort="earliest" aria-pressed="false">Departure: Morning to Night <small>(Earliest first)</small></button>
+            <button type="button" data-sort="latest" aria-pressed="false">Departure: Night to Morning <small>(Latest first)</small></button>
+            <button type="button" data-sort="arrEarly" aria-pressed="false">Arrival: Earliest first</button>
+            <button type="button" data-sort="arrLate" aria-pressed="false">Arrival: Latest first</button>
+            <button type="button" data-sort="duration" aria-pressed="false">Duration: Shortest first</button>
+            <button type="button" data-sort="stops" aria-pressed="false">Stops: Non-stop first</button>
+          </div>
+          <select id="flightSort" class="sv-sort-native" tabindex="-1" aria-hidden="true"><option value="recommended">Recommended</option><option value="price">Lowest Fare (Cheapest first)</option><option value="priceHigh">Highest Fare</option><option value="earliest">Departure: Morning to Night (Earliest first)</option><option value="latest">Departure: Night to Morning (Latest first)</option><option value="arrEarly">Arrival: Earliest first</option><option value="arrLate">Arrival: Latest first</option><option value="duration">Duration: Shortest first</option><option value="stops">Stops: Non-stop first</option></select></div></div>
       <div class="cal-strip res-cal" id="resCal" hidden>
         <div class="calendar-head"><div><h3>Compare nearby departure dates</h3><p id="calNote">Indicative fares for one adult · select a date to check availability.</p></div></div>
         <div class="calendar-tray"><button type="button" class="cal-arrow" id="calPrev" aria-label="Previous departure date">‹</button><div class="cal-row" id="resRow" role="group" aria-label="Dates and indicative fares"></div><button type="button" class="cal-arrow" id="calNext" aria-label="Next departure date">›</button></div>
@@ -388,7 +400,7 @@
   <div class="exit-veil" id="exitVeil" hidden></div>
   <script src="assets/airports.js?v=14"></script>
   <script src="assets/admin-desk-mode.js?v=2"></script>
-  <script src="assets/tbo-uat/tbo-uat.js?v=ix6"></script>
+  <script src="assets/tbo-uat/tbo-uat.js?v=g68"></script>
   <script src="assets/tbo-uat/airport-lounge.js?v=mob1" defer></script>
   <script src="assets/tbo-uat/flight-atelier.js?v=1" defer></script>
   <script src="assets/tbo-uat/journey-lens.js?v=2" defer></script>

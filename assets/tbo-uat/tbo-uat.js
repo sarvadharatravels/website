@@ -294,6 +294,7 @@
     if (name === "results") syncResCal();
     syncStepBack(name);
     markStep(name);
+    try { if (typeof paintSharePanels === "function") paintSharePanels(); } catch (e) {}
   }
   function shiftDate(date, delta) {
     const t = new Date(date + "T12:00:00"); t.setDate(t.getDate() + delta); return isoLocal(t);
@@ -739,18 +740,61 @@
   }
   function clockMinutes(v) { const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(v || "")); return m ? Number(m[1])*60 + Number(m[2]) : null; }
   function validHours(a, b) { return clockMinutes(a) != null && clockMinutes(b) != null && clockMinutes(a) >= 1 && clockMinutes(a) <= clockMinutes(b); }
+  function arrivalStamp(r) {
+    const segs = iterSegs(r.Segments);
+    const first = Number((segs[0] || {}).TripIndicator || 1);
+    const leg = segs.filter((x) => Number(x.TripIndicator || 1) === first);
+    const last = leg[leg.length - 1] || segs[segs.length - 1];
+    const p = whenParts(arrT(last));
+    if (!p || !p.hm) return null;
+    const hm = clockMinutes(p.hm);
+    if (hm === null) return null;
+    return Date.UTC(p.y, p.mo - 1, p.d) / 60000 + hm;
+  }
+  function departureStamp(r) {
+    const first = iterSegs(r.Segments)[0];
+    const p = whenParts(depT(first));
+    if (!p || !p.hm) return null;
+    const hm = clockMinutes(p.hm);
+    if (hm === null) return null;
+    return Date.UTC(p.y, p.mo - 1, p.d) / 60000 + hm;
+  }
+  function stopCount(r) {
+    const segs = iterSegs(r.Segments);
+    const first = Number((segs[0] || {}).TripIndicator || 1);
+    const leg = segs.filter((x) => Number(x.TripIndicator || 1) === first);
+    const tech = leg.reduce((n, x) => n + (Number(x.StopOver) ? 1 : 0), 0);
+    return Math.max(0, leg.length - 1) + tech;
+  }
+  const SORT_LABELS = { recommended: "Recommended", price: "Lowest Fare (Cheapest first)", priceHigh: "Highest Fare", earliest: "Departure: Morning to Night (Earliest first)", latest: "Departure: Night to Morning (Latest first)", arrEarly: "Arrival: Earliest first", arrLate: "Arrival: Latest first", duration: "Duration: Shortest first", stops: "Stops: Non-stop first" };
+  function sortMode() { const v = $("flightSort")?.value || "recommended"; return SORT_LABELS[v] ? v : "recommended"; }
+  function syncSortButtons() {
+    const mode = sortMode();
+    document.querySelectorAll("#flightSortBar [data-sort]").forEach((b) => { const on = b.dataset.sort === mode; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false"); });
+    const lab = $("sortActiveLabel");
+    if (lab) lab.textContent = "Sorted by: " + SORT_LABELS[mode];
+  }
   function sortGroups(groups) {
-    const mode = $("flightSort")?.value || "recommended";
+    const mode = sortMode();
     const minutes = (r) => iterSegs(r.Segments).reduce((sum, x) => sum + Number(x.Duration || x.AccumulatedDuration || 0), 0) || Infinity;
-    return groups.sort((a,b) => {
-      if (mode === "price") return resTotal(a[0]) - resTotal(b[0]);
-      if (mode === "earliest" || mode === "latest") {
-        const x = departureMinutes(a[0]), y = departureMinutes(b[0]);
-        if (x === null || y === null) return x === y ? 0 : x === null ? 1 : -1;
-        return mode === "earliest" ? x-y : y-x;
-      }
-      return mode === "duration" ? minutes(a[0])-minutes(b[0]) : 0;
-    });
+    const byStamp = (fn, dir) => (a, b) => {
+      const x = fn(a[0]), y = fn(b[0]);
+      if (x === null || y === null) return x === y ? 0 : x === null ? 1 : -1;
+      return dir * (x - y);
+    };
+    const cmp = {
+      price: (a, b) => resTotal(a[0]) - resTotal(b[0]),
+      priceHigh: (a, b) => resTotal(b[0]) - resTotal(a[0]),
+      earliest: byStamp(departureStamp, 1),
+      latest: byStamp(departureStamp, -1),
+      arrEarly: byStamp(arrivalStamp, 1),
+      arrLate: byStamp(arrivalStamp, -1),
+      duration: (a, b) => minutes(a[0]) - minutes(b[0]),
+      stops: (a, b) => stopCount(a[0]) - stopCount(b[0]) || departureStamp(a[0]) - departureStamp(b[0]),
+    }[mode];
+    if (!cmp) return groups;
+    // Stable sort: flights that tie keep the order TBO returned them in.
+    return groups.map((g, i) => [g, i]).sort((a, b) => cmp(a[0], b[0]) || a[1] - b[1]).map((x) => x[0]);
   }
   function applyFilters(list) {
     const f = state.filters;
@@ -2435,6 +2479,12 @@
   }
 
   /* ---------- quote / review / confirm ---------- */
+  // Customer total for ONE ticket of a domestic return trip (fare + our fee and its GST), without seat/meal extras.
+  function legCustomerTotal(r) {
+    if (!r) return 0;
+    const ch = chargesOne(r);
+    return Math.round((Number(ch.total || 0) - Number(ch.extras || 0)) * 100) / 100;
+  }
   function renderQuote() {
     state.sawFare = true;
     const r = state.quote;
@@ -2454,12 +2504,12 @@
       $("priceAlert").textContent = ((priceMoved ? $("priceAlert").textContent : "") + " The timings have also changed.").trim();
     }
     const quoteCharges = r ? charges() : null;
-    $("quoteCard").innerHTML = r ? renderCard(r, 0, -1, { total: quoteCharges.total }).replace(/<button[\s\S]*?<\/button>/, "") +
+    $("quoteCard").innerHTML = r ? renderCard(r, 0, -1, { total: state.returnQuote ? legCustomerTotal(r) : quoteCharges.total }).replace(/<button[\s\S]*?<\/button>/, "") +
       `${f.fareFamily ? `<p class="lead" style="margin-top:10px"><strong>Fare:</strong> ${esc(titleCase(f.fareFamily))}${f.upsell ? " (upgraded fare)" : ""}</p>` : ""}<p class="lead" style="margin-top:10px">After verified payment, the airline processes ticket issuance. Your ticket appears when issued.
       ${f.panRequired ? " PAN is required." : ""} ${f.passportRequired ? " Passport is required." : ""} ${f.isGstMandatory ? " GST details are required." : ""}</p>` : "";
     if (r && state.returnQuote) {
       $("quoteCard").insertAdjacentHTML("afterbegin", '<p class="eyebrow">Onward flight</p>');
-      $("quoteCard").insertAdjacentHTML("beforeend", '<p class="eyebrow" style="margin-top:14px">Return flight (second ticket)</p>' + renderCard(state.returnQuote, 0, -1, {}).replace(/<button[\s\S]*?<\/button>/, ""));
+      $("quoteCard").insertAdjacentHTML("beforeend", '<p class="eyebrow" style="margin-top:14px">Return flight (second ticket)</p>' + renderCard(state.returnQuote, 0, -1, { total: legCustomerTotal(state.returnQuote) }).replace(/<button[\s\S]*?<\/button>/, ""));
     }
     if (r) $("quoteCard").insertAdjacentHTML("beforeend", chargesHtml(quoteCharges));
   }
@@ -2470,7 +2520,7 @@
     const pax = state.pax.map((p) => `${p.Title} ${p.FirstName} ${p.LastName}`).join(", ");
     $("reviewBox").innerHTML = `
       <div class="quote-card">
-        ${r.ResultIndex ? renderCard(r, 0, -1, { total: state.returnQuote ? null : charges().total }).replace(/<button[\s\S]*?<\/button>/, "") + (state.returnQuote ? '<p class="eyebrow" style="margin-top:12px">Return flight (second ticket)</p>' + renderCard(state.returnQuote, 0, -1, {}).replace(/<button[\s\S]*?<\/button>/, "") : "") : ""}
+        ${r.ResultIndex ? renderCard(r, 0, -1, { total: state.returnQuote ? legCustomerTotal(r) : charges().total }).replace(/<button[\s\S]*?<\/button>/, "") + (state.returnQuote ? '<p class="eyebrow" style="margin-top:12px">Return flight (second ticket)</p>' + renderCard(state.returnQuote, 0, -1, { total: legCustomerTotal(state.returnQuote) }).replace(/<button[\s\S]*?<\/button>/, "") : "") : ""}
         ${state.flags?.fareFamily ? `<p><strong>Fare:</strong> ${esc(titleCase(state.flags.fareFamily))}</p>` : ""}
         <p><strong>Passengers:</strong> ${esc(pax)}</p>
         ${ssrSummaryLines().length ? `<p><strong>Special requests (sent with the booking):</strong></p><ul class="sr-list">${ssrSummaryLines().map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : ""}
@@ -3336,8 +3386,16 @@
     const go = document.getElementById("splitReturnGo");
     go.disabled = !(sp.ob && sp.ib);
     go.style.opacity = go.disabled ? ".55" : "1";
+    // After a re-sort the cards are new elements: find the chosen cards again by flight + fare.
+    [sp.ob, sp.ib].forEach((x) => {
+      if (!x || (x.card && x.card.isConnected)) return;
+      const ri = String(x.r.ResultIndex || "");
+      const gi = (state.viewGroups || []).findIndex((g) => g.some((f) => String(f.ResultIndex || "") === ri));
+      x.card = gi >= 0 ? document.querySelector('#resultList .fcard[data-card="' + gi + '"]') : null;
+    });
     document.querySelectorAll("#resultList .fcard.split-chosen").forEach((c) => c.classList.remove("split-chosen"));
     [sp.ob, sp.ib].forEach((x) => { if (x && x.card) { x.card.classList.add("split-chosen"); x.card.style.outline = "3px solid #1d6b3c"; } });
+    try { if (typeof paintSharePanels === "function") paintSharePanels(); } catch (e) {}
   }
   function chooseSplitLeg(r, g, card) {
     state.splitPick = state.splitPick || {};
@@ -4368,7 +4426,7 @@
     $("resRow").addEventListener("click", e => {const b=e.target.closest("[data-date]");if(b&&!b.disabled)searchDate(b.dataset.date);});
     $("calPrev").addEventListener("click",() => {if (state.lastSearchPayload) searchDate(shiftDate(state.lastSearchPayload.depart,-1));});
     $("calNext").addEventListener("click",() => {if (state.lastSearchPayload) searchDate(shiftDate(state.lastSearchPayload.depart,1));});
-    $("flightSort").addEventListener("change",renderResults);
+    $("flightSort").addEventListener("change", () => { syncSortButtons(); renderResults(); try { paintSplitBar(); } catch (e) {} });
     $("applyHours").addEventListener("click",() => {
       const a=$("resultTimeStart").value,b=$("resultTimeEnd").value;
       if(!validHours(a,b)) { $("timeFilterError").textContent="Choose a valid time range from 00:01 to 23:59."; return; }
@@ -4649,6 +4707,246 @@
   }
   // LOCAL PREVIEW ONLY: hooks for the demo/screenshot script (preview-demo.js).
   window.__svDisplay = (ch) => displayOf(ch);
+
+  /* ---------- Admin Wallet Mode only: share flight itinerary (WhatsApp / Email), with or without fare ---------- */
+  const shareState = { withFare: true, oneWay: null };
+  function shareSegs(o) {
+    if (!o) return [];
+    if (o.Segments) return iterSegs(o.Segments);
+    if (o.FlightItinerary && o.FlightItinerary.Segments) return iterSegs(o.FlightItinerary.Segments);
+    return [];
+  }
+  function shareDate(p) { return p && p.mo ? prettyWhen(p) + " " + p.y : ""; }
+  function sharePlace(node) {
+    const code = airportCode(node), city = cityName(node);
+    const t = node && node.Airport && node.Airport.Terminal;
+    return code + (city && city !== code ? " " + city : "") + (t ? " (Terminal " + t + ")" : "");
+  }
+  function shareLegText(o, title, fare) {
+    const segs = shareSegs(o);
+    if (!segs.length) return "";
+    const a = segs[0], b = segs[segs.length - 1];
+    const dep = whenParts(depT(a)), arr = whenParts(arrT(b));
+    const plus = daySpan(dep, arr);
+    const mins = segs.reduce((s, x) => s + Number(x.Duration || x.AccumulatedDuration || 0), 0);
+    const stops = segs.length - 1;
+    const via = segs.slice(0, -1).map((x) => airportCode(x.Destination)).filter(Boolean).join(", ");
+    const flights = segs.map((x) => {
+      const al = x.Airline || {};
+      return ((al.AirlineName || "") + " " + (al.AirlineCode || "") + " " + (al.FlightNumber || "")).replace(/\s+/g, " ").trim();
+    }).filter(Boolean);
+    const bagSeg = segs.find((x) => x.Baggage || x.CabinBaggage) || {};
+    const lines = [];
+    if (title) lines.push("*" + title + "*");
+    lines.push("✈ " + (flights.length > 1 ? flights.join(" + ") : (flights[0] || airlineName(o) || "")));
+    lines.push(sharePlace(a.Origin) + " → " + sharePlace(b.Destination));
+    lines.push("Date: " + shareDate(dep));
+    lines.push("Departure: " + hhmm(depT(a)) + "   Arrival: " + hhmm(arrT(b)) + (plus > 0 ? " (+" + plus + " day" + (plus > 1 ? "s" : "") + ", " + shareDate(arr) + ")" : ""));
+    lines.push("Duration: " + (durationText(mins) || "As per airline") + " · " + (stops ? stops + " stop" + (stops > 1 ? "s" : "") + (via ? " via " + via : "") : "Non-stop"));
+    if (stops) segs.forEach((x) => {
+      const al = x.Airline || {};
+      lines.push("   • " + ((al.AirlineCode || "") + " " + (al.FlightNumber || "")).trim() + ": " + airportCode(x.Origin) + " " + hhmm(depT(x)) + " → " + airportCode(x.Destination) + " " + hhmm(arrT(x)));
+    });
+    const bags = [bagSeg.Baggage ? "Check-in " + bagSeg.Baggage : "", bagSeg.CabinBaggage ? "Cabin " + bagSeg.CabinBaggage : ""].filter(Boolean);
+    if (bags.length) lines.push("Baggage: " + bags.join(" · "));
+    if (fare != null) lines.push("Fare: " + inr(fare));
+    return lines.join("\n");
+  }
+  // Which flights to share on the current screen. Returns { legs: [{ o, title, fare }], total, pnr } or null.
+  function shareContext() {
+    const step = (document.querySelector(".step:not([hidden])") || {}).dataset?.step || "";
+    const split = isSplitResults();
+    if (step === "results") {
+      if (split) {
+        const sp = state.splitPick || {};
+        const legs = [];
+        if (sp.ob) legs.push({ o: sp.ob.r, title: "ONWARD FLIGHT", fare: resTotal(sp.ob.r) });
+        if (sp.ib) legs.push({ o: sp.ib.r, title: "RETURN FLIGHT", fare: resTotal(sp.ib.r) });
+        if (!legs.length) return { legs: [], hint: "Choose an onward flight, or onward and return, to share the itinerary." };
+        if (legs.length === 1) legs[0].title = "";
+        return { legs, total: legs.reduce((n, l) => n + l.fare, 0) };
+      }
+      const ow = shareState.oneWay;
+      if (!ow || !(state.viewGroups || []).some((g) => g.indexOf(ow) >= 0)) return { legs: [], hint: "Tap a fare on a flight to share its itinerary." };
+      return { legs: [{ o: ow, title: "", fare: resTotal(ow) }], total: resTotal(ow) };
+    }
+    if (step === "quote" || step === "review" || step === "pax" || step === "ssr" || step === "pay") {
+      const q = state.quote || state.chosen;
+      if (!q) return null;
+      if (state.returnQuote) {
+        const f1 = legCustomerTotal(q), f2 = legCustomerTotal(state.returnQuote);
+        return { legs: [{ o: q, title: "ONWARD FLIGHT", fare: f1 }, { o: state.returnQuote, title: "RETURN FLIGHT", fare: f2 }], total: Math.round(charges().total) };
+      }
+      return { legs: [{ o: q, title: "", fare: Math.round(charges().total) }], total: Math.round(charges().total) };
+    }
+    if (step === "confirm") {
+      const bk = state.booking;
+      if (!bk || !shareSegs(bk).length) return null;
+      const legs = [{ o: bk, title: state.returnBooking ? "ONWARD FLIGHT" : "", fare: null, pnr: state.pnr || bk.PNR || "" }];
+      if (state.returnBooking) {
+        const rt = (state.splitBookings || []).find((x) => x.leg === "Return") || {};
+        legs.push({ o: state.returnBooking, title: "RETURN FLIGHT", fare: null, pnr: rt.pnr || state.returnBooking.PNR || "" });
+      }
+      const paid = Number(state.paidAmount);
+      const total = Number.isFinite(paid) && paid > 0 ? paid : Math.round(charges().total);
+      return { legs, total, confirmed: true };
+    }
+    return null;
+  }
+  function shareItineraryText(withFare) {
+    const c = shareContext();
+    if (!c || !c.legs.length) return "";
+    const s = state.search || {};
+    const both = c.legs.length > 1;
+    const out = [];
+    out.push("*" + (c.confirmed ? "Flight Booking Itinerary" : "Flight Itinerary") + " – Sarvadhara Travels*");
+    const route = [s.origin, s.dest].filter(Boolean).join(both ? " ⇄ " : " → ");
+    const pax = s.adults ? paxSummary(s) : "";
+    if (route || pax) out.push([route, pax].filter(Boolean).join(" · "));
+    c.legs.forEach((l) => {
+      out.push("");
+      let t = shareLegText(l.o, l.title, withFare && both && !c.confirmed ? l.fare : null);
+      if (l.pnr) t += "\nPNR: " + l.pnr;
+      out.push(t);
+    });
+    if (withFare && c.total != null) {
+      out.push("");
+      out.push("*" + (c.confirmed ? "Total paid: " : both ? "Total fare (both flights): " : "Total fare: ") + inr(c.total) + "*");
+      if (!c.confirmed) out.push("Fare is subject to availability at the time of booking.");
+    }
+    out.push("");
+    out.push("For booking or any help, please contact us:");
+    out.push("Sarvadhara Travels");
+    out.push("+91 99402 99543");
+    out.push("info@sarvadharatravels.in");
+    return out.join("\n").replace(/\n{3,}/g, "\n\n");
+  }
+  function shareSubject(withFare) {
+    const c = shareContext();
+    const s = state.search || {};
+    const both = c && c.legs.length > 1;
+    return "Flight Itinerary" + (s.origin && s.dest ? " " + s.origin + (both ? " - " : " - ") + s.dest + (both ? " - " + s.origin : "") : "") + " | Sarvadhara Travels";
+  }
+  function sharePlain(text) { return text.replace(/\*/g, ""); }
+  function sharePanelHtml(id) {
+    return '<section class="sv-share" id="' + id + '" data-share-panel hidden aria-label="Share flight itinerary">' +
+      '<div class="sv-share-title"><b>Share flight itinerary</b><small>Admin Wallet Mode</small></div>' +
+      '<div class="sv-share-fare" role="group" aria-label="Fare in the shared itinerary">' +
+      '<button type="button" data-share-fare="with" aria-pressed="true">With fare</button>' +
+      '<button type="button" data-share-fare="without" aria-pressed="false">Without fare</button></div>' +
+      '<div class="sv-share-actions">' +
+      '<button type="button" class="sv-share-wa" data-share-go="wa">Share via WhatsApp</button>' +
+      '<button type="button" class="sv-share-mail" data-share-go="mail">Share via Email</button>' +
+      '<button type="button" class="sv-share-copy" data-share-go="copy">Copy Itinerary</button></div>' +
+      '<p class="sv-share-hint" data-share-hint aria-live="polite"></p>' +
+      '<details class="sv-share-preview"><summary>Preview itinerary</summary><pre data-share-preview></pre></details>' +
+      '</section>';
+  }
+  function ensureSharePanels() {
+    const put = (id, host, where) => {
+      if (!host || document.getElementById(id)) return;
+      host.insertAdjacentHTML(where, sharePanelHtml(id));
+    };
+    put("adminShareResults", $("resultList"), "beforebegin");
+    put("adminShareQuote", $("quoteCard"), "afterend");
+    put("adminShareReview", $("reviewBox"), "afterend");
+    put("adminShareConfirm", $("boardPass"), "afterend");
+  }
+  function paintSharePanels() {
+    ensureSharePanels();
+    const admin = deskActive();
+    const step = (document.querySelector(".step:not([hidden])") || {}).dataset?.step || "";
+    const c = admin ? shareContext() : null;
+    document.querySelectorAll("[data-share-panel]").forEach((p) => {
+      const mine = { adminShareResults: "results", adminShareQuote: "quote", adminShareReview: "review", adminShareConfirm: "confirm" }[p.id];
+      const on = admin && mine === step && !!c;
+      p.hidden = !on;
+      if (!on) return;
+      const ready = c.legs.length > 0;
+      p.querySelectorAll("[data-share-fare]").forEach((b) => { const on2 = (b.dataset.shareFare === "with") === shareState.withFare; b.classList.toggle("on", on2); b.setAttribute("aria-pressed", on2 ? "true" : "false"); });
+      p.querySelectorAll("[data-share-go]").forEach((b) => { b.disabled = !ready; });
+      const hint = p.querySelector("[data-share-hint]");
+      if (hint && !hint.dataset.flash) hint.textContent = ready ? (c.legs.length > 1 ? "Onward and return flights will be shared together." : "1 flight will be shared.") + (shareState.withFare ? " Fare included." : " No fare included.") : (c.hint || "Choose a flight to share its itinerary.");
+      const pre = p.querySelector("[data-share-preview]");
+      if (pre) pre.textContent = ready ? sharePlain(shareItineraryText(shareState.withFare)) : "";
+    });
+    // Split onward + return bar: compact share controls for Admin Wallet Mode.
+    const bar = document.getElementById("splitReturnBar");
+    if (bar) {
+      let box = bar.querySelector("[data-share-split]");
+      const show = admin && !bar.hidden && step === "results";
+      if (show && !box) {
+        box = document.createElement("div");
+        box.setAttribute("data-share-split", "");
+        box.className = "sv-share-split";
+        box.innerHTML = '<span class="sv-share-split-label">Share itinerary:</span>' +
+          '<span class="sv-share-fare" role="group" aria-label="Fare in the shared itinerary"><button type="button" data-share-fare="with">With fare</button><button type="button" data-share-fare="without">Without fare</button></span>' +
+          '<button type="button" class="sv-share-wa" data-share-go="wa">WhatsApp</button>' +
+          '<button type="button" class="sv-share-mail" data-share-go="mail">Email</button>' +
+          '<button type="button" class="sv-share-copy" data-share-go="copy">Copy</button>';
+        bar.firstElementChild.appendChild(box);
+      }
+      if (box) {
+        box.hidden = !show;
+        if (show) {
+          const ready = !!c && c.legs.length > 0;
+          box.querySelectorAll("[data-share-fare]").forEach((b) => { const on2 = (b.dataset.shareFare === "with") === shareState.withFare; b.classList.toggle("on", on2); b.setAttribute("aria-pressed", on2 ? "true" : "false"); });
+          box.querySelectorAll("[data-share-go]").forEach((b) => { b.disabled = !ready; });
+          document.body.style.paddingBottom = "170px";
+        }
+      }
+    }
+  }
+  function shareFlash(from, msg) {
+    const host = from.closest("[data-share-panel]") || from.closest("#splitReturnBar");
+    const hint = host && (host.querySelector("[data-share-hint]") || document.getElementById("splitReturnText"));
+    if (!hint) return;
+    const prev = hint.innerHTML;
+    hint.dataset.flash = "1";
+    hint.textContent = msg;
+    setTimeout(() => { delete hint.dataset.flash; if (host.closest && host.matches("[data-share-panel]")) paintSharePanels(); else hint.innerHTML = prev; }, 2200);
+  }
+  document.addEventListener("click", (e) => {
+    const sb = e.target.closest("#flightSortBar [data-sort]");
+    if (sb) {
+      const sel = $("flightSort");
+      if (sel && sel.value !== sb.dataset.sort) { sel.value = sb.dataset.sort; sel.dispatchEvent(new Event("change")); }
+      syncSortButtons();
+      return;
+    }
+    const fb = e.target.closest("[data-share-fare]");
+    if (fb) { shareState.withFare = fb.dataset.shareFare === "with"; paintSharePanels(); return; }
+    const go = e.target.closest("[data-share-go]");
+    if (!go || !deskActive()) return;
+    const text = shareItineraryText(shareState.withFare);
+    if (!text) return;
+    const kind = go.dataset.shareGo;
+    if (kind === "wa") {
+      window.open("https://wa.me/?text=" + encodeURIComponent(text), "_blank", "noopener");
+    } else if (kind === "mail") {
+      window.location.href = "mailto:?subject=" + encodeURIComponent(shareSubject(shareState.withFare)) + "&body=" + encodeURIComponent(sharePlain(text));
+    } else if (kind === "copy") {
+      const plain = sharePlain(text);
+      const done = () => shareFlash(go, "Itinerary copied.");
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(plain).then(done, () => shareFlash(go, "Could not copy. Please use Preview itinerary."));
+      else { try { const ta = document.createElement("textarea"); ta.value = plain; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); done(); } catch (err) { shareFlash(go, "Could not copy."); } }
+    }
+  });
+  // Remember the fare tapped on a one-way result so the admin can share it before booking.
+  document.addEventListener("change", (e) => {
+    const rd = e.target.closest && e.target.closest('#resultList .frow input[type="radio"]');
+    if (!rd) return;
+    const card = rd.closest(".fcard");
+    const gi = Number(card && card.dataset.card), k = Number(rd.value);
+    const g = (state.viewGroups || [])[gi];
+    if (g && g[k] && !isSplitResults()) shareState.oneWay = g[k];
+    setTimeout(paintSharePanels, 0);
+  });
+  document.addEventListener("click", (e) => {
+    if (e.target.closest && e.target.closest("#resultList [data-pick], #fmCols [data-fmpick], #splitReturnGo")) setTimeout(paintSharePanels, 0);
+  });
+  window.addEventListener("sv-desk-ready", () => setTimeout(paintSharePanels, 0));
+
   window.__svPreview = { state, splitGroup, charges, feeRule, renderPay, renderReview, renderPass, showStep, showLoading, hideLoading, paxTemplate };
   boot();
 })();
