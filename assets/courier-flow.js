@@ -632,18 +632,23 @@
         if (el) { el.focus({ preventScroll: true }); el.scrollIntoView({ block: 'center' }); } else toTop();
       });
     });
+    var deskOn = !!(window.SVDesk && window.SVDesk.isActive());
     var mount = $('cxPayMount');
-    if (mount && window.SVPay) {
-      SVPay.mount(mount, {
-        service: 'Courier', business: 'enterprises',
-        customer: { name: p.sender.name, phone: p.sender.phone, email: p.sender.email },
-        lines: [{ desc: 'Courier – ' + state.selected.name, qty: 1, rate: state.selected.price, gst: 0 }],
-        preview: !state.config.pay_enabled,
-        noButton: true, badgeBase: 'assets/pay-badges', termsHref: 'terms.html#sec-15'
-      });
+    if (mount) {
+      if (deskOn) {
+        mount.innerHTML = '<div style="border:1px solid #c9a24d;background:#fff8eb;color:#5a1422;border-radius:10px;padding:12px 14px;margin:10px 0;font-size:14px"><strong>Admin Wallet Mode (No Razorpay):</strong> Customer invoice shows full website price <strong>' + rupees(state.selected.price) + '</strong>. Supplier cost will be deducted directly from the Shiprocket wallet.</div>';
+      } else if (window.SVPay) {
+        SVPay.mount(mount, {
+          service: 'Courier', business: 'enterprises',
+          customer: { name: p.sender.name, phone: p.sender.phone, email: p.sender.email },
+          lines: [{ desc: 'Courier – ' + state.selected.name, qty: 1, rate: state.selected.price, gst: 0 }],
+          preview: !state.config.pay_enabled,
+          noButton: true, badgeBase: 'assets/pay-badges', termsHref: 'terms.html#sec-15'
+        });
+      }
     }
-    var note = $('cxPreviewNote'); if (note) note.hidden = !!state.config.pay_enabled;
-    $('cxSendBooking').textContent = state.config.pay_enabled ? 'Pay securely · ' + rupees(state.selected.price) : 'Send booking request';
+    var note = $('cxPreviewNote'); if (note) note.hidden = deskOn || !!state.config.pay_enabled;
+    $('cxSendBooking').textContent = deskOn ? ('Book from Shiprocket Wallet (No Razorpay) · ' + rupees(state.selected.price)) : (state.config.pay_enabled ? 'Pay securely · ' + rupees(state.selected.price) : 'Send booking request');
     state.maxReached = Math.max(state.maxReached, 5);
     setStep(5, true);
   }
@@ -895,6 +900,65 @@
     if (btn) btn.disabled = true;
     if (status) status.textContent = 'Sending your booking…';
 
+    if (window.SVDesk && window.SVDesk.isActive()) {
+      var deskTok = window.SVDesk.getToken();
+      if (status) status.textContent = 'Confirming live courier price…';
+      fetch(ADMIN_API + '/admin/wallet/courier/quote', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + deskTok },
+        body: JSON.stringify(p)
+      }).then(function (res) {
+        return res.json().catch(function () { return {}; }).then(function (d) {
+          if (!res.ok || !d.ok) { var err = new Error(d.message || d.error || 'quote_failed'); err.body = d; throw err; }
+          return d;
+        });
+      }).then(function (q) {
+        if (status) status.textContent = '';
+        return window.SVDesk.confirmWalletBooking({
+          serviceLabel: 'Courier Booking',
+          walletName: 'Shiprocket',
+          customerTotal: q.website_fare,
+          walletCost: q.wallet_charge,
+          summaryRows: [
+            { label: 'Courier', value: q.courier_name || (state.selected && state.selected.name) || '' },
+            { label: 'Customer invoice total (website price)', value: rupees(q.website_fare), bold: true },
+            { label: 'Taken from Shiprocket wallet (supplier cost)', value: rupees(q.wallet_charge) }
+          ]
+        }).then(function (conf) {
+          if (!conf || !conf.confirmed) { if (btn) btn.disabled = false; return null; }
+          if (status) status.textContent = 'Booking from Shiprocket wallet…';
+          return fetch(ADMIN_API + '/admin/wallet/courier/confirm', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + deskTok },
+            body: JSON.stringify({ confirm: true, confirm_id: q.confirm_id, pin: conf.pin, expectedTotal: q.website_fare })
+          }).then(function (res) {
+            return res.json().catch(function () { return {}; }).then(function (d) {
+              if (!res.ok || !d.ok) { var err = new Error(d.message || d.error || 'confirm_failed'); err.body = d; throw err; }
+              return d;
+            });
+          });
+        });
+      }).then(function (d) {
+        if (!d) return;
+        if (d.dry_run) {
+          if (status) status.textContent = d.message || 'Dry run completed.';
+          if (btn) btn.disabled = false;
+          return;
+        }
+        clearDraft();
+        if (window.SVLabel && d.ref) SVLabel.save({ ref: d.ref, p: p });
+        poll.contact = p.sender.email || p.sender.phone;
+        poll.popped = false;
+        renderStage(d);
+        if (d.ref && d.stage !== 'booked' && d.stage !== 'refund_requested') startPoll(d.ref);
+      }).catch(function (err) {
+        var extra = (err && err.body && err.body.attempts_left != null) ? (' (' + err.body.attempts_left + ' attempts left)') : '';
+        if (status) status.textContent = ((err && err.message) || 'Could not complete wallet booking.') + extra;
+        if (btn) btn.disabled = false;
+      });
+      return;
+    }
+
     if (state.config.pay_enabled && window.SVPay) {
       fetch(ADMIN_API + '/courier/order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(p) })
         .then(function (res) {
@@ -1034,6 +1098,7 @@
     qa('#cfQuick button').forEach(function (b) { b.addEventListener('click', function () { var i = $('cfContents'); i.value = b.textContent; clearErr(i); saveDraft(); }); });
     ['cfBack', 'cfBack2', 'cfBack3', 'cfBack4', 'cfBack5'].forEach(function (id) { $(id).addEventListener('click', back); });
     $('cxSendBooking').addEventListener('click', submitBooking);
+    window.addEventListener('sv-desk-ready', function (ev) { if (ev.detail && ev.detail.active && state.step === 5 && state.selected) goReview(); });
     $('cfAgain').addEventListener('click', reset);
     $('cfRefund').addEventListener('click', requestRefund);
     if ($('cfSarathiDismiss')) $('cfSarathiDismiss').addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); sarathiHidden = true; $('cfSarathi').hidden = true; });

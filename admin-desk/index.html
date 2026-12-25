@@ -1,301 +1,228 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex, nofollow">
-<title>Admin Desk · Sarvadhara Travels</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Admin Desk — Sarvadhara Travels &amp; SarvadharaSai Enterprises</title>
 <style>
-  :root { --ink:#2a1a1f; --maroon:#5a1422; --gold:#b8913f; --gold-soft:#e8d6a8; --bg:#faf7f2; --card:#fff; --line:#e6dccb; --muted:#6d5f62; }
+  :root { --maroon:#5a1422; --gold:#c9a24d; --bg:#faf7f2; --card:#fffdf8; --ink:#1a1214; --muted:#6d5f62; --line:#e6dcc8; --ok:#1d6b3c; --bad:#9e2121; }
   * { box-sizing:border-box; }
-  body { margin:0; font-family: "Segoe UI", system-ui, -apple-system, sans-serif; background:var(--bg); color:var(--ink); }
-  header { background:var(--maroon); color:#fff; padding:14px 20px; display:flex; align-items:center; justify-content:space-between; border-bottom:3px solid var(--gold); }
-  header h1 { font-size:18px; margin:0; font-weight:600; letter-spacing:.3px; }
-  header small { color:var(--gold-soft); display:block; font-size:12px; }
-  main { max-width:980px; margin:22px auto; padding:0 16px 60px; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:20px; margin-bottom:18px; box-shadow:0 1px 2px rgba(0,0,0,.04); }
-  h2 { font-size:17px; margin:0 0 12px; color:var(--maroon); }
-  label { display:block; font-size:13px; color:var(--muted); margin:8px 0 4px; }
-  input, select { width:100%; padding:10px 11px; border:1px solid var(--line); border-radius:9px; font-size:15px; background:#fff; }
-  .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px 14px; }
-  button { border:0; border-radius:9px; padding:11px 18px; font-size:15px; cursor:pointer; background:var(--maroon); color:#fff; }
+  body { margin:0; font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--ink); }
+  header { background:var(--maroon); color:#fff; padding:14px 20px; border-bottom:3px solid var(--gold); display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+  header h1 { margin:0; font-size:18px; font-weight:700; }
+  header small { display:block; opacity:.85; font-size:12px; }
+  .hdr-nav { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .hdr-nav a, .hdr-nav button { color:#fff; text-decoration:none; background:rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.28); border-radius:8px; padding:6px 12px; font-size:13px; font-weight:600; cursor:pointer; }
+  .hdr-nav a:hover, .hdr-nav button:hover { background:rgba(255,255,255,.25); }
+  .hdr-nav .out { background:var(--gold); color:#2b0d14; border-color:var(--gold); }
+  main { max-width:960px; margin:24px auto; padding:0 16px 48px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:22px; margin-bottom:18px; box-shadow:0 2px 10px rgba(90,20,34,.05); }
+  .login-card { max-width:460px; margin:24px auto; }
+  h2 { margin:0 0 12px; font-size:19px; color:var(--maroon); }
+  label { display:block; font-size:13px; color:var(--muted); margin:10px 0 4px; font-weight:600; }
+  input { width:100%; padding:10px 12px; border:1px solid var(--line); border-radius:9px; font:inherit; background:#fff; color:var(--ink); }
+  button { border:0; border-radius:9px; padding:11px 18px; font-size:15px; font-weight:600; cursor:pointer; background:var(--maroon); color:#fff; }
   button.secondary { background:#fff; color:var(--maroon); border:1px solid var(--maroon); }
-  button.gold { background:var(--gold); color:#fff; }
   button:disabled { opacity:.5; cursor:not-allowed; }
-  .tabs { display:flex; gap:8px; margin-bottom:16px; flex-wrap:wrap; }
-  .tabs button { background:#fff; color:var(--maroon); border:1px solid var(--line); }
-  .tabs button.active { background:var(--maroon); color:#fff; }
-  .muted { color:var(--muted); font-size:13px; }
-  .err { color:#a3202f; font-size:14px; margin-top:8px; }
-  .ok { color:#1d6b3a; font-size:14px; margin-top:8px; }
-  .banner { background:#fff8e6; border:1px solid var(--gold-soft); border-radius:10px; padding:10px 14px; font-size:14px; margin-bottom:16px; }
-  table { width:100%; border-collapse:collapse; font-size:14px; }
-  th, td { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
-  tr.pick { cursor:pointer; } tr.pick:hover { background:#fbf5ea; }
-  .totals { display:grid; grid-template-columns:1fr auto; gap:6px 20px; font-size:15px; margin:10px 0; }
-  .totals .big { font-weight:700; font-size:18px; color:var(--maroon); }
-  .hidden { display:none !important; }
-  .pill { display:inline-block; padding:2px 9px; border-radius:20px; font-size:12px; background:var(--gold-soft); color:#4a3a12; }
-  dialog { border:1px solid var(--gold); border-radius:14px; padding:22px; max-width:440px; width:92%; }
-  dialog::backdrop { background:rgba(40,10,20,.45); }
   .row-actions { display:flex; gap:10px; justify-content:flex-end; margin-top:14px; flex-wrap:wrap; }
-  .pax { border:1px dashed var(--line); border-radius:10px; padding:10px 12px; margin-top:10px; }
+  .quick-links { display:flex; gap:10px; flex-wrap:wrap; margin:0 0 16px; }
+  .quick-links a { text-decoration:none; background:var(--maroon); color:#fff; padding:10px 16px; border-radius:9px; font-weight:600; font-size:14px; }
+  .quick-links a.sec { background:#fff; color:var(--maroon); border:1px solid var(--maroon); }
+  .banner { padding:11px 14px; border-radius:10px; margin-bottom:16px; font-size:14px; background:#edf7f0; border:1px solid #86c79c; color:var(--ok); }
+  .banner.warn { background:#fff4e0; border:1px solid #e3b868; color:#6b4600; }
+  .err { color:var(--bad); font-size:14px; margin-top:10px; font-weight:600; }
+  .muted { color:var(--muted); font-size:13.5px; }
+  .hidden { display:none !important; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { text-align:left; padding:9px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.03em; }
+  @media (max-width:600px) { header { padding:12px 14px; } .card { padding:16px; } }
 </style>
 </head>
 <body>
 <header>
-  <div><h1>Admin Desk</h1><small>Sarvadhara Travels · SarvadharaSai Enterprises</small></div>
-  <button id="logoutBtn" class="secondary hidden" style="padding:7px 12px">Sign out</button>
+  <div>
+    <h1>Admin Desk</h1>
+    <small>Sarvadhara Travels &middot; SarvadharaSai Enterprises</small>
+  </div>
+  <nav id="hdrNav" class="hdr-nav hidden" aria-label="Admin Desk navigation">
+    <a href="/">Home</a>
+    <a href="/flights.html">Flights</a>
+    <a href="/courier.html">Courier</a>
+    <button type="button" id="logoutBtn" class="out">Sign out</button>
+  </nav>
 </header>
+
 <main>
-  <section id="loginCard" class="card">
-    <h2>Sign in</h2>
-    <p class="muted">For the Admin Desk only. Bookings made here use the same website price and are paid from the supplier wallet, without the Razorpay payment step.</p>
+  <section id="loginCard" class="card login-card">
+    <h2>Admin Wallet Mode Sign In</h2>
+    <p class="muted">Sign in to use the normal Sarvadhara Travels website with direct supplier wallet deduction (no Razorpay payment step). Customer invoices and e-tickets still show the full website selling price.</p>
 
     <div id="otpPane">
       <div id="otpStepEmail">
-        <label for="otpEmail">Email address</label>
-        <input id="otpEmail" type="email" autocomplete="email" inputmode="email">
-        <div class="row-actions"><button id="otpSendBtn">Send 6-digit code</button></div>
+        <label for="otpEmail">Registered email address</label>
+        <input id="otpEmail" type="email" autocomplete="email" inputmode="email" placeholder="Enter your registered email">
+        <div class="row-actions"><button type="button" id="otpSendBtn">Send 6-digit code</button></div>
       </div>
       <div id="otpStepCode" class="hidden">
         <p id="otpSentMsg" class="muted"></p>
         <p class="muted">Each code stays valid for 10 minutes. If more than one code arrives, you can use any code from the last 10 minutes. Please check Spam or Promotions if you do not see it.</p>
         <label for="otpCode">6-digit code from your email</label>
         <input id="otpCode" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" style="letter-spacing:6px;font-size:20px">
-        <div class="row-actions"><button id="otpBackBtn" class="secondary">Use a different email</button><button id="otpResendBtn" class="secondary">Resend OTP</button><button id="otpVerifyBtn">Sign in</button></div>
+        <div class="row-actions">
+          <button type="button" id="otpBackBtn" class="secondary">Use a different email</button>
+          <button type="button" id="otpResendBtn" class="secondary">Resend OTP</button>
+          <button type="button" id="otpVerifyBtn">Sign in</button>
+        </div>
         <p id="otpResendMsg" class="muted" style="margin-top:8px"></p>
       </div>
-      <div id="otpErr" class="err"></div>
+      <div id="otpErr" class="err" role="alert"></div>
       <p style="margin-top:16px"><a href="#" id="showPwLink" class="muted">Use admin password instead</a></p>
     </div>
 
     <div id="pwPane" class="hidden">
       <label for="pw">Admin password</label>
       <input id="pw" type="password" autocomplete="current-password">
-      <div class="row-actions"><button id="loginBtn">Sign in</button></div>
-      <div id="loginErr" class="err"></div>
+      <div class="row-actions"><button type="button" id="loginBtn">Sign in</button></div>
+      <div id="loginErr" class="err" role="alert"></div>
       <p style="margin-top:16px"><a href="#" id="showOtpLink" class="muted">Use email code instead</a></p>
     </div>
   </section>
 
-  <section id="desk" class="hidden">
+  <section id="historyView" class="hidden">
     <div id="modeBanner" class="banner"></div>
-    <div class="tabs">
-      <button data-tab="flights" class="active">Flights</button>
-      <button data-tab="courier">Courier</button>
-      <button data-tab="hotels">Hotels</button>
+    <div class="quick-links">
+      <a href="/">Go to Website Home</a>
+      <a href="/flights.html" class="sec">Book Flights (TBO Wallet)</a>
+      <a href="/courier.html" class="sec">Book Courier (Shiprocket Wallet)</a>
     </div>
-
-    <!-- FLIGHTS -->
-    <div id="tab-flights">
-      <div class="card">
-        <h2>Search flights</h2>
-        <div class="grid">
-          <div><label>Trip</label><select id="fTrip"><option value="1">One way</option><option value="2">Return</option></select></div>
-          <div><label>From (airport code)</label><input id="fFrom" maxlength="3" placeholder="MAA" style="text-transform:uppercase"></div>
-          <div><label>To (airport code)</label><input id="fTo" maxlength="3" placeholder="DEL" style="text-transform:uppercase"></div>
-          <div><label>Departure</label><input id="fDep" type="date"></div>
-          <div id="fRetWrap" class="hidden"><label>Return</label><input id="fRet" type="date"></div>
-          <div><label>Cabin</label><select id="fCabin"><option value="2">Economy</option><option value="3">Premium Economy</option><option value="4">Business</option><option value="6">First</option></select></div>
-          <div><label>Adults</label><input id="fAdt" type="number" min="1" max="9" value="1"></div>
-          <div><label>Children</label><input id="fChd" type="number" min="0" max="8" value="0"></div>
-          <div><label>Infants</label><input id="fInf" type="number" min="0" max="4" value="0"></div>
-        </div>
-        <div class="row-actions"><button id="fSearchBtn">Search</button></div>
-        <div id="fErr" class="err"></div>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+        <h2 style="margin:0">Wallet Bookings History</h2>
+        <button type="button" id="refreshHistBtn" class="secondary" style="padding:7px 14px;font-size:13px">Refresh</button>
       </div>
-      <div id="fResultsCard" class="card hidden">
-        <h2>Choose a flight</h2>
-        <div style="overflow-x:auto"><table id="fResults"></table></div>
+      <div style="overflow-x:auto">
+        <table id="histTbl">
+          <thead>
+            <tr><th>Date (IST)</th><th>Service</th><th>Reference / PNR / AWB</th><th>Customer Total</th><th>Wallet Cost</th><th>Status</th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
       </div>
-      <div id="fPaxCard" class="card hidden">
-        <h2>Passenger details</h2>
-        <div id="fChosen" class="muted"></div>
-        <div id="fPax"></div>
-        <div class="row-actions"><button id="fQuoteBtn" class="gold">Review price</button></div>
-        <div id="fPaxErr" class="err"></div>
-      </div>
-      <div id="fReviewCard" class="card hidden">
-        <h2>Review and book from wallet</h2>
-        <div id="fTotals" class="totals"></div>
-        <p class="muted">Same website fare as customers pay (including our Fee &amp; Surcharge). No Razorpay payment is taken.</p>
-        <div class="row-actions"><button id="fConfirmBtn">Confirm Wallet Deduction</button></div>
-        <div id="fBookErr" class="err"></div>
-        <div id="fBookOk" class="ok"></div>
-      </div>
-    </div>
-
-    <!-- COURIER -->
-    <div id="tab-courier" class="hidden">
-      <div class="card">
-        <h2>Courier booking</h2>
-        <div class="grid">
-          <div><label>Pickup pincode</label><input id="cFrom" maxlength="6"></div>
-          <div><label>Delivery pincode</label><input id="cTo" maxlength="6"></div>
-          <div><label>Weight (kg)</label><input id="cWt" type="number" step="0.1" value="1"></div>
-          <div><label>Length (cm)</label><input id="cL" type="number" value="10"></div>
-          <div><label>Width (cm)</label><input id="cW" type="number" value="10"></div>
-          <div><label>Height (cm)</label><input id="cH" type="number" value="10"></div>
-          <div><label>Declared value (₹)</label><input id="cVal" type="number" value="1000"></div>
-          <div><label>Contents</label><input id="cContents" value="Parcel"></div>
-        </div>
-        <div class="row-actions"><button id="cRatesBtn">Get courier prices</button></div>
-        <div id="cErr" class="err"></div>
-        <div id="cOffers" style="overflow-x:auto; margin-top:10px"></div>
-      </div>
-      <div id="cDetailsCard" class="card hidden">
-        <h2>Sender and receiver</h2>
-        <div class="grid">
-          <div><label>Sender name</label><input id="sName"></div>
-          <div><label>Sender phone</label><input id="sPhone"></div>
-          <div><label>Sender email</label><input id="sEmail" type="email"></div>
-          <div><label>Sender address</label><input id="sAddr"></div>
-          <div><label>Sender city</label><input id="sCity"></div>
-          <div><label>Sender state</label><input id="sState"></div>
-          <div><label>Receiver name</label><input id="rName"></div>
-          <div><label>Receiver phone</label><input id="rPhone"></div>
-          <div><label>Receiver address</label><input id="rAddr"></div>
-          <div><label>Receiver city</label><input id="rCity"></div>
-          <div><label>Receiver state</label><input id="rState"></div>
-        </div>
-        <label style="margin-top:12px"><input id="cTerms" type="checkbox" style="width:auto"> I confirm the sender accepts the courier terms and the shipping-label consent.</label>
-        <div class="row-actions"><button id="cQuoteBtn" class="gold">Review price</button></div>
-        <div id="cQuoteErr" class="err"></div>
-      </div>
-      <div id="cReviewCard" class="card hidden">
-        <h2>Review and book from wallet</h2>
-        <div id="cTotals" class="totals"></div>
-        <p class="muted">Same website price as the courier page. No Razorpay payment is taken.</p>
-        <div class="row-actions"><button id="cConfirmBtn">Confirm Wallet Deduction</button></div>
-        <div id="cBookErr" class="err"></div>
-        <div id="cBookOk" class="ok"></div>
-      </div>
-    </div>
-
-    <!-- HOTELS -->
-    <div id="tab-hotels" class="hidden">
-      <div class="card">
-        <h2>Hotels <span class="pill">Coming later</span></h2>
-        <p class="muted">Hotels will join the Admin Desk once TBO live hotel access is approved. The same sign-in, price review and wallet PIN confirmation will be used.</p>
-      </div>
+      <p id="histEmpty" class="muted hidden">No wallet bookings recorded yet.</p>
     </div>
   </section>
 </main>
 
-<dialog id="pinDlg">
-  <h2 style="margin-top:0">Confirm Wallet Deduction</h2>
-  <div id="pinWarn" role="alert" style="background:#fff4e5;border:2px solid #c2410c;color:#9a3412;border-radius:10px;padding:12px 14px;margin:0 0 14px;font-weight:700;line-height:1.45">Warning: This will immediately deduct money from your TBO / Shiprocket wallet and issue a live booking. Please double-check all names, dates, and details.</div>
-  <div id="pinSummary" class="totals"></div>
-  <label for="pinAck" style="display:flex;gap:10px;align-items:flex-start;margin:14px 0 8px;font-weight:600;cursor:pointer">
-    <input id="pinAck" type="checkbox" style="width:20px;height:20px;margin-top:2px;flex:0 0 auto">
-    <span>I have double-checked the details and confirm wallet deduction</span>
-  </label>
-  <label for="pin">4-digit wallet PIN</label>
-  <input id="pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off">
-  <div id="pinErr" class="err"></div>
-  <div class="row-actions"><button id="pinCancel" class="secondary">Cancel</button><button id="pinOk">Confirm and book</button></div>
-</dialog>
-
 <script>
 (function () {
+  var STORAGE_KEY = 'sv_admin_desk_session';
   var ADMIN_API = window.SV_ADMIN_API || 'https://sarvadhara-admin.sarvadhara.workers.dev';
-  var FLIGHTS_API = window.SV_FLIGHTS_API || 'https://sarvadhara-tbo-uat.sarvadhara.workers.dev/api';
-  var RATES_API = window.SV_RATES_API || 'https://shiprocket-rates.sarvadhara.workers.dev';
   var $ = function (id) { return document.getElementById(id); };
-  var token = '';
-  try { token = sessionStorage.getItem('svAdminDeskToken') || ''; } catch (e) {}
-  var deskSession = '';
-  var status = null;
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]; }); };
   var inr = function (n) { return '₹' + (Number(n) || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 }); };
-  var esc = function (t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
 
-  function saveToken(t) { token = t || ''; try { if (t) sessionStorage.setItem('svAdminDeskToken', t); else sessionStorage.removeItem('svAdminDeskToken'); } catch (e) {} }
-
-  async function adminFetch(path, body, method) {
-    var res = await fetch(ADMIN_API + path, { method: method || (body ? 'POST' : 'GET'), headers: Object.assign({ 'Content-Type': 'application/json' }, token ? { Authorization: 'Bearer ' + token } : {}), body: body ? JSON.stringify(body) : undefined });
-    var data = await res.json().catch(function () { return {}; });
-    if (res.status === 401) { signOut(true); throw new Error('Your Admin Desk sign-in has ended. Please sign in again.'); }
-    return { status: res.status, data: data };
-  }
-  async function flightFetch(path, body) {
-    var headers = { 'Content-Type': 'application/json' };
-    if (deskSession) headers['X-SV-Session'] = deskSession;
-    var res = await fetch(FLIGHTS_API + path, { method: body ? 'POST' : 'GET', headers: headers, credentials: 'include', body: body ? JSON.stringify(Object.assign({ adminToken: token }, body)) : undefined });
-    var sv = res.headers.get('x-sv-session'); if (sv) deskSession = sv;
-    var data = await res.json().catch(function () { return {}; });
-    if (res.status === 401 && data.error === 'admin_login_required') { signOut(true); }
-    return { status: res.status, data: data };
-  }
-
-  function showDesk(on) {
-    $('loginCard').classList.toggle('hidden', on);
-    $('desk').classList.toggle('hidden', !on);
-    $('logoutBtn').classList.toggle('hidden', !on);
-  }
-  function signOut(silent) {
-    if (!silent && token) { fetch(ADMIN_API + '/admin/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + token } }).catch(function () {}); }
-    saveToken(''); showDesk(false);
-  }
-  async function enterDesk() {
-    var r = await adminFetch('/admin/wallet/status');
-    if (r.status !== 200) { showDesk(false); return; }
-    status = r.data;
-    var msg = status.live ? 'Live wallet booking is ON. Confirmed bookings will be issued and paid from the supplier wallet.' : 'Dry-run mode: you can sign in, search and review prices, but confirming will NOT book anything or spend from any wallet.';
-    if (!status.pin_set) msg += ' The wallet PIN has not been set yet, so confirmation is blocked.';
-    $('modeBanner').textContent = msg;
-    showDesk(true);
-    flightFetch('/session').catch(function () {});
-  }
-
-  $('loginBtn').onclick = async function () {
-    $('loginErr').textContent = '';
+  function readSession() {
     try {
-      var res = await fetch(ADMIN_API + '/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: $('pw').value }) });
-      var d = await res.json().catch(function () { return {}; });
-      if (!res.ok || !d.token) { $('loginErr').textContent = res.status === 429 ? 'Too many attempts. Please wait 15 minutes.' : 'The password is not correct.'; return; }
-      $('pw').value = '';
-      saveToken(d.token);
-      await enterDesk();
-    } catch (e) { $('loginErr').textContent = 'Could not reach the Admin Desk. Please try again.'; }
-  };
-  $('pw').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('loginBtn').click(); });
-  $('logoutBtn').onclick = function () { signOut(false); };
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return null;
+      var s = JSON.parse(raw);
+      if (!s || !s.token) return null;
+      if (s.exp && Number(s.exp) <= Date.now()) { localStorage.removeItem(STORAGE_KEY); return null; }
+      return s;
+    } catch (e) { return null; }
+  }
+  function saveSession(token, exp) {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ token: token, exp: Number(exp) || (Date.now() + 12 * 3600 * 1000) }));
+    } catch (e) {}
+  }
+  function clearSession() {
+    try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+  }
 
-  // ---------- Email OTP sign-in (default) ----------
-  var otpEmailValue = '';
+  function showSignedIn(on) {
+    $('loginCard').classList.toggle('hidden', on);
+    $('historyView').classList.toggle('hidden', !on);
+    $('hdrNav').classList.toggle('hidden', !on);
+  }
+
+  async function adminFetch(path, token, body) {
+    var res = await fetch(ADMIN_API + path, {
+      method: body ? 'POST' : 'GET',
+      headers: Object.assign({ 'Content-Type': 'application/json' }, token ? { Authorization: 'Bearer ' + token } : {}),
+      body: body ? JSON.stringify(body) : undefined
+    });
+    return { status: res.status, data: await res.json().catch(function () { return {}; }) };
+  }
+
+  async function loadHistory(token) {
+    var r = await adminFetch('/admin/wallet/bookings', token);
+    if (r.status === 401) { clearSession(); showSignedIn(false); return; }
+    var rows = (r.data && r.data.bookings) || [];
+    var tbody = $('histTbl').querySelector('tbody');
+    $('histEmpty').classList.toggle('hidden', rows.length > 0);
+    tbody.innerHTML = rows.map(function (x) {
+      var dt = x.ts ? new Date(x.ts).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }) : '';
+      var extra = '';
+      try {
+        var det = typeof x.detail === 'string' ? JSON.parse(x.detail || '{}') : (x.detail || {});
+        if (det.awb) extra += ' · AWB ' + det.awb;
+        else if (det.pnr) extra += ' · PNR ' + det.pnr;
+        if (det.invoice_no) extra += ' · ' + det.invoice_no;
+      } catch (e) {}
+      return '<tr>' +
+        '<td>' + esc(dt) + '</td>' +
+        '<td>' + esc(x.kind) + '</td>' +
+        '<td>' + esc((x.ref || x.order_id || '—') + extra) + '</td>' +
+        '<td>' + inr(x.website_fare) + '</td>' +
+        '<td>' + inr(x.wallet_charge) + '</td>' +
+        '<td>' + esc(x.dry_run ? 'dry run' : (x.status || 'ok')) + '</td>' +
+      '</tr>';
+    }).join('');
+  }
+
+  async function openHistory(token) {
+    var r = await adminFetch('/admin/wallet/status', token);
+    if (r.status !== 200 || !r.data.ok) {
+      clearSession();
+      showSignedIn(false);
+      return false;
+    }
+    var b = $('modeBanner');
+    b.className = r.data.live ? 'banner' : 'banner warn';
+    b.textContent = r.data.live
+      ? 'Admin Wallet Mode is active. Bookings made on Flights and Courier deduct directly from the supplier wallet (no Razorpay).'
+      : 'Dry-run mode is active. No real tickets or wallet deductions will occur until live mode is enabled.';
+    showSignedIn(true);
+    await loadHistory(token);
+    return true;
+  }
+
+  $('logoutBtn').onclick = function () {
+    var s = readSession();
+    clearSession();
+    if (s && s.token) fetch(ADMIN_API + '/admin/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + s.token } }).catch(function () {});
+    showSignedIn(false);
+  };
+  $('refreshHistBtn').onclick = function () {
+    var s = readSession();
+    if (s && s.token) loadHistory(s.token);
+  };
+
+  // ---------- Login panes ----------
   function showLoginPane(which) {
     $('otpPane').classList.toggle('hidden', which !== 'otp');
     $('pwPane').classList.toggle('hidden', which !== 'pw');
   }
   $('showPwLink').onclick = function (e) { e.preventDefault(); showLoginPane('pw'); };
   $('showOtpLink').onclick = function (e) { e.preventDefault(); showLoginPane('otp'); };
-  async function otpPost(path, body) {
-    var res = await fetch(ADMIN_API + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-    return { status: res.status, data: await res.json().catch(function () { return {}; }) };
-  }
-  $('otpSendBtn').onclick = async function () {
-    $('otpErr').textContent = '';
-    var em = $('otpEmail').value.trim();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) { $('otpErr').textContent = 'Please enter a valid email address.'; return; }
-    $('otpSendBtn').disabled = true;
-    try {
-      var r = await otpPost('/admin/desk/otp/request', { email: em });
-      if (!r.data.ok) { $('otpErr').textContent = r.data.message || 'Could not send the code right now. Please try again in a minute.'; return; }
-      otpEmailValue = em;
-      try { sessionStorage.setItem('svAdminDeskOtpEmail', em); } catch (e) {}
-      $('otpSentMsg').textContent = r.data.message || 'If this email is registered for the Admin Desk, a 6-digit code has been sent. It is valid for 10 minutes.';
-      $('otpStepEmail').classList.add('hidden');
-      $('otpStepCode').classList.remove('hidden');
-      $('otpCode').value = '';
-      startResendCountdown();
-      setTimeout(function () { $('otpCode').focus(); }, 50);
-    } catch (e) { $('otpErr').textContent = 'Could not reach the Admin Desk. Please try again.'; }
-    finally { $('otpSendBtn').disabled = false; }
-  };
-  $('otpEmail').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('otpSendBtn').click(); });
+
+  var otpEmailValue = '';
   var resendTimer = null;
   var resendLeft = 0;
+
   function savedOtpEmail() {
     var em = otpEmailValue;
     if (!em) { try { em = sessionStorage.getItem('svAdminDeskOtpEmail') || ''; } catch (e) {} }
@@ -324,6 +251,32 @@
       paintResend();
     }, 1000);
   }
+  async function otpPost(path, body) {
+    var res = await fetch(ADMIN_API + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    return { status: res.status, data: await res.json().catch(function () { return {}; }) };
+  }
+
+  $('otpSendBtn').onclick = async function () {
+    $('otpErr').textContent = '';
+    var em = $('otpEmail').value.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) { $('otpErr').textContent = 'Please enter a valid email address.'; return; }
+    $('otpSendBtn').disabled = true;
+    try {
+      var r = await otpPost('/admin/desk/otp/request', { email: em });
+      if (!r.data.ok) { $('otpErr').textContent = r.data.message || 'Could not send the code right now. Please try again in a minute.'; return; }
+      otpEmailValue = em;
+      try { sessionStorage.setItem('svAdminDeskOtpEmail', em); } catch (e) {}
+      $('otpSentMsg').textContent = r.data.message || 'If this email is registered for the Admin Desk, a 6-digit code has been sent. It is valid for 10 minutes.';
+      $('otpStepEmail').classList.add('hidden');
+      $('otpStepCode').classList.remove('hidden');
+      $('otpCode').value = '';
+      startResendCountdown();
+      setTimeout(function () { $('otpCode').focus(); }, 50);
+    } catch (e) { $('otpErr').textContent = 'Could not reach the Admin Desk. Please try again.'; }
+    finally { $('otpSendBtn').disabled = false; }
+  };
+  $('otpEmail').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('otpSendBtn').click(); });
+
   $('otpResendBtn').onclick = async function () {
     if (resendLeft > 0) return;
     $('otpErr').textContent = '';
@@ -342,214 +295,59 @@
       $('otpResendBtn').disabled = false;
     }
   };
+
   $('otpBackBtn').onclick = function () {
-    $('otpStepCode').classList.add('hidden'); $('otpStepEmail').classList.remove('hidden'); $('otpErr').textContent = '';
+    $('otpStepCode').classList.add('hidden');
+    $('otpStepEmail').classList.remove('hidden');
+    $('otpErr').textContent = '';
   };
+
+  function afterLogin(token, exp) {
+    saveSession(token, exp);
+    var view = new URLSearchParams(window.location.search).get('view');
+    if (view === 'history') { openHistory(token); return; }
+    window.location.href = '/';
+  }
+
   $('otpVerifyBtn').onclick = async function () {
     $('otpErr').textContent = '';
     var code = $('otpCode').value.replace(/\s/g, '');
     if (!/^\d{6}$/.test(code)) { $('otpErr').textContent = 'Enter the 6-digit code from your email.'; return; }
     $('otpVerifyBtn').disabled = true;
     try {
-      var emailForVerify = otpEmailValue;
-      if (!emailForVerify) { try { emailForVerify = sessionStorage.getItem('svAdminDeskOtpEmail') || ''; } catch (e) {} }
-      if (!emailForVerify) emailForVerify = $('otpEmail').value.trim();
-      var r = await otpPost('/admin/desk/otp/verify', { email: emailForVerify, code: code });
+      var em = savedOtpEmail();
+      var r = await otpPost('/admin/desk/otp/verify', { email: em, code: code });
       if (!r.data.token) {
         if (r.status >= 500) { $('otpErr').textContent = 'Sign-in could not be completed. Please try again.'; return; }
         $('otpErr').textContent = r.status === 429 ? 'Too many tries. Please wait a minute.' : (r.data.message || 'The code is not correct or has expired. Please ask for a new code.');
         return;
       }
       $('otpCode').value = '';
-      saveToken(r.data.token);
-      await enterDesk();
+      afterLogin(r.data.token, r.data.exp);
     } catch (e) { $('otpErr').textContent = 'Could not reach the Admin Desk. Please try again.'; }
     finally { $('otpVerifyBtn').disabled = false; }
   };
   $('otpCode').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('otpVerifyBtn').click(); });
 
-  document.querySelectorAll('.tabs button').forEach(function (b) {
-    b.onclick = function () {
-      document.querySelectorAll('.tabs button').forEach(function (x) { x.classList.toggle('active', x === b); });
-      ['flights', 'courier', 'hotels'].forEach(function (t) { $('tab-' + t).classList.toggle('hidden', t !== b.dataset.tab); });
-    };
-  });
-
-  // ---------- PIN modal ----------
-  var pinResolve = null;
-  var pinFinal = null;
-  function askPin(summaryHtml, finalInfo) {
-    $('pinSummary').innerHTML = summaryHtml;
-    $('pin').value = ''; $('pinErr').textContent = '';
-    $('pinAck').checked = false;
-    pinFinal = finalInfo || null;
-    $('pinDlg').showModal();
-    setTimeout(function () { $('pin').focus(); }, 50);
-    return new Promise(function (resolve) { pinResolve = resolve; });
-  }
-  $('pinCancel').onclick = function () { $('pinDlg').close(); if (pinResolve) pinResolve(null); pinResolve = null; };
-  $('pinDlg').addEventListener('cancel', function () { if (pinResolve) pinResolve(null); pinResolve = null; });
-  $('pinOk').onclick = function () {
-    if (!$('pinAck').checked) { $('pinErr').textContent = 'Please tick the box to confirm you have double-checked the details.'; return; }
-    var p = $('pin').value.trim();
-    if (!/^\d{4}$/.test(p)) { $('pinErr').textContent = 'Enter the 4-digit wallet PIN.'; return; }
-    var info = pinFinal || {};
-    var msg = 'FINAL WARNING: Deduct ' + inr(info.wallet) + ' from your ' + (info.walletName || 'supplier') + ' wallet and issue this booking now? Customer invoice total: ' + inr(info.total) + '. This cannot be undone.';
-    if (!window.confirm(msg)) { $('pinErr').textContent = 'Booking cancelled. Nothing was deducted.'; return; }
-    $('pinDlg').close(); if (pinResolve) pinResolve(p); pinResolve = null;
-  };
-
-  // ---------- Flights ----------
-  var fState = { results: [], chosen: null, quote: null, passengers: null, review: null };
-  $('fTrip').onchange = function () { $('fRetWrap').classList.toggle('hidden', $('fTrip').value !== '2'); };
-  function flatten(x, out) { out = out || []; if (Array.isArray(x)) x.forEach(function (y) { flatten(y, out); }); else if (x && typeof x === 'object') out.push(x); return out; }
-  function segs(r) { return flatten(r && r.Segments); }
-  function hhmm(t) { var m = /T(\d{2}:\d{2})/.exec(String(t || '')); return m ? m[1] : ''; }
-
-  $('fSearchBtn').onclick = async function () {
-    $('fErr').textContent = '';
-    $('fResultsCard').classList.add('hidden'); $('fPaxCard').classList.add('hidden'); $('fReviewCard').classList.add('hidden');
-    var p = { origin: $('fFrom').value.trim().toUpperCase(), dest: $('fTo').value.trim().toUpperCase(), depart: $('fDep').value, returnDate: $('fTrip').value === '2' ? $('fRet').value : '',
-      journeyType: Number($('fTrip').value), cabin: Number($('fCabin').value), adults: Number($('fAdt').value || 1), children: Number($('fChd').value || 0), infants: Number($('fInf').value || 0) };
-    $('fSearchBtn').disabled = true;
+  $('loginBtn').onclick = async function () {
+    $('loginErr').textContent = '';
+    $('loginBtn').disabled = true;
     try {
-      var r = await flightFetch('/search', p);
-      if (!r.data.ok) { $('fErr').textContent = r.data.error || 'Search failed.'; return; }
-      fState.results = flatten(r.data.results).filter(function (x) { return x && x.ResultIndex; });
-      fState.search = p;
-      var rows = '<tr><th>Airline</th><th>Flight</th><th>Departs</th><th>Arrives</th><th>Stops</th><th></th></tr>';
-      fState.results.slice(0, 60).forEach(function (x, i) {
-        var s = segs(x), a = s[0] || {}, z = s[s.length - 1] || {};
-        rows += '<tr class="pick" data-i="' + i + '"><td>' + esc((a.Airline && a.Airline.AirlineName) || x.AirlineCode || '') + '</td><td>' + esc(s.map(function (g) { return ((g.Airline && g.Airline.AirlineCode) || '') + ' ' + ((g.Airline && g.Airline.FlightNumber) || ''); }).join(', ')) + '</td><td>' + esc(hhmm(a.Origin && a.Origin.DepTime)) + '</td><td>' + esc(hhmm(z.Destination && z.Destination.ArrTime)) + '</td><td>' + Math.max(0, s.length - 1) + '</td><td><button class="secondary" data-i="' + i + '">Select</button></td></tr>';
-      });
-      $('fResults').innerHTML = fState.results.length ? rows : '<tr><td>No flights found.</td></tr>';
-      $('fResultsCard').classList.remove('hidden');
-    } catch (e) { $('fErr').textContent = 'Search failed. Please try again.'; }
-    finally { $('fSearchBtn').disabled = false; }
-  };
-  $('fResults').onclick = async function (e) {
-    var b = e.target.closest('[data-i]'); if (!b) return;
-    var x = fState.results[Number(b.dataset.i)];
-    $('fErr').textContent = '';
-    var q = await flightFetch('/fare-quote', { resultIndex: x.ResultIndex });
-    if (!q.data.ok) { $('fErr').textContent = q.data.error || 'This fare could not be confirmed.'; return; }
-    fState.chosen = x; fState.quote = q.data.quote || {};
-    var s = segs(x);
-    $('fChosen').textContent = fState.search.origin + ' → ' + fState.search.dest + ' · ' + fState.search.depart + (fState.search.returnDate ? ' / ' + fState.search.returnDate : '') + ' · ' + s.map(function (g) { return ((g.Airline && g.Airline.AirlineCode) || '') + ' ' + ((g.Airline && g.Airline.FlightNumber) || ''); }).join(', ');
-    var html = '', n = 0;
-    [[1, fState.search.adults, 'Adult'], [2, fState.search.children, 'Child'], [3, fState.search.infants, 'Infant']].forEach(function (g) {
-      for (var k = 0; k < g[1]; k++) {
-        var lead = n === 0;
-        html += '<div class="pax" data-type="' + g[0] + '"><b>Passenger ' + (n + 1) + ' · ' + g[2] + (lead ? ' · lead' : '') + '</b><div class="grid">' +
-          '<div><label>Title</label><select data-f="Title"><option>Mr</option><option>Mrs</option><option>Ms</option><option>Mstr</option><option>Miss</option></select></div>' +
-          '<div><label>First name</label><input data-f="FirstName"></div><div><label>Last name</label><input data-f="LastName"></div>' +
-          '<div><label>Gender</label><select data-f="Gender"><option value="1">Male</option><option value="2">Female</option></select></div>' +
-          '<div><label>Date of birth</label><input data-f="DateOfBirth" type="date"></div>' +
-          (lead ? '<div><label>Email</label><input data-f="Email" type="email"></div><div><label>Mobile</label><input data-f="ContactNo" inputmode="tel"></div><div><label>PAN (if required)</label><input data-f="PAN"></div><div><label>Passport no. (if required)</label><input data-f="PassportNo"></div><div><label>Passport expiry</label><input data-f="PassportExpiry" type="date"></div>' : '') +
-          '</div></div>';
-        n++;
-      }
-    });
-    $('fPax').innerHTML = html;
-    $('fPaxCard').classList.remove('hidden'); $('fReviewCard').classList.add('hidden');
-    $('fPaxCard').scrollIntoView({ behavior: 'smooth' });
-  };
-  function readPax() {
-    var out = [];
-    $('fPax').querySelectorAll('.pax').forEach(function (box, i) {
-      var p = { PaxType: Number(box.dataset.type), IsLeadPax: i === 0, CellCountryCode: '+91', AddressLine1: 'Chennai', City: 'Chennai', CountryCode: 'IN', CountryName: 'India', Nationality: 'IN' };
-      box.querySelectorAll('[data-f]').forEach(function (el) { if (el.value) p[el.dataset.f] = el.value.trim(); });
-      if (p.DateOfBirth) p.DateOfBirth = p.DateOfBirth + 'T00:00:00';
-      out.push(p);
-    });
-    return out;
-  }
-  function flightTotals(rv) {
-    var b = rv.breakdown, d = b.display || {};
-    return '<span>Fare</span><span>' + inr(d.fare) + '</span><span>K3 / GST</span><span>' + inr(d.k3gst) + '</span><span>Fee &amp; Surcharge</span><span>' + inr(d.feeSurcharge) + '</span>' +
-      (b.extras ? '<span>Seat / meal / baggage</span><span>' + inr(b.extras) + '</span>' : '') +
-      '<span>Website fare</span><span>' + inr(b.websiteFare) + '</span>' +
-      '<span>Convenience fee</span><span>' + inr(b.convenienceFee) + '</span>' +
-      '<span class="big">Customer total (charged)</span><span class="big">' + inr(b.payableTotal) + '</span>' +
-      '<span>Taken from TBO wallet (supplier cost only)</span><span>' + inr(rv.wallet_charge) + '</span>';
-  }
-  $('fQuoteBtn').onclick = async function () {
-    $('fPaxErr').textContent = '';
-    fState.passengers = readPax();
-    var r = await flightFetch('/admin-desk/quote', { passengers: fState.passengers });
-    if (!r.data.ok) { $('fPaxErr').textContent = r.data.error === 'admin_login_required' ? 'Please sign in again.' : (r.data.error || 'The price could not be confirmed.'); return; }
-    fState.review = r.data;
-    $('fTotals').innerHTML = flightTotals(r.data);
-    $('fBookErr').textContent = ''; $('fBookOk').textContent = '';
-    $('fReviewCard').classList.remove('hidden');
-    $('fReviewCard').scrollIntoView({ behavior: 'smooth' });
-  };
-  $('fConfirmBtn').onclick = async function () {
-    var rv = fState.review; if (!rv) return;
-    var pin = await askPin(flightTotals(rv), { wallet: rv.wallet_charge, walletName: 'TBO', total: rv.breakdown.payableTotal });
-    if (!pin) return;
-    $('fBookErr').textContent = ''; $('fBookOk').textContent = '';
-    var r = await flightFetch('/admin-desk/confirm', { passengers: fState.passengers, confirm: true, confirm_id: rv.confirm_id, pin: pin, expectedTotal: rv.breakdown.payableTotal });
-    if (!r.data.ok) { $('fBookErr').textContent = r.data.message || r.data.error || 'The booking could not be completed.'; if (r.data.priceChanged) { fState.review = null; } return; }
-    if (r.data.dry_run) { $('fBookOk').textContent = r.data.message; return; }
-    $('fBookOk').textContent = 'Booked. PNR: ' + ((r.data.pnrs || []).join(', ') || r.data.pnr || '') + (r.data.invoice_no ? ' · Invoice ' + r.data.invoice_no : '') + '. The e-ticket and invoice are sent as usual.';
-  };
-
-  // ---------- Courier ----------
-  var cState = { offer: null, payload: null, review: null };
-  $('cRatesBtn').onclick = async function () {
-    $('cErr').textContent = ''; $('cOffers').innerHTML = ''; $('cDetailsCard').classList.add('hidden'); $('cReviewCard').classList.add('hidden');
-    var params = { pickup: $('cFrom').value.trim(), delivery: $('cTo').value.trim(), weight: $('cWt').value, cod: '0', length: $('cL').value, breadth: $('cW').value, height: $('cH').value, declared_value: $('cVal').value };
-    try {
-      var res = await fetch(RATES_API + '/rates?' + new URLSearchParams(params).toString());
+      var res = await fetch(ADMIN_API + '/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: $('pw').value }) });
       var d = await res.json().catch(function () { return {}; });
-      var list = (d && d.couriers) || [];
-      if (!res.ok || !list.length) { $('cErr').textContent = (d && (d.message || d.error)) || 'No courier prices found.'; return; }
-      cState.offers = list;
-      var rows = '<table><tr><th>Courier</th><th>Website price</th><th>Expected delivery</th><th></th></tr>';
-      list.forEach(function (c, i) { rows += '<tr><td>' + esc(c.name || c.courier_name) + '</td><td>' + inr(c.price) + '</td><td>' + esc(c.etd || '') + '</td><td><button class="secondary" data-c="' + i + '">Select</button></td></tr>'; });
-      $('cOffers').innerHTML = rows + '</table>';
-    } catch (e) { $('cErr').textContent = 'Could not get courier prices.'; }
+      if (!res.ok || !d.token) { $('loginErr').textContent = d.error === 'too_many_attempts' ? 'Too many attempts. Please wait 15 minutes.' : 'Wrong password.'; return; }
+      $('pw').value = '';
+      afterLogin(d.token, d.exp);
+    } catch (e) { $('loginErr').textContent = 'Could not reach the Admin Desk.'; }
+    finally { $('loginBtn').disabled = false; }
   };
-  $('cOffers').onclick = function (e) {
-    var b = e.target.closest('[data-c]'); if (!b) return;
-    cState.offer = cState.offers[Number(b.dataset.c)];
-    $('cDetailsCard').classList.remove('hidden');
-    $('cDetailsCard').scrollIntoView({ behavior: 'smooth' });
-  };
-  function courierPayload() {
-    return {
-      sender: { name: $('sName').value.trim(), phone: $('sPhone').value.trim(), email: $('sEmail').value.trim(), address: $('sAddr').value.trim(), city: $('sCity').value.trim(), state: $('sState').value.trim(), pin: $('cFrom').value.trim() },
-      receiver: { name: $('rName').value.trim(), phone: $('rPhone').value.trim(), address: $('rAddr').value.trim(), city: $('rCity').value.trim(), state: $('rState').value.trim(), pin: $('cTo').value.trim() },
-      parcel: { weight: Number($('cWt').value), length: Number($('cL').value), width: Number($('cW').value), height: Number($('cH').value), declared_value: Number($('cVal').value), contents: $('cContents').value.trim() },
-      country: 'IN', courier_id: cState.offer && (cState.offer.id != null ? cState.offer.id : cState.offer.courier_id), courier_name: cState.offer && (cState.offer.name || cState.offer.courier_name),
-      agree_terms: $('cTerms').checked, label_consent: $('cTerms').checked
-    };
-  }
-  function courierTotals(rv) {
-    return '<span>Courier</span><span>' + esc(rv.courier_name) + '</span><span class="big">Website price (charged)</span><span class="big">' + inr(rv.website_fare) + '</span><span>Taken from Shiprocket wallet (supplier cost)</span><span>' + inr(rv.wallet_charge) + '</span>';
-  }
-  $('cQuoteBtn').onclick = async function () {
-    $('cQuoteErr').textContent = '';
-    cState.payload = courierPayload();
-    var r = await adminFetch('/admin/wallet/courier/quote', cState.payload);
-    if (r.status !== 200 || !r.data.ok) { $('cQuoteErr').textContent = r.data.message || r.data.error || 'The price could not be confirmed.'; return; }
-    cState.review = r.data;
-    $('cTotals').innerHTML = courierTotals(r.data);
-    $('cBookErr').textContent = ''; $('cBookOk').textContent = '';
-    $('cReviewCard').classList.remove('hidden');
-  };
-  $('cConfirmBtn').onclick = async function () {
-    var rv = cState.review; if (!rv) return;
-    var pin = await askPin(courierTotals(rv), { wallet: rv.wallet_charge, walletName: 'Shiprocket', total: rv.website_fare });
-    if (!pin) return;
-    var r = await adminFetch('/admin/wallet/courier/confirm', { confirm: true, confirm_id: rv.confirm_id, pin: pin, expectedTotal: rv.website_fare });
-    if (r.status !== 200 || !r.data.ok) { $('cBookErr').textContent = r.data.message || r.data.error || 'The booking could not be completed.'; return; }
-    if (r.data.dry_run) { $('cBookOk').textContent = r.data.message; return; }
-    $('cBookOk').textContent = 'Booked. Ref ' + r.data.ref + (r.data.awb ? ' · AWB ' + r.data.awb : '') + (r.data.invoice_no ? ' · Invoice ' + r.data.invoice_no : '') + '.';
-  };
+  $('pw').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('loginBtn').click(); });
 
-  if (token) enterDesk().catch(function () { showDesk(false); });
+  // On load: if already signed in, open Wallet History view
+  var existing = readSession();
+  if (existing && existing.token) {
+    openHistory(existing.token);
+  }
 })();
 </script>
 </body>

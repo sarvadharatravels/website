@@ -3233,8 +3233,29 @@
     state.gateway = "razorpay";
     state.payMethod = "razorpay";
     state.payQuote = null;
+    state.deskQuote = null;
     panel.innerHTML = '<p class="lead">Confirming the latest fare with the airline…</p>';
     showLoading(isGroup() ? "Checking seats and fares for your whole group…" : "Confirming your fare…", "pay");
+    const desk = (window.SVDesk && window.SVDesk.ready) ? await window.SVDesk.ready : { active: false, token: "" };
+    if (desk && desk.active && desk.token) {
+      let dq;
+      try { dq = await api("/admin-desk/quote", Object.assign(payPayload(), { adminToken: desk.token })); } catch (err) { dq = { ok: false, error: err.message }; }
+      hideLoading();
+      if (!dq.ok) { panel.innerHTML = ""; $("payErr").textContent = dq.error === "admin_login_required" ? "Your Admin Wallet session has expired. Please sign in again at /admin-desk/." : (dq.error || "We could not confirm the fare. Please go back and try again."); return; }
+      const b = dq.breakdown;
+      state.deskQuote = dq;
+      state.payQuote = b;
+      const ch = { total: b.websiteFare, display: b.display, fare: b.airFare, extras: b.extras };
+      panel.innerHTML = '<div class="pay-step">' +
+        (b.timeChanged ? '<p class="form-err">The airline has changed the flight timings. Please check them before booking.</p>' : "") +
+        chargesHtml(ch, { service: serviceText(), payPage: true, convenienceFee: b.convenienceFee }) +
+        '<p class="pay-secure" role="note" style="border-color:#c9a24d;background:#fff8eb;color:#5a1422"><strong>Admin Wallet Mode (No Razorpay):</strong> Customer invoice &amp; e-ticket total is <strong>' + inr(b.payableTotal) + '</strong>. Supplier deduction from TBO wallet: <strong>' + inr(dq.wallet_charge) + '</strong>.</p>' +
+        '<button type="button" class="pay-btn cta" id="rzpPayBtn">Book from TBO Wallet (No Razorpay) · ' + inr(b.payableTotal) + '</button>' +
+        '<p class="pay-status" id="payStatus" role="status"></p>' +
+        '</div><div id="payCare"></div>';
+      $("rzpPayBtn").addEventListener("click", startAdminWalletFlightBook);
+      return;
+    }
     let q;
     try { q = await api("/pay/quote", payPayload()); } catch (err) { q = { ok: false, error: err.message }; }
     hideLoading();
@@ -3373,6 +3394,95 @@
       if (btn) btn.disabled = !!state.qrPending;
     }
   }
+
+  async function startAdminWalletFlightBook() {
+    if (!state.termsAccepted) { $("payErr").textContent = "Please review and agree to the Terms & Conditions first."; return; }
+    if (state.payBusy) { $("payErr").textContent = "A booking is already in progress. Please do not click again."; return; }
+    const desk = (window.SVDesk && window.SVDesk.ready) ? await window.SVDesk.ready : { active: false, token: "" };
+    if (!desk || !desk.active || !desk.token) { $("payErr").textContent = "Admin Wallet session expired. Please sign in again."; return; }
+    const dq = state.deskQuote;
+    if (!dq || !dq.breakdown) { await renderPay(); return; }
+    const b = dq.breakdown, d = b.display || {};
+    const rows = [
+      { label: "Fare", value: inr(d.fare) },
+      { label: "K3 / GST", value: inr(d.k3gst) },
+      { label: "Fee & Surcharge", value: inr(d.feeSurcharge) },
+    ];
+    if (b.extras) rows.push({ label: "Seat / meal / baggage", value: inr(b.extras) });
+    rows.push({ label: "Website fare", value: inr(b.websiteFare) });
+    rows.push({ label: "Convenience fee", value: inr(b.convenienceFee) });
+    rows.push({ label: "Customer invoice / e-ticket total", value: inr(b.payableTotal), bold: true });
+    rows.push({ label: "Taken from TBO wallet (supplier cost)", value: inr(dq.wallet_charge) });
+    const conf = await window.SVDesk.confirmWalletBooking({
+      serviceLabel: "Flight Ticket",
+      walletName: "TBO",
+      customerTotal: b.payableTotal,
+      walletCost: dq.wallet_charge,
+      summaryRows: rows,
+    });
+    if (!conf || !conf.confirmed) return;
+    $("payErr").textContent = "";
+    const btn = $("rzpPayBtn");
+    if (btn) btn.disabled = true;
+    state.payBusy = true;
+    const isLcc = !!(state.flags.isLcc || state.quote?.IsLCC);
+    showLoading(isGroup() ? "Booking your group from TBO wallet…" : "Issuing your ticket from TBO wallet…", "book");
+    try {
+      const res = await api("/admin-desk/confirm", Object.assign(payPayload(), {
+        adminToken: desk.token,
+        confirm: true,
+        confirm_id: dq.confirm_id,
+        pin: conf.pin,
+        expectedTotal: b.payableTotal,
+        resultIndex: state.quote?.ResultIndex || state.chosen?.ResultIndex,
+        fares: fareMap(),
+        quoteResult: state.quote,
+        isLcc,
+        airline: airlineOf(state.quote || state.chosen || {}),
+      }));
+      hideLoading();
+      if (!res.ok) {
+        if (res.priceChanged) { $("payErr").textContent = res.error || "The airline updated the price."; await renderPay(); return; }
+        const msg = res.message || res.error || "The booking could not be completed.";
+        $("payErr").textContent = res.attempts_left != null ? msg + " (" + res.attempts_left + " attempts left)" : msg;
+        return;
+      }
+      if (res.dry_run) { $("payStatus").textContent = res.message || "Dry run completed."; return; }
+      state.paidAmount = res.paid;
+      state.payMethod = "wallet";
+      if (res.group && !res.nothingBooked) {
+        state.group = res;
+        state.isLcc = isLcc;
+        if (res.ok || (res.pnrs || []).length) await sendDeskSpecialRequests(res.pnrs || (res.parts || []).map((p) => p.pnr));
+        renderPass();
+        showStep("confirm");
+        if (res.ok) { $("boardPass")?.classList.add("is-reveal"); celebrate(); }
+        sarathiSay(res.ok ? "Your group is booked from TBO wallet. PNRs: " + res.pnrs.join(", ") + "." : res.error);
+        return;
+      }
+      state.ticketed = res.ticketed;
+      state.booking = res.booking || res.raw;
+      state.pnr = res.pnr;
+      state.bookingId = res.bookingId;
+      state.ssrDenied = !!res.ssrDenied;
+      state.ssrMessage = res.ssrMessage || "";
+      state.isLcc = isLcc;
+      await sendDeskSpecialRequests([state.pnr]);
+      renderPass();
+      showStep("confirm");
+      $("boardPass")?.classList.add("is-reveal");
+      if (state.ticketed === true) celebrate();
+      if (state.pnr && state.bookingId) $("detailsBtn").click();
+      sarathiSay(state.ticketed === true ? ("Your ticket is issued! PNR " + (res.pnr || "pending") + " and Booking ID " + (res.bookingId || "pending") + ".") : ("Your booking is recorded (PNR " + (res.pnr || "pending") + ")."));
+    } catch (err) {
+      hideLoading();
+      $("payErr").textContent = err.message || "The wallet booking could not be completed.";
+    } finally {
+      state.payBusy = false;
+      if (btn) btn.disabled = false;
+    }
+  }
+
   function loadRazorpay() {
     if (window.Razorpay) return Promise.resolve();
     return new Promise((res, rej) => { const sc = document.createElement("script"); sc.src = "https://checkout.razorpay.com/v1/checkout.js"; sc.onload = res; sc.onerror = () => rej(new Error("The payment window could not load. Please check your connection.")); document.head.appendChild(sc); });
