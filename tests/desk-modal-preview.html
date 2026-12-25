@@ -1,0 +1,5 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Desk modal preview</title>
+<script>localStorage.setItem('sv_admin_desk_session', JSON.stringify({token:'t'.repeat(40),exp:Date.now()+3600e3}));</script>
+<script>window.fetch=function(){return Promise.resolve(new Response(JSON.stringify({ok:true,live:true}),{headers:{'content-type':'application/json'}}));};</script>
+<script src="../assets/admin-desk-mode.js?v=2"></script></head>
+<body style="margin:0;background:#faf7f0;font-family:Segoe UI,Arial"><div style="padding:40px;color:#62574e">Flights page (preview background)</div></body></html>
