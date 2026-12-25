@@ -24,6 +24,7 @@
   <link rel="stylesheet" href="assets/tbo-uat/airport-lounge.css?v=1" />
   <link rel="stylesheet" href="assets/tbo-uat/flight-atelier.css?v=1" />
   <link rel="stylesheet" href="assets/tbo-uat/journey-lens.css?v=2" />
+  <link rel="stylesheet" href="assets/tbo-uat/sarathi-copilot.css?v=1" />
   <link rel="preload" as="style" href="assets/tbo-uat/airport-lounge-art.css?v=1" onload="this.onload=null;this.rel='stylesheet'" />
   <noscript><link rel="stylesheet" href="assets/tbo-uat/airport-lounge-art.css?v=1" /></noscript>
 </head>
@@ -346,7 +347,7 @@
 
   <aside class="sarathi" id="sarathi">
     <button type="button" class="sx-tuck" id="sxTuck" aria-label="Minimise Sarathi">–</button>
-    <button type="button" class="sx-orb" id="sxToggle" aria-expanded="false" aria-controls="sxPanel" title="Sarathi, your journey guide">
+    <button type="button" class="sx-orb" id="sxToggle" aria-expanded="false" aria-controls="sxPanel" title="Sarathi, your travel copilot">
       <span class="sx-face" aria-hidden="true">
         <img class="face-glad" src="3d/sarathi/pilot-s.jpg?v=s1" alt="" width="62" height="62" />
         <img class="face-blink" src="3d/sarathi/pilot-blink-s.jpg?v=s1" alt="" />
@@ -356,21 +357,21 @@
       <span class="visually-hidden">Open Sarathi</span>
     </button>
     <div class="sx-panel" id="sxPanel" hidden>
-      <header>
-        <img class="sx-mini" src="3d/sarathi/pilot-s.jpg?v=s1" alt="" width="36" height="36" />
-        <strong>Sarathi</strong>
-        <span>your journey guide</span>
+      <header class="sc-header">
+        <img class="sx-mini" src="3d/sarathi/pilot-s.jpg?v=s1" alt="" width="44" height="44" />
+        <div class="sc-identity"><strong>Sarathi</strong><span>Personal travel copilot</span></div>
         <button type="button" class="sx-x" id="sxClose" aria-label="Close Sarathi">×</button>
       </header>
-      <div class="sx-log" id="sxLog" aria-live="polite"></div>
-      <div class="sx-asks">
-        <button type="button" data-sx="search">How to search</button>
-        <button type="button" data-sx="airlines">Airlines</button>
-        <button type="button" data-sx="return">Return trip</button>
-        <button type="button" data-sx="manage">Manage booking</button>
-        <button type="button" data-sx="fare">Seats and meals</button>
-        <button type="button" data-sx="contact">Contact the desk</button>
-      </div>
+      <div class="sc-context"><div><span class="sc-mode" id="scMode">Smart guide · on-device</span><strong id="scContext">Plan your journey</strong></div><label class="sc-language"><span class="visually-hidden">Assistant language</span><select id="scLang" aria-label="Assistant language"><option value="en">English</option><option value="ta">தமிழ்</option><option value="hi">हिन्दी</option></select></label></div>
+      <div id="sxLog" hidden aria-hidden="true"></div>
+      <div class="sc-log" id="scLog" role="log" aria-label="Sarathi messages" aria-live="polite" aria-relevant="additions text"></div>
+      <div class="sc-suggestions" id="scSuggestions" aria-label="Suggested questions"></div>
+      <form class="sc-composer" id="scForm" autocomplete="off">
+        <label for="scInput" class="visually-hidden">Ask Sarathi a travel question</label>
+        <input type="text" id="scInput" placeholder="Ask me about flights, fares, tickets…" maxlength="320" required autocomplete="off" />
+        <button type="submit" id="scSend" aria-label="Send question"><span aria-hidden="true">↑</span></button>
+      </form>
+      <div class="sc-foot"><span id="scNotice">Don't share card details, passwords or passenger IDs.</span><button type="button" id="scReset">Clear chat</button></div>
     </div>
   </aside>
 
@@ -388,6 +389,7 @@
   <script src="assets/tbo-uat/airport-lounge.js?v=mob1" defer></script>
   <script src="assets/tbo-uat/flight-atelier.js?v=1" defer></script>
   <script src="assets/tbo-uat/journey-lens.js?v=2" defer></script>
+  <script src="assets/tbo-uat/sarathi-copilot.js?v=1" defer></script>
   <script src="assets/sv-insights.js?v=1128p"></script>
   <script>
   (function () {
@@ -411,3 +413,4 @@
   </script>
 </body>
 </html>
+
