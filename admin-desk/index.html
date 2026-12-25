@@ -60,9 +60,11 @@
       </div>
       <div id="otpStepCode" class="hidden">
         <p id="otpSentMsg" class="muted"></p>
+        <p class="muted">Each code stays valid for 10 minutes. If more than one code arrives, you can use any code from the last 10 minutes. Please check Spam or Promotions if you do not see it.</p>
         <label for="otpCode">6-digit code from your email</label>
         <input id="otpCode" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" style="letter-spacing:6px;font-size:20px">
-        <div class="row-actions"><button id="otpBackBtn" class="secondary">Use a different email</button><button id="otpVerifyBtn">Sign in</button></div>
+        <div class="row-actions"><button id="otpBackBtn" class="secondary">Use a different email</button><button id="otpResendBtn" class="secondary">Resend OTP</button><button id="otpVerifyBtn">Sign in</button></div>
+        <p id="otpResendMsg" class="muted" style="margin-top:8px"></p>
       </div>
       <div id="otpErr" class="err"></div>
       <p style="margin-top:16px"><a href="#" id="showPwLink" class="muted">Use admin password instead</a></p>
@@ -280,15 +282,64 @@
     try {
       var r = await otpPost('/admin/desk/otp/request', { email: em });
       otpEmailValue = em;
+      try { sessionStorage.setItem('svAdminDeskOtpEmail', em); } catch (e) {}
       $('otpSentMsg').textContent = r.data.message || 'If this email is registered for the Admin Desk, a 6-digit code has been sent. It is valid for 10 minutes.';
       $('otpStepEmail').classList.add('hidden');
       $('otpStepCode').classList.remove('hidden');
       $('otpCode').value = '';
+      startResendCountdown();
       setTimeout(function () { $('otpCode').focus(); }, 50);
     } catch (e) { $('otpErr').textContent = 'Could not reach the Admin Desk. Please try again.'; }
     finally { $('otpSendBtn').disabled = false; }
   };
   $('otpEmail').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('otpSendBtn').click(); });
+  var resendTimer = null;
+  var resendLeft = 0;
+  function savedOtpEmail() {
+    var em = otpEmailValue;
+    if (!em) { try { em = sessionStorage.getItem('svAdminDeskOtpEmail') || ''; } catch (e) {} }
+    if (!em) em = $('otpEmail').value.trim();
+    return em;
+  }
+  function paintResend() {
+    var btn = $('otpResendBtn');
+    if (resendLeft > 0) {
+      btn.disabled = true;
+      btn.textContent = 'Resend OTP (' + resendLeft + 's)';
+      $('otpResendMsg').textContent = 'You can resend the code in ' + resendLeft + ' seconds.';
+    } else {
+      btn.disabled = false;
+      btn.textContent = 'Resend OTP';
+      $('otpResendMsg').textContent = '';
+    }
+  }
+  function startResendCountdown() {
+    resendLeft = 45;
+    if (resendTimer) clearInterval(resendTimer);
+    paintResend();
+    resendTimer = setInterval(function () {
+      resendLeft -= 1;
+      if (resendLeft <= 0) { resendLeft = 0; clearInterval(resendTimer); resendTimer = null; }
+      paintResend();
+    }, 1000);
+  }
+  $('otpResendBtn').onclick = async function () {
+    if (resendLeft > 0) return;
+    $('otpErr').textContent = '';
+    var em = savedOtpEmail();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) { $('otpErr').textContent = 'Please enter your email address again.'; return; }
+    $('otpResendBtn').disabled = true;
+    try {
+      var r = await otpPost('/admin/desk/otp/request', { email: em });
+      otpEmailValue = em;
+      try { sessionStorage.setItem('svAdminDeskOtpEmail', em); } catch (e) {}
+      $('otpSentMsg').textContent = (r.data && r.data.message) || 'If this email is registered for the Admin Desk, a 6-digit code has been sent. It is valid for 10 minutes.';
+      startResendCountdown();
+    } catch (e) {
+      $('otpErr').textContent = 'Could not reach the Admin Desk. Please try again.';
+      $('otpResendBtn').disabled = false;
+    }
+  };
   $('otpBackBtn').onclick = function () {
     $('otpStepCode').classList.add('hidden'); $('otpStepEmail').classList.remove('hidden'); $('otpErr').textContent = '';
   };
@@ -298,8 +349,15 @@
     if (!/^\d{6}$/.test(code)) { $('otpErr').textContent = 'Enter the 6-digit code from your email.'; return; }
     $('otpVerifyBtn').disabled = true;
     try {
-      var r = await otpPost('/admin/desk/otp/verify', { email: otpEmailValue, code: code });
-      if (!r.data.token) { $('otpErr').textContent = r.status === 429 ? 'Too many tries. Please wait a minute.' : (r.data.message || 'The code is not correct or has expired. Please ask for a new code.'); return; }
+      var emailForVerify = otpEmailValue;
+      if (!emailForVerify) { try { emailForVerify = sessionStorage.getItem('svAdminDeskOtpEmail') || ''; } catch (e) {} }
+      if (!emailForVerify) emailForVerify = $('otpEmail').value.trim();
+      var r = await otpPost('/admin/desk/otp/verify', { email: emailForVerify, code: code });
+      if (!r.data.token) {
+        if (r.status >= 500) { $('otpErr').textContent = 'Sign-in could not be completed. Please try again.'; return; }
+        $('otpErr').textContent = r.status === 429 ? 'Too many tries. Please wait a minute.' : (r.data.message || 'The code is not correct or has expired. Please ask for a new code.');
+        return;
+      }
       $('otpCode').value = '';
       saveToken(r.data.token);
       await enterDesk();
