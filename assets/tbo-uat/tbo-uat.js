@@ -858,11 +858,18 @@
   }
 
   /* ---------- airline logo, grouping of fare types, flight card ---------- */
+  // Airline logos kept on our own site as data URIs (assets/airlines/logos.js), so print / PDF never shows a missing logo.
+  function localAirlineLogo(code) {
+    const c = String(code || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 2);
+    const m = window.SV_AIRLINE_LOGOS || {};
+    return m[c] || "";
+  }
   function alogo(code, cls, name) {
     const c = String(code || "").toUpperCase().slice(0, 3);
     if (name !== undefined) { // ticket: load now (not lazily) so it is there when printed; airline name stays as text
       const alt = esc(((name || "") + " " + c.slice(0, 2)).trim() + " logo");
-      return `<span class="alogo ${cls || ""}"><b>${esc(c.slice(0, 2))}</b><img class="ticket-logo" loading="eager" width="36" height="36" src="${logo(c)}" alt="${alt}" onerror="this.remove()" /></span>`;
+      const local = localAirlineLogo(c);
+      return `<span class="alogo ${cls || ""}${local ? " has-local" : ""}"><b>${esc(c.slice(0, 2))}</b><img class="ticket-logo" loading="eager" width="36" height="36" src="${local || logo(c)}" alt="${alt}" onerror="this.remove()" /></span>`;
     }
     return `<span class="alogo ${cls || ""}"><b>${esc(c.slice(0, 2))}</b><img loading="lazy" decoding="async" src="${logo(c)}" alt="" onerror="this.remove()" /></span>`;
   }
@@ -2597,7 +2604,9 @@
       await Promise.all(imgs.filter((i) => i.isConnected && i.complete && i.naturalWidth && i.decode).map((i) => i.decode().catch(() => {})));
     } catch (_) {}
     if (btn) btn.disabled = false;
-    window.print();
+    const rp = !!window.SV_TICKET_REPRINT_PAGE;
+    if (rp) document.body.classList.add("sv-reprinting");
+    try { window.print(); } finally { if (rp) setTimeout(() => document.body.classList.remove("sv-reprinting"), 500); }
   }
   /* ---------- E-ticket (screen, print and PDF use this one layout; design: approved A4 sample) ---------- */
   const TICKET_LOGO = EMBLEM.replace(/tbo-uat\/emblem\.png.*$/, "img/logo-ticket.png");
@@ -2647,12 +2656,48 @@
     const f = legLabel === "Return" ? (state.returnQuote || {}) : (state.quote || state.chosen || {});
     let parsed = null;
     try {
-      const fr = legLabel === "Return" ? state.returnFareRules : state.fareRules;
+      const fr = (legLabel === "Return" || state.renderingReturnLeg) ? state.returnFareRules : state.fareRules;
       if (fr) { parsed = []; fmReadRuleTables(fr, parsed); if (!parsed.length) parsed = null; }
     } catch (e) { parsed = null; }
-    return '<section class="et-sec et-rules"><h4>' + title + '</h4><p><b>Cancellation:</b> ' + esc(fmCancelText(f, parsed)) + '</p><p><b>Date change:</b> ' + esc(fmChangeText(f, parsed, [])) + '</p>' + note + '</section>';
+    let cText = fmCancelText(f, parsed), dText = fmChangeText(f, parsed, []);
+    if (state.savedTicketView) {
+      const missing = "Fare rules were not saved with this booking. Please check with our desk before you change or cancel.";
+      if (/didn't send this fee|not listed on this fare/i.test(cText)) cText = missing;
+      if (/didn't send this fee/i.test(dText)) dText = missing;
+    }
+    return '<section class="et-sec et-rules"><h4>' + title + '</h4><p><b>Cancellation:</b> ' + esc(cText) + '</p><p><b>Date change:</b> ' + esc(dText) + '</p>' + note + '</section>';
   }
 
+
+  function prettyFareFamily(n) {
+    n = String(n || "").split("#")[0].replace(/[._]+/g, " ").trim();
+    if (!n || /^(publish|published|retail|fare|standard)$/i.test(n)) return "";
+    if (/^regular( fare)?$/i.test(n)) return "Regular Fare";
+    if (!/fare$/i.test(n)) n += " Fare";
+    return n.replace(/\b\w/g, (c) => c.toUpperCase());
+  }
+  function fareFamilyFromItin(itin) {
+    if (!itin) return "";
+    const fc = itin.FareClassification;
+    let n = typeof fc === "string" ? fc.split("#")[0] : (fc && fc.Type) || "";
+    const sg = iterSegs(itin.Segments)[0] || {};
+    if (!n && sg.FareClassification) n = typeof sg.FareClassification === "string" ? sg.FareClassification : (sg.FareClassification.Type || "");
+    if (!n && sg.SupplierFareClass) n = sg.SupplierFareClass;
+    const all = [n, itin.ResultFareType, itin.AirlineRemark, sg.SupplierFareClass].filter(Boolean).join(" ");
+    if (/corporate|\bcorp\b/i.test(all) && !/corporate/i.test(n)) n = "Corporate";
+    else if (/\bsme\b/i.test(all) && !/sme/i.test(n)) n = "SME";
+    return String(n || "").trim();
+  }
+  // "Economy / Corporate Fare" etc. Uses the priced fare first, then the saved fare family, then the airline booking details.
+  function ticketClassLabel(q, itin, saved) {
+    const cabin = CABIN_NAME[cabinOf(q && q.Segments ? q : (itin || q || {}))] || "Economy";
+    let fam = "";
+    try { if (q && (q.FareClassification || q.Segments || q.ResultFareType)) { const n = resFareName(q); if (n && n !== "Standard") fam = n; if (!fam && /corporate/i.test(String(q.ResultFareType || ""))) fam = "Corporate"; } } catch (e) {}
+    if (!fam && saved) fam = saved;
+    if (!fam) fam = fareFamilyFromItin(itin);
+    fam = prettyFareFamily(fam);
+    return fam ? cabin + " / " + fam : cabin;
+  }
   function renderPass() {
     $("printTicket").hidden = true;
     if ($("downloadTicket")) $("downloadTicket").hidden = true;
@@ -2669,7 +2714,7 @@
     const NS = "Not supplied";
     const v = (x) => esc(x || NS);
     const q = state.quote || state.chosen || {};
-    const cls = [CABIN_NAME[cabinOf(q)] || "", resFareName(q) !== "Standard" ? resFareName(q) : ""].filter(Boolean).join(" / ");
+    const cls = ticketClassLabel(q, itin, state.renderingReturnLeg ? state.savedReturnFareFamily : state.savedFareFamily);
     const issuedOn = itin.InvoiceCreatedOn || pax.map((p) => p?.Ticket?.IssueDate).find(Boolean) || "";
     // Route banner: one per direction (onward / return)
     const trips = {};
@@ -2733,7 +2778,7 @@
       const rt = (state.splitBookings || []).find((x) => x.leg === "Return") || {};
       try {
         state.booking = keep.rb; state.pnr = rt.pnr || ""; state.bookingId = rt.bookingId || "";
-        state.quote = state.returnQuote || state.quote; state.chosen = state.returnChosen || state.chosen; state.bookedRules = null; state.returnBooking = null; state.returnMissing = false; state.renderingReturnLeg = true;
+        state.quote = state.returnQuote || state.quote; state.chosen = state.returnChosen || state.chosen; state.bookedRules = (state.savedReturnRules && state.savedReturnRules.length) ? state.savedReturnRules : null; state.returnBooking = null; state.returnMissing = false; state.renderingReturnLeg = true;
         renderPass();
         const retHtml = $("boardPass").innerHTML;
         $("boardPass").innerHTML = '<p class="eyebrow" style="margin:0 0 6px">Onward ticket</p>' + onwardHtml + '<p class="eyebrow" style="margin:18px 0 6px">Return ticket (second ticket)</p>' + retHtml;
@@ -4695,6 +4740,7 @@
   }
 
   async function boot() {
+    if (window.SV_TICKET_REPRINT_PAGE) return; // Manage booking page: only the e-ticket renderer is used.
     bind();
     startKeepAlive();
     showStep("search");
@@ -4704,6 +4750,7 @@
     sarathiFor("search");
     // Keep Sign out hidden while the desk is temporarily open without login.
     $("logoutBtn").hidden = true;
+    try { await openReprintFromHistory(); } catch (e) {}
   }
   // LOCAL PREVIEW ONLY: hooks for the demo/screenshot script (preview-demo.js).
   window.__svDisplay = (ch) => displayOf(ch);
@@ -4947,6 +4994,101 @@
   });
   window.addEventListener("sv-desk-ready", () => setTimeout(paintSharePanels, 0));
 
-  window.__svPreview = { state, splitGroup, charges, feeRule, renderPay, renderReview, renderPass, showStep, showLoading, hideLoading, paxTemplate };
+
+  /* ---------- Saved e-ticket reprint (Manage booking, Admin Booking History, offline) ---------- */
+  function quoteFromSavedLeg(leg, cabin) {
+    const it = leg.itinerary || {};
+    const fam = leg.fareFamily || fareFamilyFromItin(it);
+    return { Segments: it.Segments || [], FareClassification: fam ? { Type: fam } : it.FareClassification, ResultFareType: it.ResultFareType || "",
+      AirlineRemark: it.AirlineRemark || "", IsRefundable: it.NonRefundable === undefined ? undefined : !it.NonRefundable, cabinHint: cabin || "" };
+  }
+  function applySavedTickets(t) {
+    const legs = (t && Array.isArray(t.legs)) ? t.legs.filter((l) => l && l.itinerary) : [];
+    if (!legs.length) return false;
+    const onward = legs.find((l) => l.leg !== "Return") || legs[0];
+    const ret = legs.find((l) => l !== onward && l.leg === "Return") || null;
+    state.group = null;
+    state.savedTicketView = true;
+    state.booking = onward.itinerary; state.pnr = onward.pnr || onward.itinerary.PNR || ""; state.bookingId = onward.bookingId || onward.itinerary.BookingId || "";
+    state.ticketed = true;
+    state.paidAmount = t.paid != null ? Number(t.paid) : null;
+    state.payQuote = { display: t.display || {}, total: t.bookedAmount };
+    state.payMethod = t.wallet ? "wallet" : (state.paidAmount != null ? "razorpay" : "");
+    state.quote = quoteFromSavedLeg(onward, t.cabin); state.chosen = state.quote;
+    state.savedFareFamily = onward.fareFamily || "";
+    state.bookedRules = Array.isArray(onward.rules) && onward.rules.length ? onward.rules : null;
+    state.fareRules = onward.ruleDoc || null;
+    state.returnBooking = ret ? ret.itinerary : null;
+    state.returnPnr = ret ? ret.pnr : "";
+    state.savedReturnFareFamily = ret ? (ret.fareFamily || "") : "";
+    state.savedReturnRules = ret && Array.isArray(ret.rules) ? ret.rules : null;
+    state.returnQuote = ret ? quoteFromSavedLeg(ret, t.cabin) : null; state.returnChosen = state.returnQuote;
+    state.returnFareRules = ret ? (ret.ruleDoc || null) : null;
+    state.returnMissing = !!t.returnMissing;
+    state.splitBookings = null; state.gst = null;
+    const gp = onward.itinerary && (onward.itinerary.Passenger || []).find((x) => x && x.GSTNumber);
+    if (gp) state.gst = { GSTNumber: gp.GSTNumber, GSTCompanyName: gp.GSTCompanyName || "", GSTCompanyAddress: gp.GSTCompanyAddress || "" };
+    renderPass();
+    return true;
+  }
+  function reprintButtonsHtml(admin) {
+    const b = (id, label, cls) => '<button type="button" class="' + cls + '" data-reprint="' + id + '">' + label + '</button>';
+    return admin
+      ? b("pf", "Print with fare", "cta") + b("pn", "Print without fare", "ghost") + b("df", "Download with fare", "cta") + b("dn", "Download without fare", "ghost")
+      : b("p", "Print ticket", "ghost") + b("d", "Download PDF", "cta");
+  }
+  // Renders the saved e-ticket into box (an element that contains #boardPass and a button row .sv-reprint-btns).
+  async function renderSavedTicketInto(box, tickets, opts) {
+    opts = opts || {};
+    const admin = !!opts.admin;
+    box.innerHTML = '<div class="pass" id="boardPass"></div><div class="sv-reprint-btns mb-btns no-print">' + reprintButtonsHtml(admin) + '</div><p class="form-err sv-reprint-err" aria-live="polite"></p>';
+    if (!applySavedTickets(tickets)) { box.innerHTML = '<p class="form-err">The saved e-ticket is not available for this booking.</p>'; return false; }
+    if (opts.hideFare && !admin) setFareHidden(true);
+    box.querySelectorAll("[data-reprint]").forEach((btn) => btn.addEventListener("click", async () => {
+      const k = btn.dataset.reprint;
+      const hide = k === "pn" || k === "dn";
+      const pdf = k === "df" || k === "dn" || k === "d";
+      setFareHidden(hide);
+      try { if (pdf) await downloadTicketPdf(); else await printTicketWhenReady(); }
+      catch (e) { const er = box.querySelector(".sv-reprint-err"); if (er) er.textContent = "The PDF could not be prepared just now. Please use Print instead."; }
+      finally { setTimeout(() => setFareHidden(!!opts.hideFare && !admin), pdf ? 0 : 800); }
+    }));
+    return true;
+  }
+  window.SVSavedTicket = { render: renderSavedTicketInto, apply: applySavedTickets };
+  // flights.html?reprint=<order id> : Admin Booking History opens a saved wallet booking e-ticket here (Admin Desk sign-in required).
+  async function openReprintFromHistory() {
+    let orderId = "";
+    try { orderId = new URLSearchParams(location.search).get("reprint") || ""; } catch (e) {}
+    if (!orderId) return;
+    const desk = (window.SVDesk && window.SVDesk.ready) ? await window.SVDesk.ready : { active: false, token: "" };
+    const step = $("step-confirm");
+    if (!step) return;
+    showStep("confirm");
+    document.body.classList.add("sv-reprint-view");
+    const note = $("confirmErr");
+    if (!desk || !desk.active || !desk.token) {
+      $("confirmTitle").textContent = "Saved e-ticket";
+      if (note) note.innerHTML = 'Please <a href="admin-desk/">sign in to the Admin Desk</a> to open saved tickets from Booking History.';
+      return;
+    }
+    $("confirmTitle").textContent = "Saved e-ticket";
+    $("sarathiFarewell").hidden = true;
+    if (note) note.textContent = "Loading the saved e-ticket…";
+    let res = {};
+    try {
+      const r = await fetch(API + "/admin-desk/ticket", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json", "x-admin-desk": desk.token }, body: JSON.stringify({ order_id: orderId }) });
+      res = await r.json().catch(() => ({}));
+    } catch (e) { res = {}; }
+    if (!res || !res.ok || !res.tickets) { if (note) note.textContent = (res && (res.error || res.message)) || "The saved e-ticket could not be opened just now."; return; }
+    if (note) note.textContent = "";
+    const holder = document.createElement("div");
+    holder.id = "reprintHolder";
+    $("boardPass").replaceWith(holder);
+    await renderSavedTicketInto(holder, res.tickets, { admin: true });
+    $("releaseBtn").hidden = true;
+  }
+
+  window.__svPreview = { applySavedTickets, state, splitGroup, charges, feeRule, renderPay, renderReview, renderPass, showStep, showLoading, hideLoading, paxTemplate };
   boot();
 })();

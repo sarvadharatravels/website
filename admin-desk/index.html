@@ -112,7 +112,7 @@
       <div style="overflow-x:auto">
         <table id="histTbl">
           <thead>
-            <tr><th>Date (IST)</th><th>Service</th><th>Reference / PNR / AWB</th><th>Customer Total</th><th>Wallet Cost</th><th>Status</th></tr>
+            <tr><th>Date (IST)</th><th>Service</th><th>Reference / PNR / AWB</th><th>Customer Total</th><th>Wallet Cost</th><th>Status</th><th>E-ticket</th></tr>
           </thead>
           <tbody></tbody>
         </table>
@@ -186,6 +186,7 @@
         '<td data-l="Customer total">' + inr(x.website_fare) + '</td>' +
         '<td data-l="Wallet cost">' + inr(x.wallet_charge) + '</td>' +
         '<td data-l="Status">' + esc(x.dry_run ? 'dry run' : (x.status || 'ok')) + '</td>' +
+        '<td data-l="E-ticket">' + (x.kind === 'flight' && x.order_id && !x.dry_run ? '<a class="hist-ticket" href="/flights.html?reprint=' + encodeURIComponent(x.order_id) + '">Open e-ticket</a>' : '—') + '</td>' +
       '</tr>';
     }).join('');
   }

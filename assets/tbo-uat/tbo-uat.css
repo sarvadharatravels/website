@@ -1032,3 +1032,25 @@ body.airport-lounge #step-results .fcard .fr-corp{grid-column:2/-1;justify-self:
 @media print{.sv-share,.sv-share-split,.sv-sort{display:none!important}}
 
 .sv-share,.sv-sort{scroll-margin-top:150px;scroll-margin-bottom:200px}
+
+/* GEN-69: airline logos kept locally; saved e-ticket reprints */
+.issued-ticket.et .alogo.et-logo.has-local{width:auto;min-width:34px;max-width:92px;height:34px;padding:0 2px;background:transparent}
+.issued-ticket.et .alogo.et-logo.has-local img{position:static;width:auto;height:32px;max-width:88px;object-fit:contain;background:transparent;padding:0}
+.issued-ticket.et .alogo.et-logo.has-local b{display:none}
+.sv-reprint-btns{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 6px}
+.sv-reprint-btns button{cursor:pointer}
+#reprintHolder .pass{margin-top:8px}
+.hist-ticket{font-weight:600}
+@media print{
+  body.sv-reprinting *{visibility:hidden!important}
+  body.sv-reprinting #boardPass,body.sv-reprinting #boardPass *{visibility:visible!important}
+  body.sv-reprinting #boardPass{position:absolute;left:0;top:0;width:100%}
+}
+@media print{
+  #step-confirm>#reprintHolder{display:block!important}
+  #reprintHolder>.sv-reprint-btns,#reprintHolder>.sv-reprint-err{display:none!important}
+}
+
+/* Saved e-ticket opened from Wallet Bookings History: show only the ticket, not the search form or booking-status boxes. */
+body.sv-reprint-view .hero,body.sv-reprint-view #searchForm,body.sv-reprint-view .search-folio,body.sv-reprint-view #step-search,body.sv-reprint-view .jl-booking-status,body.sv-reprint-view #celebrate,body.sv-reprint-view #step-confirm>.actions,body.sv-reprint-view .timeline,body.sv-reprint-view .jl-timeline,body.sv-reprint-view [class*="timeline"]{display:none!important}
+body.sv-reprint-view #step-confirm{padding-top:8px}
