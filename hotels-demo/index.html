@@ -292,6 +292,12 @@
               <input id="isCorporateCheck" type="checkbox" style="width:auto;" />
               <span>Corporate Booking (IsCorporate: true — requires valid Corporate PAN, 4th letter not 'P')</span>
             </label>
+            <div id="corporatePanWrap" class="hidden" style="margin-top:10px;max-width:420px;">
+              <label for="corporatePanInput">Corporate PAN (Required for Corporate Booking)</label>
+              <input id="corporatePanInput" type="text" maxlength="10" style="text-transform:uppercase;" placeholder="e.g. AABCC1234F (4th letter C/F/A/B/G/J/L/T)" autocomplete="off" />
+              <div style="font-size:12px;color:var(--muted);margin-top:4px;">Sent to TBO as the PAN with "IsCorporate": true. A personal PAN (4th letter 'P') is not accepted.</div>
+              <div id="corporatePanError" class="alert err hidden" style="margin-top:6px;"></div>
+            </div>
             <div id="gstFields" class="grid-3 hidden" style="margin-top:10px;">
               <div><label for="gstNumber">GST Number</label><input id="gstNumber" type="text" placeholder="e.g. 33AABCS1234F1Z5" /></div>
               <div><label for="gstCompany">GST Company Name</label><input id="gstCompany" type="text" /></div>

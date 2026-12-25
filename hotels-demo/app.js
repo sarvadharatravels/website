@@ -135,6 +135,26 @@
     }
   }
 
+  // Point #17 (B2C): displayed / sold price is never below TBO RecommendedSellingRate (RSP)
+  function rspOf(r) {
+    const v = r ? r.RecommendedSellingRate : null;
+    if (v === null || v === undefined || v === "") return null;
+    const n = Number(v);
+    return Number.isFinite(n) && n > 0 ? n : null;
+  }
+  function sellPrice(r) {
+    if (r && r.SellingPrice !== null && r.SellingPrice !== undefined && Number.isFinite(Number(r.SellingPrice))) return Number(r.SellingPrice);
+    const fare = Number((r && r.TotalFare) || 0);
+    const rsp = rspOf(r);
+    return rsp === null ? fare : Math.max(fare, rsp);
+  }
+  function rspNote(r, currency) {
+    const rsp = rspOf(r);
+    if (rsp === null) return "";
+    const raised = sellPrice(r) > Number(r.TotalFare || 0);
+    return `<div class="rsp-note" title="B2C rule: this room is never sold below TBO's Recommended Selling Price (RSP). Selling price = max(Total Fare, RSP)." style="font-size:12px;color:#7dd3fc;margin-top:4px;">RSP (B2C): <strong>${fmtMoney(rsp, currency)}</strong>${raised ? " · price raised to RSP" : " · price is not below RSP"}</div>`;
+  }
+
   function fmtMoney(val, currency = "INR") {
     if (val === null || val === undefined || val === "") return "—";
     const num = Number(val);
@@ -367,11 +387,11 @@
       const rooms = (h.Rooms || []).filter((r) => {
         if (mealF !== "all" && r.MealType !== mealF) return false;
         if (refOnly && !r.IsRefundable) return false;
-        if (Number(r.TotalFare) > maxP) return false;
+        if (sellPrice(r) > maxP) return false;
         return true;
       });
       if (!rooms.length) continue;
-      const minFare = Math.min(...rooms.map((r) => Number(r.TotalFare || 0)));
+      const minFare = Math.min(...rooms.map((r) => sellPrice(r)));
       filtered.push({ ...h, Rooms: rooms, minFare });
     }
 
@@ -404,10 +424,7 @@
           const cps = Array.isArray(r.CancelPolicies) && r.CancelPolicies.length
             ? `<ul class="policy-list">${r.CancelPolicies.map((cp) => `<li>${esc(fmtCancelPolicy(cp, h.Currency))}</li>`).join("")}</ul>`
             : "";
-          const rspBadge =
-            r.RecommendedSellingRate != null
-              ? `<div style="font-size:12px;color:#7dd3fc;">RSP (B2C): <strong>${fmtMoney(r.RecommendedSellingRate, h.Currency)}</strong></div>`
-              : "";
+          const rspBadge = rspNote(r, h.Currency);
           return `
             <div class="room-row">
               <div class="room-meta">
@@ -424,13 +441,13 @@
               </div>
               <div class="room-cta">
                 <div style="font-size:11px;color:var(--muted);">Total Fare</div>
-                <div class="price-big">${fmtMoney(r.TotalFare, h.Currency)}</div>
+                <div class="price-big">${fmtMoney(sellPrice(r), h.Currency)}</div>
                 <div style="font-size:11px;color:var(--muted);">Includes Taxes: ${fmtMoney(r.TotalTax, h.Currency)}</div>
                 ${rspBadge}
                 <button type="button" class="btn btn-gold btn-sm prebook-btn" style="margin-top:8px;"
                   data-hotel="${esc(h.HotelCode)}"
                   data-bcode="${esc(r.BookingCode)}"
-                  data-fare="${esc(r.TotalFare)}">
+                  data-fare="${esc(sellPrice(r))}">
                   Select &amp; PreBook
                 </button>
               </div>
@@ -544,9 +561,9 @@
         </div>
         <div class="room-box">
           <div style="font-size:12px;color:var(--muted);">Exact Portal Total Fare</div>
-          <div class="price-big">${fmtMoney(rm.TotalFare, pb.currency)}</div>
+          <div class="price-big">${fmtMoney(sellPrice(rm), pb.currency)}</div>
           <div style="font-size:13px;color:var(--muted);">Taxes included: ${fmtMoney(rm.TotalTax, pb.currency)}</div>
-          ${rm.RecommendedSellingRate != null ? `<div style="margin-top:6px;color:#7dd3fc;"><strong>Recommended Selling Price (RSP - B2C):</strong> ${fmtMoney(rm.RecommendedSellingRate, pb.currency)}</div>` : ""}
+          ${rspOf(rm) !== null ? `<div style="margin-top:6px;color:#7dd3fc;" title="B2C rule: never sold below RSP. Selling price = max(Total Fare, RSP)."><strong>Recommended Selling Price (RSP - B2C):</strong> ${fmtMoney(rspOf(rm), pb.currency)}${sellPrice(rm) > Number(rm.TotalFare || 0) ? ` · Total Fare ${fmtMoney(rm.TotalFare, pb.currency)} raised to RSP` : " · selling price is not below RSP"}</div>` : ""}
           ${rm.PublishedPrice != null ? `<div style="margin-top:4px;color:#fde68a;"><strong>Published Fare:</strong> ${fmtMoney(rm.PublishedPrice, pb.currency)}</div>` : ""}
           <div style="margin-top:10px;">
             <strong>Cancellation Policy (UTC):</strong>
@@ -590,6 +607,9 @@
     const corpCheck = $("isCorporateCheck");
     corpCheck.checked = false;
     $("gstFields").classList.add("hidden");
+    if ($("corporatePanWrap")) $("corporatePanWrap").classList.add("hidden");
+    if ($("corporatePanInput")) $("corporatePanInput").value = "";
+    if ($("corporatePanError")) $("corporatePanError").classList.add("hidden");
     if (vi.CorporateBookingAllowed) {
       corpBox.classList.remove("hidden");
     } else {
@@ -633,7 +653,7 @@
               </div>
               <div>
                 <label>${vi.PanMandatory ? "PAN Number (Required)" : "PAN Number (Optional)"}</label>
-                <input class="g-pan" type="text" maxlength="10" style="text-transform:uppercase;" placeholder="${vi.PanMandatory ? "e.g. ABCPT1234F" : "Optional"}" ${vi.PanMandatory && isLead ? "required" : ""} />
+                <input class="g-pan" type="text" maxlength="10" style="text-transform:uppercase;" placeholder="${vi.PanMandatory ? "e.g. ABCPT1234F" : "Optional"}" data-ph="${vi.PanMandatory ? "e.g. ABCPT1234F" : "Optional"}" ${vi.PanMandatory && isLead ? "required" : ""} />
                 <input class="g-age" type="hidden" value="30" />
               </div>
             </div>`);
@@ -645,8 +665,9 @@
               <div>
                 <label>Child ${c + 1} Title</label>
                 <select class="g-title">
-                  <option value="Master">Master</option>
-                  <option value="Miss">Miss</option>
+                  <option value="Mr">Mr</option>
+                  <option value="Ms">Ms</option>
+                  <option value="Mrs">Mrs</option>
                 </select>
               </div>
               <div>
@@ -671,7 +692,9 @@
 
   function collectAndValidateGuests(bookingType) {
     const vi = state.currentPrebook.validationInfo || {};
-    const isCorporate = $("isCorporateCheck").checked;
+    const viCorpAllowed = Boolean(vi.CorporateBookingAllowed);
+    const isCorporate = viCorpAllowed && $("isCorporateCheck").checked;
+    const corporatePan = isCorporate ? ($("corporatePanInput") ? $("corporatePanInput").value : "").trim().toUpperCase() : "";
     const errors = [];
     const seenFirst = new Set();
     const roomsMap = new Map();
@@ -680,6 +703,21 @@
     const personalPanRe = /^[A-Z]{3}P[A-Z][0-9]{4}[A-Z]$/;
     const corpPanRe = /^[A-Z]{3}[CFABGHJLT][A-Z][0-9]{4}[A-Z]$/;
     let validPans = 0;
+
+    // Point #34: Corporate booking requires a valid Corporate PAN
+    if (isCorporate) {
+      if (!corporatePan) {
+        errors.push("Corporate Booking is selected: please enter the Corporate PAN.");
+      } else if (!corpPanRe.test(corporatePan)) {
+        errors.push(`Invalid Corporate PAN "${corporatePan}". It must be 10 characters with a corporate entity 4th letter (C/F/A/B/G/J/L/T). A personal PAN (4th letter 'P') cannot be used for a corporate booking.`);
+      }
+      const errEl = $("corporatePanError");
+      if (errEl) {
+        const msg = errors.find((e) => e.includes("Corporate PAN"));
+        errEl.textContent = msg || "";
+        errEl.classList.toggle("hidden", !msg);
+      }
+    }
 
     document.querySelectorAll("#guestFormsContainer .guest-row").forEach((row, idx) => {
       const rIdx = Number(row.dataset.room);
@@ -717,6 +755,7 @@
       roomsMap.get(rIdx).push({ paxType, title, firstName, middleName: "", lastName, age, pan });
     });
 
+    if (isCorporate && corpPanRe.test(corporatePan)) validPans++;
     const panRequired = Boolean(vi.PanMandatory) || (isCorporate && Boolean(vi.CrpPANMandatory));
     if (panRequired && bookingType === "voucher") {
       const minPans = Math.max(1, Number(vi.PanCountRequired || 1));
@@ -729,7 +768,7 @@
       .sort((a, b) => a[0] - b[0])
       .map(([, passengers]) => ({ passengers }));
 
-    return { errors, rooms, isCorporate };
+    return { errors, rooms, isCorporate, corporatePan };
   }
 
   function saveRecentBooking(bookingId, status) {
@@ -763,7 +802,7 @@
   }
 
   async function submitBooking(bookingType, overrideNetAmount = null) {
-    const { errors, rooms, isCorporate } = collectAndValidateGuests(bookingType);
+    const { errors, rooms, isCorporate, corporatePan } = collectAndValidateGuests(bookingType);
     if (errors.length) {
       $("bookError").innerHTML = errors.map((e) => esc(e)).join("<br>");
       $("bookError").classList.remove("hidden");
@@ -780,6 +819,7 @@
         bookingType,
         guestNationality: state.lastSearchMeta.guestNationality,
         isCorporate,
+        corporatePan: isCorporate ? corporatePan : undefined,
         contactEmail: $("contactEmail").value.trim(),
         contactPhone: $("contactPhone").value.trim(),
         rooms,
@@ -1246,9 +1286,9 @@
         state.allHotels = r.data.hotels || [];
 
         const m = r.data.searchMeta;
-        const rtList = (m.batchLogs || []).map((b) => `B${b.batch}:${b.codesCount}codes/${b.responseTimePassed}s`).join(", ");
+        const rtList = (m.batchLogs || []).map((b) => `B${b.batch}:${b.codesCount}codes/${b.responseTimePassed}s, sent +${b.dispatchedOffsetMs ?? 0}ms, took ${(Number(b.durationMs || 0) / 1000).toFixed(1)}s`).join("; ");
         $("searchMetaBanner").innerHTML =
-          `<strong>Search Complete:</strong> ${m.totalHotelsReturned} hotel(s) returned across <strong>${m.batchesSent}</strong> ${m.parallel ? "parallel" : ""} batch(es) (${m.totalCodesRequested} codes checked in ${(m.totalDurationMs / 1000).toFixed(1)}s). Batches: ${esc(rtList)}`;
+          `<strong>Search Complete:</strong> ${m.totalHotelsReturned} hotel(s) returned across <strong>${m.batchesSent}</strong> ${m.parallel ? "parallel (dispatched together)" : ""} batch(es) (${m.totalCodesRequested} codes checked in ${(m.totalDurationMs / 1000).toFixed(1)}s). Batches: ${esc(rtList)}`;
         $("searchMetaBanner").classList.remove("hidden");
         $("resultsSection").classList.remove("hidden");
         renderFilteredHotels();
@@ -1281,8 +1321,14 @@
     });
 
     $("isCorporateCheck").addEventListener("change", () => {
-      const showGst = $("isCorporateCheck").checked && Boolean(state.currentPrebook?.validationInfo?.GSTAllowed);
+      const on = $("isCorporateCheck").checked;
+      const showGst = on && Boolean(state.currentPrebook?.validationInfo?.GSTAllowed);
       $("gstFields").classList.toggle("hidden", !showGst);
+      if ($("corporatePanWrap")) $("corporatePanWrap").classList.toggle("hidden", !on);
+      // PAN labels: corporate booking uses the Corporate PAN
+      document.querySelectorAll("#guestFormsContainer .g-pan[type=text]").forEach((inp) => {
+        inp.placeholder = on ? "Optional (Corporate PAN used)" : inp.dataset.ph || inp.placeholder;
+      });
     });
 
     $("bookVoucherBtn").addEventListener("click", () => submitBooking("voucher"));
@@ -1308,6 +1354,11 @@
     initDates();
     bindEvents();
     try {
+      // No saved session: show the login directly (avoids a 401 console error on first visit)
+      if (!state.token) {
+        showLogin("");
+        return;
+      }
       const r = await api("/api/auth/me");
       if (r.ok && r.data.authenticated) {
         showPortal(r.data.username);
