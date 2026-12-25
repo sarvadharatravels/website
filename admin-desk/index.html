@@ -281,6 +281,7 @@
     $('otpSendBtn').disabled = true;
     try {
       var r = await otpPost('/admin/desk/otp/request', { email: em });
+      if (!r.data.ok) { $('otpErr').textContent = r.data.message || 'Could not send the code right now. Please try again in a minute.'; return; }
       otpEmailValue = em;
       try { sessionStorage.setItem('svAdminDeskOtpEmail', em); } catch (e) {}
       $('otpSentMsg').textContent = r.data.message || 'If this email is registered for the Admin Desk, a 6-digit code has been sent. It is valid for 10 minutes.';
@@ -314,7 +315,7 @@
     }
   }
   function startResendCountdown() {
-    resendLeft = 45;
+    resendLeft = 30;
     if (resendTimer) clearInterval(resendTimer);
     paintResend();
     resendTimer = setInterval(function () {
@@ -331,6 +332,7 @@
     $('otpResendBtn').disabled = true;
     try {
       var r = await otpPost('/admin/desk/otp/request', { email: em });
+      if (!r.data || !r.data.ok) { $('otpErr').textContent = (r.data && r.data.message) || 'Could not send the code right now. Please try again in a minute.'; $('otpResendBtn').disabled = false; return; }
       otpEmailValue = em;
       try { sessionStorage.setItem('svAdminDeskOtpEmail', em); } catch (e) {}
       $('otpSentMsg').textContent = (r.data && r.data.message) || 'If this email is registered for the Admin Desk, a 6-digit code has been sent. It is valid for 10 minutes.';
