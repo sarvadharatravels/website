@@ -17,7 +17,7 @@
   <meta name="theme-color" content="#7A1F2B" />
   <meta name="tbo-api" content="https://sarvadhara-tbo-uat.sarvadhara.workers.dev/api" />
   <link rel="icon" href="https://sarvadharatravels.in/favicon.ico" />
-  <link rel="stylesheet" href="assets/tbo-uat/tbo-uat.css?v=1225g69" />
+  <link rel="stylesheet" href="assets/tbo-uat/tbo-uat.css?v=1226g70" />
   <!-- Background photos (450 KB) load after the page is shown, so the search form appears at once -->
   <link rel="preload" as="style" href="assets/tbo-uat/immersive-scenes.css?v=1" onload="this.onload=null;this.rel='stylesheet'" />
   <noscript><link rel="stylesheet" href="assets/tbo-uat/immersive-scenes.css?v=1" /></noscript>
@@ -42,7 +42,6 @@
     <nav class="journey-nav" aria-label="Main navigation"><a href="flights.html" aria-current="page">Flights</a><a href="about.html">About Us</a><a href="travel-info.html">Travel Tips</a><a href="contact.html">Contact</a><a href="manage-booking.html" class="manage-nav">Manage Booking</a></nav>
     <div class="top-actions">
       <button type="button" class="text-btn svc-btn" id="svcBtn" aria-expanded="false" aria-controls="svcMenu">Services</button>
-      <button type="button" class="text-btn" id="logoutBtn" hidden>Sign out</button>
     </div>
   </header>
   <nav class="svc-menu" id="svcMenu" hidden aria-label="Services">
@@ -103,6 +102,7 @@
             <text class="arc-code" id="arcTo" x="1120" y="214" text-anchor="middle"></text>
           </svg>
         </div>
+        <img class="hero-aircraft" src="assets/tbo-uat/journey-aircraft.webp" alt="" aria-hidden="true" width="1600" height="687" decoding="async" fetchpriority="high" />
         <div class="signature-copy"><h1 class="jl-hero-title">See your flight.<br><em>Find your fit.</em></h1><p class="atelier-route" id="atelierRoute">Where to next?</p><p id="atelierRouteCaption">Find the flight that suits your journey.</p><span class="hero-rule" aria-hidden="true"></span></div>
         <small class="lounge-photo-note">Illustrative Sarvadhara aircraft</small>
       </div>
@@ -263,11 +263,13 @@
     <section class="step" id="step-pax" data-step="pax" hidden>
       <h2>Passenger details</h2>
       <p class="lead">Enter each name exactly as on the passport or government ID — letters only.</p>
+      <div class="alert" id="paxPriceAlert" hidden role="alert"></div>
       <form id="paxForm"></form>
       <p class="form-err" id="paxErr" aria-live="polite"></p>
       <div class="actions">
-        <button type="button" class="ghost" data-go="quote">Back</button>
-        <button type="button" class="cta" id="paxNextBtn">Continue to extras</button>
+        <button type="button" class="ghost" data-go="results">Back to flights</button>
+        <button type="button" class="ghost" id="paxExtrasBtn">Add seats, meals or bags (optional)</button>
+        <button type="button" class="cta" id="paxNextBtn">Continue to review</button>
       </div>
     </section>
 
@@ -275,11 +277,13 @@
       <h2>Confirm your flight</h2>
       <p class="lead">Please check your flight, passengers and fare. The next step is the secure payment page.</p>
       <div id="reviewBox"></div>
+      <details class="rules review-rules" id="reviewRules"><summary>Fare rules</summary><div id="reviewFareRules"></div></details>
       <p class="form-err" id="reviewErr" aria-live="polite"></p>
       <div id="bookCare"></div>
       <div class="terms-agreement"><label for="reviewAgree"><input type="checkbox" id="reviewAgree" required /> <span>I agree to the <a href="https://sarvadharatravels.in/terms.html" target="_blank" rel="noopener noreferrer">Terms &amp; Conditions</a>.</span></label><p>Read the terms and conditions in a new tab before continuing to payment.</p></div>
       <div class="actions">
-        <button type="button" class="ghost" id="reviewBackBtn" data-go="ssr">Back</button>
+        <button type="button" class="ghost" id="reviewBackBtn" data-go="pax">Back</button>
+        <button type="button" class="ghost" id="reviewExtrasBtn">Add seats, meals or bags (optional)</button>
         <button type="button" class="cta" id="confirmBtn">Confirm &amp; continue</button>
       </div>
     </section>
@@ -401,7 +405,7 @@
   <script src="assets/airports.js?v=14"></script>
   <script src="assets/admin-desk-mode.js?v=2"></script>
   <script src="assets/airlines/logos.js?v=g69"></script>
-  <script src="assets/tbo-uat/tbo-uat.js?v=g69"></script>
+  <script src="assets/tbo-uat/tbo-uat.js?v=g70"></script>
   <script src="assets/tbo-uat/airport-lounge.js?v=mob1" defer></script>
   <script src="assets/tbo-uat/flight-atelier.js?v=1" defer></script>
   <script src="assets/tbo-uat/journey-lens.js?v=2" defer></script>

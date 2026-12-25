@@ -5,8 +5,8 @@
   /* Refund status: true / false / unknown. "Refundable" alone misleads, because airlines still charge a cancellation fee. */
   const refundOf = (f) => (f && typeof f.IsRefundable === "boolean" ? f.IsRefundable : null);
   const refundLabel = (v) => (v === false ? "Non-refundable" : v === true ? "Refundable with fee" : "Refund: see fare rules");
-  const STEPS = ["search", "results", "quote", "ssr", "pax", "review", "pay", "confirm"];
-  const STEP_LABELS = { search: "Route", results: "Flights", quote: "Fare", ssr: "Extras", pax: "Passengers", review: "Confirm", pay: "Pay", confirm: "PNR" };
+  const STEPS = ["search", "results", "pax", "review", "pay", "confirm"];
+  const STEP_LABELS = { search: "Route", results: "Flights", pax: "Passengers", review: "Review", pay: "Pay", confirm: "PNR" };
   const EMBLEM = (() => {
     const href = document.querySelector('link[rel="stylesheet"][href*="tbo-uat"]')?.getAttribute("href") || "/assets/tbo-uat/tbo-uat.css";
     return href.replace(/tbo-uat\.css.*$/, "emblem.png");
@@ -228,7 +228,7 @@
     (d.legs || []).forEach((l) => { addLeg(); const rows = legRows(); const row = rows[rows.length - 1]; row.querySelector(".leg-from").value = l.from; row.querySelector(".leg-to").value = l.to; row.querySelector(".leg-date").value = l.date; });
     syncTripType();
     try { renderResults(); } catch {}
-    if (d.step === "quote") { renderQuote(); showStep("quote"); }
+    if (d.step === "quote") { renderQuote(); renderPaxForm(); renderGroupDeskBox(); showStep("pax"); showPaxPriceAlert(); }
     else if (d.step === "pax") { renderPaxForm(); renderGroupDeskBox(); showStep("pax"); }
     else if (d.step === "ssr") { renderSsr(); restoreSsrSel(); showStep("ssr"); }
     else if (d.step === "review") { renderReview(); showStep("review"); }
@@ -252,7 +252,7 @@
   }
 
   const STEP_ORDER = ["login", "search", "results", "quote", "pax", "ssr", "review", "pay", "confirm"];
-  const STEP_BACK = { results: "search", quote: "results", pax: "quote", ssr: "pax", review: "ssr", pay: "review" };
+  const STEP_BACK = { results: "search", quote: "results", pax: "results", ssr: "pax", review: "pax", pay: "review" };
   let histQuiet = false;
   function markStep(name) {
     if (histQuiet) return;
@@ -283,12 +283,13 @@
     if (name === "pay" && !state.termsAccepted) { name = "review"; renderReview(); $("reviewErr").textContent = "Please agree to the Terms & Conditions."; }
     document.querySelectorAll(".step").forEach((s) => { s.hidden = s.dataset.step !== name; });
     try { if (typeof paintSplitBar === "function") paintSplitBar(); } catch (e) {}
-    if (name === "login") $("logoutBtn").hidden = true;
-    else $("logoutBtn").hidden = !state.user || !!state.live;
+    if ($("logoutBtn")) $("logoutBtn").hidden = true; // customers never see Sign out on the public website
     renderTimeline(name);
     window.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" });
     sarathiFor(name);
-    if ($("paxNextBtn")) $("paxNextBtn").textContent = isGroup() ? "Continue to review" : "Continue to extras";
+    if ($("paxNextBtn")) $("paxNextBtn").textContent = "Continue to review";
+    if ($("paxExtrasBtn")) $("paxExtrasBtn").hidden = isGroup();
+    if ($("reviewExtrasBtn")) $("reviewExtrasBtn").hidden = isGroup();
     updateCart();
     queueSave();
     if (name === "results") syncResCal();
@@ -343,9 +344,10 @@
     const tl = $("timeline");
     if (!tl) return;
     if (current === "login") { tl.innerHTML = ""; return; }
-    const idx = STEPS.indexOf(current);
+    const shown = current === "quote" ? "pax" : current === "ssr" ? "review" : current;
+    const idx = STEPS.indexOf(shown);
     tl.innerHTML = STEPS.map((s, i) => {
-      const cls = s === current ? "on" : i < idx ? "done" : "";
+      const cls = s === shown ? "on" : i < idx ? "done" : "";
       return `<li class="${cls}"><b><i></i></b>${STEP_LABELS[s]}</li>`;
     }).join("");
   }
@@ -582,7 +584,7 @@
       if (s.ok) {
         state.user = s.user;
         state.live = s.env === "live";
-        $("logoutBtn").hidden = state.live; // guests on the live site have nothing to sign out of
+        if ($("logoutBtn")) $("logoutBtn").hidden = true;
         if (s.traceAt) startTraceClock(s.traceAt, s.traceTtlMs);
         return true;
       }
@@ -2536,6 +2538,12 @@
         ${chargesHtml(charges())}
         <p class="lead">Next: secure payment. After verified payment, the airline processes ticket issuance.</p>
       </div>`;
+    const rulesOut = $("reviewFareRules");
+    if (rulesOut) {
+      const src = $("fareRules");
+      const html = src ? src.innerHTML : "";
+      rulesOut.innerHTML = html && !/Loading rules/.test(html) ? html : "Fare rules are shown on your e-ticket. Please check with our desk before you change or cancel.";
+    }
   }
 
   function celebrate() {
@@ -3380,7 +3388,7 @@
       renderRuleSummary();
       renderUpsell();
       renderQuote();
-      showStep("quote");
+      await afterFareAccepted();
     } catch (err) {
       hideLoading();
       $("resultsErr").textContent = err.message || "Could not price this fare.";
@@ -3422,7 +3430,7 @@
     const on = isSplitResults() && !$("step-results").hidden;
     const bar = splitBar();
     bar.hidden = !on;
-    document.body.style.paddingBottom = on ? "96px" : "";
+    document.body.style.paddingBottom = on ? (window.matchMedia("(max-width: 1019px)").matches ? "72px" : "96px") : "";
     if (!on) return;
     const sp = state.splitPick || {};
     const leg = (x) => { const sg = iterSegs(x.Segments); const a = sg[0] || {}, z = sg[sg.length - 1] || {}; return esc(flightNos(x)) + " " + esc(hhmm(depT(a))) + " " + esc(airportCode(a.Origin)) + "→" + esc(airportCode(z.Destination)); };
@@ -3500,7 +3508,7 @@
       renderRuleSummary();
       renderUpsell();
       renderQuote();
-      showStep("quote");
+      await afterFareAccepted();
     } catch (err) {
       hideLoading();
       $("resultsErr").textContent = err.message || "Could not price these fares.";
@@ -3693,7 +3701,16 @@
     return out.map((n) => n.outerHTML).join("");
   }
 
+  function showPaxPriceAlert() {
+    const box = $("paxPriceAlert");
+    const src = $("priceAlert");
+    if (!box) return;
+    const msg = src && !src.hidden ? src.textContent.trim() : "";
+    box.hidden = !msg;
+    box.textContent = msg;
+  }
   async function afterFareAccepted() {
+    showPaxPriceAlert();
     if (isGroup()) {
       state.ssr = null; state.ssrModel = null; state.ssrSel = []; state.extras = 0;
       renderPaxForm(); renderGroupDeskBox(); showStep("pax");
@@ -4491,7 +4508,7 @@
         loadCalendar();
       } catch (err) { hideLoading(); $("loginErr").textContent = err.message; }
     });
-    $("logoutBtn").addEventListener("click", async () => { await api("/logout", {}); state.user = null; showStep("login"); });
+    if ($("logoutBtn")) $("logoutBtn").addEventListener("click", async () => { await api("/logout", {}); state.user = null; showStep("login"); });
     $("searchForm").addEventListener("submit", onSearch);
     $("filters").addEventListener("click", (e) => {
       const b = e.target.closest("[data-filter]");
@@ -4578,6 +4595,14 @@
       closeFareModal();
     });
     $("acceptFareBtn").addEventListener("click", afterFareAccepted);
+    const extrasFromPax = async () => {
+      $("paxErr").textContent = "";
+      if (!checkRequired($("paxForm"))) { $("paxErr").textContent = "Please fill in the highlighted fields."; return; }
+      readPaxForm();
+      await openExtras();
+    };
+    if ($("paxExtrasBtn")) $("paxExtrasBtn").addEventListener("click", extrasFromPax);
+    if ($("reviewExtrasBtn")) $("reviewExtrasBtn").addEventListener("click", () => { openExtras(); });
     $("ssrNextBtn").addEventListener("click", () => {
       $("ssrErr").textContent = "";
       if (state.ssrModel) readSsr();
@@ -4604,7 +4629,8 @@
       if (!/^\d{5,14}$/.test(lead.ContactNo || "")) { $("paxErr").textContent = "Please enter a valid mobile number (digits only, without the country code)."; return; }
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(lead.Email || "")) { $("paxErr").textContent = "Please enter a valid email address."; return; }
       if (!lead.AddressLine1 || !lead.City) { $("paxErr").textContent = "Please enter your address and city."; return; }
-      openExtras();
+      if (!isGroup() && (state.flags?.seatMandatory || state.flags?.mealMandatory)) { openExtras(); return; }
+      renderReview(); showStep("review");
     });
     $("confirmBtn").addEventListener("click", () => {
       if (!$("reviewAgree").checked) { $("reviewErr").textContent = "Please tick I agree to the Terms & Conditions before continuing."; $("reviewAgree").focus(); return; }
@@ -4739,9 +4765,33 @@
     document.addEventListener("change", queueSave);
   }
 
+  function phoneResultsOrder() {
+    if (!window.matchMedia("(max-width: 1019px)").matches) return;
+    const list = $("resultList");
+    const board = list && list.parentElement;
+    if (!list || !board) return;
+    const filters = board.querySelector(".lounge-filters");
+    if (filters) board.appendChild(filters);
+    const anchor = board;
+    ["resCal", "journeyLens", "atelierDepartures"].forEach((id) => {
+      const el = $(id);
+      if (el) anchor.parentElement.insertBefore(el, anchor.nextSibling);
+    });
+    // insertBefore in this order reverses them, so place them in sequence after the board.
+    let after = board;
+    const share = document.getElementById("adminShareResults");
+    if (share) { after.insertAdjacentElement("afterend", share); after = share; }
+    ["resCal", "journeyLens", "atelierDepartures"].forEach((id) => {
+      const el = $(id);
+      if (!el) return;
+      after.insertAdjacentElement("afterend", el);
+      after = el;
+    });
+  }
   async function boot() {
     if (window.SV_TICKET_REPRINT_PAGE) return; // Manage booking page: only the e-ticket renderer is used.
     bind();
+    try { phoneResultsOrder(); } catch (e) {}
     startKeepAlive();
     showStep("search");
     restoreBooking();
@@ -4749,7 +4799,7 @@
     if (ok) loadCalendar();
     sarathiFor("search");
     // Keep Sign out hidden while the desk is temporarily open without login.
-    $("logoutBtn").hidden = true;
+    if ($("logoutBtn")) $("logoutBtn").hidden = true;
     try { await openReprintFromHistory(); } catch (e) {}
   }
   // LOCAL PREVIEW ONLY: hooks for the demo/screenshot script (preview-demo.js).
@@ -4901,6 +4951,7 @@
   }
   function paintSharePanels() {
     ensureSharePanels();
+    try { phoneResultsOrder(); } catch (e) {}
     const admin = deskActive();
     const step = (document.querySelector(".step:not([hidden])") || {}).dataset?.step || "";
     const c = admin ? shareContext() : null;
@@ -4926,7 +4977,7 @@
         box = document.createElement("div");
         box.setAttribute("data-share-split", "");
         box.className = "sv-share-split";
-        box.innerHTML = '<span class="sv-share-split-label">Share itinerary:</span>' +
+        box.innerHTML = '<button type="button" class="sv-share-toggle" data-share-toggle aria-expanded="false">Share</button><span class="sv-share-split-label">Share itinerary:</span>' +
           '<span class="sv-share-fare" role="group" aria-label="Fare in the shared itinerary"><button type="button" data-share-fare="with">With fare</button><button type="button" data-share-fare="without">Without fare</button></span>' +
           '<button type="button" class="sv-share-wa" data-share-go="wa">WhatsApp</button>' +
           '<button type="button" class="sv-share-mail" data-share-go="mail">Email</button>' +
@@ -4954,6 +5005,15 @@
     setTimeout(() => { delete hint.dataset.flash; if (host.closest && host.matches("[data-share-panel]")) paintSharePanels(); else hint.innerHTML = prev; }, 2200);
   }
   document.addEventListener("click", (e) => {
+    const st = e.target.closest("[data-share-toggle]");
+    if (st) {
+      const box = st.closest("[data-share-split]");
+      const open = !box.classList.contains("open");
+      box.classList.toggle("open", open);
+      st.setAttribute("aria-expanded", open ? "true" : "false");
+      st.textContent = open ? "Close share" : "Share";
+      return;
+    }
     const sb = e.target.closest("#flightSortBar [data-sort]");
     if (sb) {
       const sel = $("flightSort");

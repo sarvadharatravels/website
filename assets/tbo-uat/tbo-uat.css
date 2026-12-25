@@ -1054,3 +1054,70 @@ body.airport-lounge #step-results .fcard .fr-corp{grid-column:2/-1;justify-self:
 /* Saved e-ticket opened from Wallet Bookings History: show only the ticket, not the search form or booking-status boxes. */
 body.sv-reprint-view .hero,body.sv-reprint-view #searchForm,body.sv-reprint-view .search-folio,body.sv-reprint-view #step-search,body.sv-reprint-view .jl-booking-status,body.sv-reprint-view #celebrate,body.sv-reprint-view #step-confirm>.actions,body.sv-reprint-view .timeline,body.sv-reprint-view .jl-timeline,body.sv-reprint-view [class*="timeline"]{display:none!important}
 body.sv-reprint-view #step-confirm{padding-top:8px}
+
+/* GEN-70: aircraft picture as a real image so it always paints, including on phones */
+.booking-stage .hero .hero-aircraft{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:68% 52%;z-index:-2;pointer-events:none;display:block}
+@media(max-width:760px){.booking-stage .hero .hero-aircraft{object-position:72% 50%}}
+
+/* GEN-70: public header never shows Sign out; keep the wordmark clear of Services on phones */
+#logoutBtn{display:none!important}
+@media(max-width:760px){
+  body.airport-lounge .top{padding-left:10px;padding-right:10px;column-gap:6px}
+  body.airport-lounge .top .brand{flex:1 1 auto;min-width:0;overflow:visible}
+  body.airport-lounge .top .lounge-wordmark{font-size:17px!important;white-space:nowrap;letter-spacing:.02em}
+  body.airport-lounge .top .top-actions{flex:none}
+  body.airport-lounge .top .svc-btn{padding:7px 10px}
+  html,body{overflow-x:clip;max-width:100%}
+}
+@media(max-width:390px){
+  body.airport-lounge .top .lounge-wordmark{font-size:15.5px!important}
+  body.airport-lounge .top .brand .lounge-brand-mark,body.airport-lounge .top .brand .lounge-brand-mark img{width:34px!important;height:34px!important}
+}
+
+/* GEN-70: phone sorting is one compact dropdown */
+@media(max-width:1019px){
+  .sv-sort-options{display:none!important}
+  .sv-sort-head{margin:0 0 6px}
+  select#flightSort.sv-sort-native{position:static!important;width:100%!important;height:44px!important;opacity:1!important;pointer-events:auto!important;clip:auto!important;overflow:visible!important;display:block;border:1.5px solid #c9a24d;border-radius:10px;background:#fffdf8;color:#3c1a22;font:600 14px/1.2 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:8px 12px}
+}
+
+/* GEN-70: phone return-trip bar stays one slim row; share options open only when Share is tapped */
+.sv-share-toggle{display:none}
+@media(max-width:1019px){
+  #splitReturnBar{padding:6px 10px calc(6px + env(safe-area-inset-bottom))!important}
+  #splitReturnBar>div{flex-wrap:nowrap!important;gap:8px!important;align-items:center!important}
+  #splitReturnText{flex:1 1 auto!important;min-width:0;font-size:12px;line-height:1.25}
+  #splitReturnGo{flex:none;padding:8px 10px!important;font-size:12.5px!important;white-space:nowrap}
+  #splitReturnBar .sv-share-split{flex:none;width:auto;border-top:0;padding-top:0;margin-top:0;display:flex;align-items:center}
+  #splitReturnBar .sv-share-toggle{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:7px 10px;border:1.5px solid #5a1422;border-radius:9px;background:#fff;color:#5a1422;font:700 13px/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  #splitReturnBar .sv-share-split:not(.open) .sv-share-split-label,
+  #splitReturnBar .sv-share-split:not(.open) .sv-share-fare,
+  #splitReturnBar .sv-share-split:not(.open) [data-share-go]{display:none!important}
+  #splitReturnBar .sv-share-split.open{position:absolute;left:8px;right:8px;bottom:calc(100% + 6px);width:auto;background:#fffdf8;border:1.5px solid #c9a24d;border-radius:12px;padding:10px;box-shadow:0 8px 24px rgba(90,20,34,.18);flex-wrap:wrap;gap:6px}
+  #splitReturnBar{position:fixed}
+}
+
+/* GEN-70: keep every booking step label visible on phones */
+@media (max-width: 820px) {
+  body.airport-lounge #timeline { overflow-x: visible; flex-wrap: nowrap; gap: 4px; width: calc(100% - 16px); }
+  body.airport-lounge #timeline li { min-width: 0; flex: 1 1 0; font-size: 11px; gap: 3px; white-space: nowrap; }
+  body.airport-lounge #timeline li b { width: 20px; height: 20px; font-size: 11px; }
+  body.airport-lounge #timeline li:not(:last-child)::after { min-width: 4px; }
+}
+@media (max-width: 380px) {
+  body.airport-lounge #timeline li { font-size: 10px; }
+}
+
+/* GEN-70: tablet / unfolded Fold uses the compact results summary so flight cards are visible */
+@media (min-width: 761px) and (max-width: 1019px) {
+  body.airport-lounge:not(.sv-edit-search) main:has(#step-results:not([hidden])) #bookingStage { display: none !important; }
+  #step-results .m-summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 10px; padding: 10px 12px; background: #fffaf2; border: 1px solid #e7d9c5; border-radius: 10px; }
+  #step-results .m-summary b { display: block; font-size: 15px; color: #7a1f2b; }
+  #step-results .m-summary span { display: block; font-size: 12.5px; color: #5b4e44; }
+}
+
+/* GEN-70: stack step number above its label on phones so Passengers is not covered by the next circle */
+@media (max-width: 820px) {
+  body.airport-lounge #timeline li { flex-direction: column; align-items: center; justify-content: flex-start; text-align: center; white-space: normal; line-height: 1.15; gap: 3px; overflow: visible; }
+  body.airport-lounge #timeline li:not(:last-child)::after { display: none; }
+}
