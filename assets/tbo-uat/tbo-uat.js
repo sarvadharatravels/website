@@ -282,6 +282,7 @@
   function showStep(name) {
     if (name === "pay" && !state.termsAccepted) { name = "review"; renderReview(); $("reviewErr").textContent = "Please agree to the Terms & Conditions."; }
     document.querySelectorAll(".step").forEach((s) => { s.hidden = s.dataset.step !== name; });
+    try { if (typeof paintSplitBar === "function") paintSplitBar(); } catch (e) {}
     if (name === "login") $("logoutBtn").hidden = true;
     else $("logoutBtn").hidden = !state.user || !!state.live;
     renderTimeline(name);
@@ -985,7 +986,13 @@
   }
   function custFare(r) { const f = (r && r.Fare) || {}; const pub = Number(f.PublishedFare || 0), sf = Number(f.ServiceFee || 0), off = Number(f.OfferedFare || 0); let v = pub - sf; if (!(v > 0)) v = pub || off; if (off > 0 && v < off) v = off; return v; }
   function charges() {
-    const r = state.quote || state.chosen || {};
+    const base = chargesOne(state.quote || state.chosen || {});
+    const rr = state.returnQuote;
+    if (!rr) return base;
+    const ret = chargesOne(rr);
+    return { ...base, fare: base.fare + ret.fare, fee: base.fee + ret.fee, gst: base.gst + ret.gst, total: Math.round((base.total + ret.total - (ret.extras || 0)) * 100) / 100, returnPart: ret };
+  }
+  function chargesOne(r) {
     const fare = groupFare(r);
     const extras = state.extras || 0;
     const rule = feeRule(r);
@@ -1042,6 +1049,13 @@
     return aggregate;
   }
   function displayOf(ch) {
+    if (ch && ch.returnPart && state.returnQuote) {
+      const a = displayOf({ ...ch, returnPart: null, fare: ch.fare - ch.returnPart.fare, fee: ch.fee - ch.returnPart.fee, gst: ch.gst - ch.returnPart.gst });
+      const keep = state.quote; state.quote = state.returnQuote;
+      let b;
+      try { b = displayOf(ch.returnPart); } finally { state.quote = keep; }
+      return { fare: Math.round((a.fare + b.fare) * 100) / 100, k3gst: a.k3gst == null && b.k3gst == null ? null : Math.round(((a.k3gst || 0) + (b.k3gst || 0)) * 100) / 100, feeSurcharge: Math.round((a.feeSurcharge + b.feeSurcharge) * 100) / 100, extras: a.extras || 0 };
+    }
     const r = state.quote || state.chosen || {}, fo = r.Fare || {};
     const cf = custFare(r) || 1, ratio = ch.fare / cf;
     const k3 = k3FromFare(fo, r.FareBreakdown);
@@ -2101,6 +2115,169 @@
     if (bad && !warn) { warn = document.createElement("small"); warn.className = "field-err dob-warn"; warn.textContent = "That date does not exist, please check it"; lb.appendChild(warn); }
     if (!bad && warn) warn.remove();
   }
+
+  /* ---------- Saved passenger autofill: Admin Wallet Mode only, stored only in this browser ---------- */
+  const SAVED_PAX_KEY = "sv_admin_saved_passengers";
+  function savedPaxOn() { try { return !!(window.SVDesk && window.SVDesk.isActive && window.SVDesk.isActive()); } catch (e) { return false; } }
+  function loadSavedPax() {
+    try { const a = JSON.parse(localStorage.getItem(SAVED_PAX_KEY) || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; }
+  }
+  function paxKey(p) { return [p.FirstName, p.LastName].map((x) => String(x || "").toLowerCase().replace(/[^a-z0-9]/g, "")).join("|") + "|" + String(p.DateOfBirth || "").slice(0, 10); }
+  function saveAdminPassengers() {
+    if (!savedPaxOn()) return;
+    try {
+      const list = loadSavedPax();
+      (state.pax || []).forEach((p) => {
+        if (!String(p.FirstName || "").trim() || !String(p.LastName || "").trim()) return;
+        const rec = { Title: p.Title || "", FirstName: String(p.FirstName).trim(), LastName: String(p.LastName).trim(), Gender: Number(p.Gender) || 1,
+          DateOfBirth: String(p.DateOfBirth || "").slice(0, 10), Nationality: p.Nationality || "IN", PassportNo: p.PassportNo || "", PassportExpiry: p.PassportExpiry || "",
+          Email: p.IsLeadPax ? (p.Email || "") : "", ContactNo: p.IsLeadPax ? (p.ContactNo || "") : "", CellCountryCode: p.IsLeadPax ? (p.CellCountryCode || "") : "", at: Date.now() };
+        const k = paxKey(rec);
+        const at = list.findIndex((x) => paxKey(x) === k || (!rec.DateOfBirth && paxKey(x).split("|").slice(0, 2).join("|") === k.split("|").slice(0, 2).join("|") && !x.DateOfBirth));
+        if (at >= 0) { const old = list[at]; if (!rec.DateOfBirth && old.DateOfBirth) rec.DateOfBirth = old.DateOfBirth; if (!rec.PassportNo && old.PassportNo) { rec.PassportNo = old.PassportNo; rec.PassportExpiry = old.PassportExpiry; } if (!rec.Email && old.Email) rec.Email = old.Email; if (!rec.ContactNo && old.ContactNo) { rec.ContactNo = old.ContactNo; rec.CellCountryCode = old.CellCountryCode; } list.splice(at, 1); }
+        list.unshift(rec);
+      });
+      localStorage.setItem(SAVED_PAX_KEY, JSON.stringify(list.slice(0, 100)));
+    } catch (e) {}
+  }
+  function savedPaxMatches(q) {
+    const norm = (x) => String(x || "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+    const query = norm(q);
+    if (!query) return [];
+    const words = query.split(" ");
+    return loadSavedPax().filter((p) => {
+      const full = norm([p.Title, p.FirstName, p.LastName].join(" "));
+      const names = norm(p.FirstName + " " + p.LastName);
+      return words.every((w) => names.includes(w) || full.includes(w));
+    }).slice(0, 8);
+  }
+  function closeSavedPaxList() { document.querySelectorAll(".sv-saved-pax").forEach((x) => x.remove()); }
+  function showSavedPaxList(input) {
+    closeSavedPaxList();
+    if (!savedPaxOn()) return;
+    const m = /^(FirstName|LastName)_(\d+)$/.exec(input.name || "");
+    if (!m) return;
+    const form = $("paxForm");
+    const fn = (form.querySelector('[name="FirstName_' + m[2] + '"]') || {}).value || "";
+    const ln = (form.querySelector('[name="LastName_' + m[2] + '"]') || {}).value || "";
+    const hits = savedPaxMatches((fn + " " + ln).trim() || input.value);
+    if (!hits.length) return;
+    const box = document.createElement("div");
+    box.className = "sv-saved-pax";
+    box.setAttribute("role", "listbox");
+    box.style.cssText = "position:absolute;z-index:60;left:0;right:0;top:100%;background:#fff;border:1px solid #c9a24d;border-radius:9px;box-shadow:0 10px 24px rgba(90,20,34,.18);max-height:240px;overflow:auto";
+    hits.forEach((p) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.setAttribute("role", "option");
+      b.style.cssText = "display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #f0e6d2;background:#fff;padding:10px 12px;font:600 13.5px/1.35 system-ui,sans-serif;color:#1a1214;cursor:pointer";
+      const dob = p.DateOfBirth ? " · DOB " + p.DateOfBirth.slice(8, 10) + "/" + p.DateOfBirth.slice(5, 7) + "/" + p.DateOfBirth.slice(0, 4) : "";
+      b.textContent = [p.Title, p.FirstName, p.LastName].filter(Boolean).join(" ") + " · " + (Number(p.Gender) === 2 ? "Female" : "Male") + dob + (p.PassportNo ? " · Passport " + p.PassportNo : "");
+      b.addEventListener("mousedown", (e) => e.preventDefault());
+      b.addEventListener("click", () => { fillSavedPax(Number(m[2]), p); closeSavedPaxList(); });
+      box.appendChild(b);
+    });
+    const label = input.closest("label");
+    if (label) { label.style.position = "relative"; label.appendChild(box); }
+  }
+  function fillSavedPax(i, p) {
+    const form = $("paxForm");
+    const set = (name, val) => { const el = form.querySelector('[name="' + name + "_" + i + '"]'); if (!el || val == null || val === "") return; el.value = String(val); el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true })); };
+    set("Title", p.Title);
+    set("FirstName", p.FirstName);
+    set("LastName", p.LastName);
+    set("Gender", p.Gender);
+    if (p.DateOfBirth && /^\d{4}-\d{2}-\d{2}$/.test(p.DateOfBirth)) {
+      const row = form.querySelector('.dob-row[data-dob="' + i + '"]');
+      if (row) {
+        row.querySelector('[data-part="y"]').value = p.DateOfBirth.slice(0, 4);
+        row.querySelector('[data-part="m"]').value = p.DateOfBirth.slice(5, 7);
+        row.querySelector('[data-part="d"]').value = p.DateOfBirth.slice(8, 10);
+        syncDob(row);
+        row.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    }
+    set("PassportNo", p.PassportNo);
+    set("PassportExpiry", p.PassportExpiry);
+    if (i === 0) { set("Email", p.Email); set("ContactNo", p.ContactNo); set("CellCountryCode", p.CellCountryCode); }
+  }
+  function bindSavedPax() {
+    const form = $("paxForm");
+    if (!form || !savedPaxOn()) return;
+    if (!form._savedBound) {
+      form._savedBound = true;
+      form.setAttribute("autocomplete", "off");
+      form.addEventListener("input", (e) => { if (/^(FirstName|LastName)_\d+$/.test(e.target.name || "")) showSavedPaxList(e.target); if (/^(GSTNumber|GSTCompanyName)$/.test(e.target.name || "")) showSavedGstList(e.target); });
+      form.addEventListener("focusin", (e) => { if (/^(FirstName|LastName)_\d+$/.test(e.target.name || "") && e.target.value) showSavedPaxList(e.target); });
+      document.addEventListener("click", (e) => { if (!e.target.closest(".sv-saved-pax") && !/^(FirstName|LastName)_\d+$/.test(e.target.name || "")) closeSavedPaxList(); });
+    }
+    form.querySelectorAll('input[name^="FirstName_"], input[name^="LastName_"]').forEach((el) => el.setAttribute("autocomplete", "off"));
+    let clear = document.getElementById("clearSavedPax");
+    if (!clear) {
+      clear = document.createElement("button");
+      clear.type = "button"; clear.id = "clearSavedPax"; clear.className = "ghost";
+      clear.textContent = "Clear saved passengers and GST";
+      clear.style.cssText = "margin:6px 0 10px;font-size:12.5px";
+      clear.addEventListener("click", () => { try { localStorage.removeItem(SAVED_PAX_KEY); localStorage.removeItem(SAVED_GST_KEY); } catch (e) {} closeSavedPaxList(); clear.hidden = true; });
+      form.insertAdjacentElement("beforebegin", clear);
+    }
+    clear.hidden = !loadSavedPax().length;
+  }
+
+
+  const SAVED_GST_KEY = "sv_admin_saved_gst";
+  function loadSavedGst() { try { const a = JSON.parse(localStorage.getItem(SAVED_GST_KEY) || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+  function saveAdminGst() {
+    if (!savedPaxOn()) return;
+    const g = state.gst || {};
+    if (!String(g.GSTNumber || "").trim() && !String(g.GSTCompanyName || "").trim()) return;
+    try {
+      const list = loadSavedGst();
+      const key = String(g.GSTNumber || g.GSTCompanyName || "").toUpperCase().replace(/\s+/g, "");
+      const at = list.findIndex((x) => String(x.GSTNumber || x.GSTCompanyName || "").toUpperCase().replace(/\s+/g, "") === key);
+      if (at >= 0) list.splice(at, 1);
+      list.unshift({ GSTNumber: String(g.GSTNumber || "").trim().toUpperCase(), GSTCompanyName: String(g.GSTCompanyName || "").trim(), GSTCompanyAddress: String(g.GSTCompanyAddress || "").trim(), GSTCompanyEmail: String(g.GSTCompanyEmail || "").trim(), GSTCompanyContactNumber: String(g.GSTCompanyContactNumber || "").trim(), at: Date.now() });
+      localStorage.setItem(SAVED_GST_KEY, JSON.stringify(list.slice(0, 50)));
+    } catch (e) {}
+  }
+  function showSavedGstList(input) {
+    closeSavedPaxList();
+    if (!savedPaxOn()) return;
+    const q = String(input.value || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    if (!q) return;
+    const hits = loadSavedGst().filter((g) => {
+      const num = String(g.GSTNumber || "").toLowerCase();
+      const name = String(g.GSTCompanyName || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+      return num.includes(q) || name.includes(q);
+    }).slice(0, 8);
+    if (!hits.length) return;
+    const box = document.createElement("div");
+    box.className = "sv-saved-pax";
+    box.setAttribute("role", "listbox");
+    box.style.cssText = "position:absolute;z-index:60;left:0;right:0;top:100%;background:#fff;border:1px solid #c9a24d;border-radius:9px;box-shadow:0 10px 24px rgba(90,20,34,.18);max-height:240px;overflow:auto";
+    hits.forEach((g) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.style.cssText = "display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #f0e6d2;background:#fff;padding:10px 12px;font:600 13.5px/1.35 system-ui,sans-serif;color:#1a1214;cursor:pointer";
+      b.textContent = [g.GSTCompanyName, g.GSTNumber].filter(Boolean).join(" · ");
+      b.addEventListener("mousedown", (e) => e.preventDefault());
+      b.addEventListener("click", () => {
+        const form = $("paxForm");
+        ["GSTNumber", "GSTCompanyName", "GSTCompanyAddress", "GSTCompanyEmail", "GSTCompanyContactNumber"].forEach((k) => {
+          const el = form.querySelector('[name="' + k + '"]');
+          if (!el) return;
+          el.value = g[k] || "";
+          el.dispatchEvent(new Event("input", { bubbles: true }));
+          el.dispatchEvent(new Event("change", { bubbles: true }));
+        });
+        closeSavedPaxList();
+      });
+      box.appendChild(b);
+    });
+    const label = input.closest("label");
+    if (label) { label.style.position = "relative"; label.appendChild(box); }
+  }
+
   function renderPaxForm() {
     const flags = state.flags || {};
     const form = $("paxForm");
@@ -2144,11 +2321,11 @@
         <h3>GST details (required)</h3>
         ${bookedCorporate() ? '<p class="small">This is a Corporate / SME fare. The airline only allows it for a registered business, so enter your company\'s GST details. The airline may check them at check-in.</p>' : ""}
         <div class="pax-grid">
-          <label>GST number<input name="GSTNumber" value="" required placeholder="Your company GSTIN" maxlength="15" autocapitalize="characters" /></label>
-          <label>Company name<input name="GSTCompanyName" value="" required /></label>
-          <label class="w2">Company address<input name="GSTCompanyAddress" value=""${bookedCorporate() ? " required" : ""} /></label>
-          <label>GST email<input name="GSTCompanyEmail" value="" type="email"${bookedCorporate() ? " required" : ""} /></label>
-          <label>GST phone<input name="GSTCompanyContactNumber" value="" inputmode="tel"${bookedCorporate() ? " required" : ""} /></label>
+          <label>GST number<input name="GSTNumber" value="${esc((state.gst && state.gst.GSTNumber) || "")}" required placeholder="Your company GSTIN" maxlength="15" autocapitalize="characters" /></label>
+          <label>Company name<input name="GSTCompanyName" value="${esc((state.gst && state.gst.GSTCompanyName) || "")}" required /></label>
+          <label class="w2">Company address<input name="GSTCompanyAddress" value="${esc((state.gst && state.gst.GSTCompanyAddress) || "")}"${bookedCorporate() ? " required" : ""} /></label>
+          <label>GST email<input name="GSTCompanyEmail" value="${esc((state.gst && state.gst.GSTCompanyEmail) || "")}" type="email"${bookedCorporate() ? " required" : ""} /></label>
+          <label>GST phone<input name="GSTCompanyContactNumber" value="${esc((state.gst && state.gst.GSTCompanyContactNumber) || "")}" inputmode="tel"${bookedCorporate() ? " required" : ""} /></label>
         </div>
       </fieldset>` : "") + '<p class="req-note">* Mandatory fields</p>';
     decorateRequired(form);
@@ -2163,10 +2340,21 @@
       let at = ctl; while (at.parentElement && at.parentElement !== lb) at = at.parentElement;
       lb.insertBefore(s, at);
     });
+    try { bindSavedPax(); } catch (e) {}
     if (!form._reqBound) {
       form._reqBound = true;
       const clear = (e) => { const row = e.target.closest && e.target.closest(".dob-row"); if (row) syncDob(row); const lb = e.target.closest && e.target.closest("label"); if (lb && !lb.querySelector(".dob-warn")) { lb.classList.remove("invalid"); const m = lb.querySelector(".field-err"); if (m) m.remove(); } };
       form.addEventListener("input", clear); form.addEventListener("change", clear);
+      // Title decides gender: Mr / Mstr -> Male, Mrs / Ms / Miss -> Female. Dr and others are left for the passenger to choose.
+      form.addEventListener("change", (e) => {
+        const t = e.target;
+        const m = t && t.name ? /^Title_(\d+)$/.exec(t.name) : null;
+        if (!m) return;
+        const title = String(t.value || "").trim().toLowerCase();
+        const g = ["mr", "mstr", "master"].includes(title) ? "1" : ["mrs", "ms", "miss"].includes(title) ? "2" : "";
+        const gs = form.querySelector('[name="Gender_' + m[1] + '"]');
+        if (g && gs && gs.value !== g) { gs.value = g; gs.dispatchEvent(new Event("change", { bubbles: true })); }
+      });
     }
   }
   function checkRequired(form) {
@@ -2195,6 +2383,7 @@
       GSTCompanyEmail: fd.get("GSTCompanyEmail") || "",
       GSTCompanyContactNumber: fd.get("GSTCompanyContactNumber") || "",
     };
+    state.gst = gst;
     state.pax = state.pax.map((p, i) => {
       const row = {
         ...p,
@@ -2268,6 +2457,10 @@
     $("quoteCard").innerHTML = r ? renderCard(r, 0, -1, { total: quoteCharges.total }).replace(/<button[\s\S]*?<\/button>/, "") +
       `${f.fareFamily ? `<p class="lead" style="margin-top:10px"><strong>Fare:</strong> ${esc(titleCase(f.fareFamily))}${f.upsell ? " (upgraded fare)" : ""}</p>` : ""}<p class="lead" style="margin-top:10px">After verified payment, the airline processes ticket issuance. Your ticket appears when issued.
       ${f.panRequired ? " PAN is required." : ""} ${f.passportRequired ? " Passport is required." : ""} ${f.isGstMandatory ? " GST details are required." : ""}</p>` : "";
+    if (r && state.returnQuote) {
+      $("quoteCard").insertAdjacentHTML("afterbegin", '<p class="eyebrow">Onward flight</p>');
+      $("quoteCard").insertAdjacentHTML("beforeend", '<p class="eyebrow" style="margin-top:14px">Return flight (second ticket)</p>' + renderCard(state.returnQuote, 0, -1, {}).replace(/<button[\s\S]*?<\/button>/, ""));
+    }
     if (r) $("quoteCard").insertAdjacentHTML("beforeend", chargesHtml(quoteCharges));
   }
 
@@ -2277,7 +2470,7 @@
     const pax = state.pax.map((p) => `${p.Title} ${p.FirstName} ${p.LastName}`).join(", ");
     $("reviewBox").innerHTML = `
       <div class="quote-card">
-        ${r.ResultIndex ? renderCard(r, 0, -1, { total: charges().total }).replace(/<button[\s\S]*?<\/button>/, "") : ""}
+        ${r.ResultIndex ? renderCard(r, 0, -1, { total: state.returnQuote ? null : charges().total }).replace(/<button[\s\S]*?<\/button>/, "") + (state.returnQuote ? '<p class="eyebrow" style="margin-top:12px">Return flight (second ticket)</p>' + renderCard(state.returnQuote, 0, -1, {}).replace(/<button[\s\S]*?<\/button>/, "") : "") : ""}
         ${state.flags?.fareFamily ? `<p><strong>Fare:</strong> ${esc(titleCase(state.flags.fareFamily))}</p>` : ""}
         <p><strong>Passengers:</strong> ${esc(pax)}</p>
         ${ssrSummaryLines().length ? `<p><strong>Special requests (sent with the booking):</strong></p><ul class="sr-list">${ssrSummaryLines().map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : ""}
@@ -2334,10 +2527,12 @@
     const b = state.payQuote || {}, d = b.display || {}, paid = state.paidAmount;
     const moneyField = v => v !== "" && v != null && Number.isFinite(Number(v)) && Number(v) >= 0;
     const money = v => moneyField(v) ? "₹" + Number(v).toLocaleString("en-IN", {minimumFractionDigits:2, maximumFractionDigits:2}) : "Not separately supplied";
+    if (state.renderingReturnLeg) return '<section class="ticket-pay"><h4>Payment details</h4><p>The fare for this return ticket is included in the total shown on the onward ticket.</p></section>';
     if (!moneyField(paid)) return '<p>Payment breakdown is not yet available. Check with our desk.</p>';
     const extras=Number(d.extras || 0), fare=Number(d.fare), k3=Number(d.k3gst), surcharge=Number(d.feeSurcharge);
     const remaining=Number(paid)-fare-k3-surcharge-extras;
-    const reconciled=[d.fare,d.k3gst,d.feeSurcharge].every(moneyField)&&Number.isFinite(extras)&&extras>=0&&remaining>=-0.01&&Math.abs((fare+k3+surcharge+extras)-Number(b.total))<=0.02;
+    const lines=fare+k3+surcharge+extras;
+    const reconciled=[d.fare,d.k3gst,d.feeSurcharge].every(moneyField)&&Number.isFinite(extras)&&extras>=0&&remaining>=-0.01&&(Math.abs(lines-Number(b.total))<=0.02||Math.abs(lines+Math.max(0,remaining)-Number(paid))<=0.02);
     const row=(label,value)=>'<div><span>'+label+'</span><b>'+money(value)+'</b></div>';
     return '<section class="ticket-pay"><h4>Payment details</h4>'+(reconciled?row("Fare",fare)+row("K3 / GST",k3)+row("Fee &amp; Surcharge",surcharge)+(extras?row("Seat, meal and baggage",extras):"")+(remaining>0.01?row("Payment convenience fee",remaining):""):'<p>Detailed fare breakdown is awaiting reconciliation; only the verified amount paid is shown.</p>')+row("Total paid",paid)+'</section>';
   }
@@ -2377,6 +2572,37 @@
     const bags = list(p.Baggage).map((x) => (x.Weight ? "+" + x.Weight + " kg" : "") + (route(x) ? " " + route(x) : "")).filter((x) => x.trim());
     return { seat: seats.join(", "), meal: meals.join(", "), bag: bags.join(", ") };
   }
+
+  function ticketRuleText(rules, type) {
+    const list = Array.isArray(rules) ? rules : [];
+    const rows = list.filter((x) => x && Number(x.t) === type);
+    if (!rows.length) return "As per airline fare rules. Please contact our desk before you change or cancel.";
+    const hrs = (h) => h == null ? "" : (h % 24 === 0 && h >= 24 ? (h / 24) + " day" + (h / 24 === 1 ? "" : "s") : h + " hour" + (h === 1 ? "" : "s"));
+    const win = (x) => x.from != null && x.to != null ? hrs(x.from) + " to " + hrs(x.to) + " before departure" : x.from != null ? "more than " + hrs(x.from) + " before departure" : x.to != null ? "up to " + hrs(x.to) + " before departure" : "before departure";
+    const money = (n) => "Rs " + Number(n).toLocaleString("en-IN");
+    return rows.map((x) => {
+      const f = x.fees || {}, bits = [];
+      if (f[1] != null) bits.push("Adult " + money(f[1]));
+      if (f[2] != null) bits.push("Child " + money(f[2]));
+      if (f[3] != null) bits.push("Infant " + money(f[3]));
+      return win(x) + ": " + (bits.length ? bits.join(", ") : "fee not listed") + (x.seg ? " (" + x.seg + ")" : "");
+    }).join("; ");
+  }
+  function ticketFareRulesHtml(legLabel, rules) {
+    const title = "Fare rules" + (legLabel ? " - " + esc(legLabel) : "") + " (per passenger)";
+    const note = '<p class="et-note">Airline charges are per passenger. Fare difference on a date change is extra. Our desk charges may apply.</p>';
+    if (Array.isArray(rules) && rules.length) {
+      return '<section class="et-sec et-rules"><h4>' + title + '</h4><p><b>Cancellation:</b> ' + esc(ticketRuleText(rules, 0)) + '</p><p><b>Date change:</b> ' + esc(ticketRuleText(rules, 1)) + '</p>' + note + '</section>';
+    }
+    const f = legLabel === "Return" ? (state.returnQuote || {}) : (state.quote || state.chosen || {});
+    let parsed = null;
+    try {
+      const fr = legLabel === "Return" ? state.returnFareRules : state.fareRules;
+      if (fr) { parsed = []; fmReadRuleTables(fr, parsed); if (!parsed.length) parsed = null; }
+    } catch (e) { parsed = null; }
+    return '<section class="et-sec et-rules"><h4>' + title + '</h4><p><b>Cancellation:</b> ' + esc(fmCancelText(f, parsed)) + '</p><p><b>Date change:</b> ' + esc(fmChangeText(f, parsed, [])) + '</p>' + note + '</section>';
+  }
+
   function renderPass() {
     $("printTicket").hidden = true;
     if ($("downloadTicket")) $("downloadTicket").hidden = true;
@@ -2424,7 +2650,7 @@
     const bag0 = segs[0] || {};
     const svcRows = pax.map((p) => { const sv = etServices(p); return `<tr><td data-l="Passenger">${v([p.FirstName, p.LastName].filter(Boolean).join(" ").toUpperCase() || p.Name)}</td><td data-l="Cabin bag">${v(bag0.CabinBaggage)}</td><td data-l="Check-in bag">${v(bag0.Baggage)}${sv.bag ? "<br><small>Extra: " + esc(sv.bag) + "</small>" : ""}</td><td data-l="Seat">${esc(sv.seat || "Not selected")}</td><td data-l="Meal">${esc(sv.meal || "Not selected")}</td></tr>`; }).join("");
     let requests = []; try { requests = ssrSummaryLines(); } catch {}
-    const payMethod = state.payMethod === "upi_qr" ? "UPI QR" : state.paidAmount != null ? "Razorpay" : "";
+    const payMethod = state.payMethod === "upi_qr" ? "UPI QR" : state.payMethod === "wallet" ? "Admin Desk wallet" : state.paidAmount != null ? "Razorpay" : "";
     $("boardPass").innerHTML = `<article class="issued-ticket et">
       <header class="et-head"><img class="et-brandlogo" src="${esc(TICKET_LOGO)}" alt="Sarvadhara Travels" width="96" height="96" />
         <div class="et-brand"><h3>SARVADHARA TRAVELS</h3><p>A unit of SarvadharaSai Enterprises</p><p>info@sarvadharatravels.in</p><p>+91 99402 99543</p></div>
@@ -2444,13 +2670,41 @@
         <li>Carry a valid government-issued photo ID.</li><li>Complete airline check-in before departure.</li>
         <li>Baggage, changes and cancellation are subject to the fare rules and airline conditions.</li>
         <li>For international travel, check passport, visa and transit requirements.</li><li>This e-ticket is not a boarding pass.</li></ul></section>
-        <section class="et-sec">${ticketBreakdown()}${payMethod ? `<p class="et-note">Payment method: ${esc(payMethod)}</p>` : ""}</section></div>
+        <section class="et-sec">${ticketBreakdown()}${payMethod ? `<p class="et-note et-paymethod">Payment method: ${esc(payMethod)}</p>` : ""}</section></div>
+      ${(() => { const g = state.gst || (state.pax && state.pax[0]) || {}; return g.GSTNumber || g.GSTCompanyName ? '<section class="et-sec et-gst"><h4>GST details</h4><p>' + [g.GSTCompanyName, g.GSTNumber ? "GSTIN " + g.GSTNumber : "", g.GSTCompanyAddress].filter(Boolean).map(esc).join(" · ") + '</p></section>' : ""; })()}
+      ${ticketFareRulesHtml("", state.bookedRules)}
+      ${state.returnMissing ? '<p class="form-err"><strong>The return flight was NOT booked.</strong> Only the flight shown above is ticketed. Please contact us before travelling.</p>' : ""}
       <footer class="et-foot"><p><b>Booking support: +91 99402 99543 | info@sarvadharatravels.in</b></p>
         <p>Sarvadhara Travels acts as a booking agent. Terms: sarvadharatravels.in/terms.html</p>
         <p>sarvadharatravels.in · Website designed by SarvadharaSai, a group of SarvadharaSai Enterprises.</p></footer></article>`;
-    $("printTicket").hidden = !printable;
-    if ($("downloadTicket")) $("downloadTicket").hidden = !printable;
+    if (state.returnBooking) {
+      const keep = { booking: state.booking, pnr: state.pnr, bookingId: state.bookingId, quote: state.quote, chosen: state.chosen, rules: state.bookedRules, rb: state.returnBooking, miss: state.returnMissing };
+      const onwardHtml = $("boardPass").innerHTML;
+      const rt = (state.splitBookings || []).find((x) => x.leg === "Return") || {};
+      try {
+        state.booking = keep.rb; state.pnr = rt.pnr || ""; state.bookingId = rt.bookingId || "";
+        state.quote = state.returnQuote || state.quote; state.chosen = state.returnChosen || state.chosen; state.bookedRules = null; state.returnBooking = null; state.returnMissing = false; state.renderingReturnLeg = true;
+        renderPass();
+        const retHtml = $("boardPass").innerHTML;
+        $("boardPass").innerHTML = '<p class="eyebrow" style="margin:0 0 6px">Onward ticket</p>' + onwardHtml + '<p class="eyebrow" style="margin:18px 0 6px">Return ticket (second ticket)</p>' + retHtml;
+      } finally {
+        state.renderingReturnLeg = false;
+        state.booking = keep.booking; state.pnr = keep.pnr; state.bookingId = keep.bookingId; state.quote = keep.quote; state.chosen = keep.chosen; state.bookedRules = keep.rules; state.returnBooking = keep.rb; state.returnMissing = keep.miss;
+      }
+    }
+    syncAdminPrintButtons(printable);
     $("releaseBtn").hidden = true;
+  }
+
+  function deskActive() { try { return !!(window.SVDesk && window.SVDesk.isActive && window.SVDesk.isActive()); } catch (e) { return false; } }
+  function syncAdminPrintButtons(printable) {
+    const on = deskActive() && printable && !!document.querySelector("#boardPass .et");
+    ["printTicketFare", "printTicketNoFare", "downloadTicketFare", "downloadTicketNoFare"].forEach((id) => { const b = $(id); if (b) b.hidden = !on; });
+    if (on) { $("printTicket").hidden = true; if ($("downloadTicket")) $("downloadTicket").hidden = true; }
+    else if (printable) { $("printTicket").hidden = false; if ($("downloadTicket")) $("downloadTicket").hidden = false; }
+  }
+  function setFareHidden(hide) {
+    document.querySelectorAll("#boardPass .et").forEach((t) => t.classList.toggle("et-nofare", !!hide));
   }
   // Download a real PDF file of the same ticket (A4), made in the browser from the ticket shown on screen.
   function loadScriptOnce(src) {
@@ -2461,7 +2715,8 @@
     });
   }
   async function downloadTicketPdf() {
-    const btn = $("downloadTicket"), src = document.querySelector("#boardPass .et");
+    const btn = $("downloadTicket"), tickets = Array.from(document.querySelectorAll("#boardPass .et")), src = tickets.length > 1 ? Object.assign(document.createElement("div"), {}) : tickets[0];
+    if (tickets.length > 1) tickets.forEach((t, i) => { const c = t.cloneNode(true); if (i) c.style.marginTop = "28px"; src.appendChild(c); });
     if (!src) return;
     const base = EMBLEM.replace(/tbo-uat\/emblem\.png.*$/, "vendor/");
     if (btn) { btn.disabled = true; btn.textContent = "Preparing PDF…"; }
@@ -2483,7 +2738,7 @@
       const usable = pw - margin * 2, k = usable / canvas.width, pageH = Math.floor((ph - margin * 2) / k);
       // Page breaks only between sections, never through a table row
       const top0 = clone.getBoundingClientRect().top;
-      const cuts = Array.from(clone.querySelectorAll(".et-head,.et-bar,.et-route,.et-sec h4,.et-table tr,.et-day,.et-leg,.et-layover,.et-cols,.et-foot")).map((el) => Math.round((el.getBoundingClientRect().top - top0) * scale)).filter((y) => y > 0).sort((a, b) => a - b);
+      const cuts = Array.from(clone.querySelectorAll(".et-head,.et-bar,.et-route,.et-sec,.et-table tr,.et-day,.et-leg,.et-layover,.et-cols,.et-foot")).map((el) => Math.round((el.getBoundingClientRect().top - top0) * scale)).filter((y) => y > 0).sort((a, b) => a - b);
       let y = 0, page = 0;
       while (y < canvas.height - 2) {
         let end = Math.min(canvas.height, y + pageH);
@@ -2675,7 +2930,7 @@
     const next = state.lists;
     state.results = next.combined.length ? next.combined : [...next.ob, ...next.ib];
     state.returnNote = next.ob.length && next.ib.length
-      ? "Onward and return are two separate tickets. Book the onward flight first. After it is confirmed, choose Book another flight for the return."
+      ? "Onward and return are two separate tickets. Choose one onward flight and one return flight, then press Continue. Both tickets are booked together."
       : "";
   }
 
@@ -2736,6 +2991,7 @@
     state.searchStatus = "loading";
     state.results = []; state.lists = {combined: [], ob: [], ib: []}; state.viewList = []; state.viewGroups = [];
     state.chosen = null; state.quote = null; state.pax = []; state.group = null; state.payment = null; state.payRef = null;
+    state.splitPick = {}; state.returnChosen = null; state.returnQuote = null; state.returnFareRules = null;
     state.payQuote = null; state.paidAmount = null; state.booking = null; state.pnr = null; state.bookingId = null; state.ticketed = undefined; state.ssrLoaded = false; state.ssrSel = []; state.ssrModel = null; state.ssrPicks = { meals: [], bags: [], seats: [] }; state.extras = 0; state.hold = null; clearFareCaches();
     state.searchAt = null; state.returnNote = ""; state.calMap = {}; state.calError = false;
     $("resultsErr").textContent = "";
@@ -2947,8 +3203,16 @@
       }
       const oldQuote = state.quote;
       const was = offered(oldQuote);
-      const quote = await api("/fare-quote", { resultIndex: ri, previousFare: was, fareFamily: fam, upsell: isUp });
+      let retBody = {};
+      if (state.returnChosen && isSplitResults()) {
+        const i2 = findInResults(state.retPickKey || flightKey(state.returnChosen), state.retPickName || resFareName(state.returnChosen), state.lists && state.lists.ib);
+        if (!i2) { await expiredPickAgain(); return false; }
+        state.returnChosen = i2;
+        retBody = { returnResultIndex: i2.ResultIndex };
+      }
+      const quote = await api("/fare-quote", Object.assign({ resultIndex: ri, previousFare: was, fareFamily: fam, upsell: isUp }, retBody));
       if (!quote || !quote.ok) { await expiredPickAgain(); return false; }
+      if (quote.returnQuote) state.returnQuote = quote.returnQuote;
       const now = offered(quote.quote);
       const oldTotal = shownTotal(oldQuote, was), newTotal = shownTotal(quote.quote, now);
       const changed = Math.abs(newTotal - oldTotal) > 1;
@@ -3025,6 +3289,118 @@
     } catch (err) {
       hideLoading();
       $("resultsErr").textContent = err.message || "Could not price this fare.";
+    }
+  }
+
+
+  /* ---------- domestic return = two separate tickets: choose onward AND return before continuing ---------- */
+  function isSplitResults() {
+    const L = state.lists || {};
+    return !(L.combined && L.combined.length) && !!(L.ob && L.ob.length && L.ib && L.ib.length);
+  }
+  function legOfResult(r) {
+    const ri = String(r && r.ResultIndex || "");
+    const L = state.lists || {};
+    if ((L.ib || []).some((x) => String(x.ResultIndex) === ri)) return "ib";
+    if ((L.ob || []).some((x) => String(x.ResultIndex) === ri)) return "ob";
+    return /^IB/i.test(ri) ? "ib" : "ob";
+  }
+  function splitBar() {
+    let bar = document.getElementById("splitReturnBar");
+    if (!bar) {
+      bar = document.createElement("div");
+      bar.id = "splitReturnBar";
+      bar.setAttribute("role", "region");
+      bar.setAttribute("aria-label", "Return trip selection");
+      bar.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:2147482000;background:#fffdf8;border-top:2px solid #c9a24d;box-shadow:0 -6px 18px rgba(90,20,34,.15);padding:10px 14px calc(10px + env(safe-area-inset-bottom));font:600 13.5px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#1a1214";
+      bar.innerHTML = '<div style="max-width:1100px;margin:0 auto;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap"><div id="splitReturnText" style="flex:1 1 220px"></div><button type="button" id="splitReturnGo" class="cta" style="border:0;border-radius:9px;padding:11px 18px;background:#5a1422;color:#fff;font-weight:700;cursor:pointer">Continue with both flights</button></div>';
+      document.body.appendChild(bar);
+      bar.querySelector("#splitReturnGo").addEventListener("click", () => {
+        const sp = state.splitPick || {};
+        if (!sp.ob || !sp.ib) { const t = document.getElementById("splitReturnText"); if (t) t.textContent = !sp.ob ? "Please choose your onward flight first." : "Please choose your return flight from the Return list."; return; }
+        pickSplitReturn(sp.ob.r, sp.ob.g, sp.ib.r);
+      });
+    }
+    return bar;
+  }
+  function paintSplitBar() {
+    const on = isSplitResults() && !$("step-results").hidden;
+    const bar = splitBar();
+    bar.hidden = !on;
+    document.body.style.paddingBottom = on ? "96px" : "";
+    if (!on) return;
+    const sp = state.splitPick || {};
+    const leg = (x) => { const sg = iterSegs(x.Segments); const a = sg[0] || {}, z = sg[sg.length - 1] || {}; return esc(flightNos(x)) + " " + esc(hhmm(depT(a))) + " " + esc(airportCode(a.Origin)) + "→" + esc(airportCode(z.Destination)); };
+    const txt = document.getElementById("splitReturnText");
+    txt.innerHTML = "<div>Onward: " + (sp.ob ? "<b>" + leg(sp.ob.r) + "</b> · " + inr(resTotal(sp.ob.r)) : "<i>not chosen yet</i>") + "</div><div>Return: " + (sp.ib ? "<b>" + leg(sp.ib.r) + "</b> · " + inr(resTotal(sp.ib.r)) : "<i>not chosen yet</i>") + "</div>";
+    const go = document.getElementById("splitReturnGo");
+    go.disabled = !(sp.ob && sp.ib);
+    go.style.opacity = go.disabled ? ".55" : "1";
+    document.querySelectorAll("#resultList .fcard.split-chosen").forEach((c) => c.classList.remove("split-chosen"));
+    [sp.ob, sp.ib].forEach((x) => { if (x && x.card) { x.card.classList.add("split-chosen"); x.card.style.outline = "3px solid #1d6b3c"; } });
+  }
+  function chooseSplitLeg(r, g, card) {
+    state.splitPick = state.splitPick || {};
+    const leg = legOfResult(r);
+    const prev = state.splitPick[leg];
+    if (prev && prev.card) prev.card.style.outline = "";
+    state.splitPick[leg] = { r, g, card };
+    paintSplitBar();
+    const sp = state.splitPick;
+    if (sp.ob && !sp.ib) {
+      const heads = document.querySelectorAll("#resultList .leg-head");
+      if (heads[1]) heads[1].scrollIntoView({ behavior: "smooth", block: "start" });
+      sarathiSay("Onward flight chosen. Now choose your return flight from the Return list below.");
+    } else if (!sp.ob && sp.ib) {
+      sarathiSay("Return flight chosen. Now choose your onward flight from the Onward list.");
+    } else if (sp.ob && sp.ib) {
+      sarathiSay("Both flights chosen. Press Continue with both flights.");
+    }
+  }
+  async function pickSplitReturn(ob, obGroup, ib) {
+    showLoading("Checking fares for both flights…");
+    $("resultsErr").textContent = "";
+    try {
+      if (state.searchAt && Date.now() - state.searchAt > KEEP_MS) {
+        await silentSearch();
+        const o2 = findInResults(flightKey(ob), resFareName(ob), state.lists && state.lists.ob);
+        const i2 = findInResults(flightKey(ib), resFareName(ib), state.lists && state.lists.ib);
+        if (!o2 || !i2) { hideLoading(); await expiredPickAgain(); return; }
+        ob = o2; ib = i2; obGroup = null; state.splitPick = {};
+      }
+      if (!obGroup) obGroup = groupFor(ob);
+      const ruleP = ruleRaw(ob.ResultIndex);
+      const upP = upsellRaw(ob);
+      const retRuleP = ruleRaw(ib.ResultIndex);
+      const [rule, up] = await Promise.all([ruleP, upP]);
+      if (up.traceExpired || rule.traceExpired) { hideLoading(); return refreshExpiredSearch(); }
+      showLoading("Re-pricing both fares…");
+      const baseOpt = (up.ok && Array.isArray(up.options)) ? up.options.find((o) => o.isBase) : null;
+      const quote = await api("/fare-quote", { resultIndex: ob.ResultIndex, returnResultIndex: ib.ResultIndex, previousFare: offered(ob), fareFamily: (baseOpt && baseOpt.fareFamilyCode && baseOpt.fareFamily) || ob.FareClassification?.Type || "" });
+      const retRule = await retRuleP;
+      hideLoading();
+      if (quote.traceExpired) return refreshExpiredSearch();
+      if (!quote.ok) { $("resultsErr").textContent = quote.error || "Fare quote failed."; showStep("results"); return; }
+      state.chosen = ob;
+      state.quote = quote.quote;
+      state.returnChosen = ib;
+      state.returnQuote = quote.returnQuote || null;
+      state.returnFareRules = retRule && retRule.ok ? retRule.fareRule : null;
+      state.flags = quote.flags || {};
+      state.fareRules = rule.ok ? rule.fareRule : null;
+      prefetchSsr();
+      const cols = buildFareColumns(ob, obGroup, (up.ok && Array.isArray(up.options)) ? up.options : []);
+      state.upsell = { options: cols, available: cols.length > 1, message: up.message || "" };
+      state.upsellPick = Math.max(0, cols.findIndex((o) => o.isBase));
+      state.pickKey = flightKey(ob); state.pickName = resFareName(ob); state.pickUpsell = "";
+      state.retPickKey = flightKey(ib); state.retPickName = resFareName(ib);
+      renderRuleSummary();
+      renderUpsell();
+      renderQuote();
+      showStep("quote");
+    } catch (err) {
+      hideLoading();
+      $("resultsErr").textContent = err.message || "Could not price these fares.";
     }
   }
 
@@ -3132,12 +3508,13 @@
     }
     showLoading(`Re-pricing ${titleCase(o.fareFamily)}…`);
     try {
-      const quote = await api("/fare-quote", { resultIndex: o.resultIndex, previousFare: o.customerFare != null ? o.customerFare : o.offeredFare, fareFamily: o.fareFamily, upsell: !!o.fromUpsell });
+      const quote = await api("/fare-quote", Object.assign({ resultIndex: o.resultIndex, previousFare: o.customerFare != null ? o.customerFare : o.offeredFare, fareFamily: o.fareFamily, upsell: !!o.fromUpsell }, state.returnQuote && state.returnChosen ? { returnResultIndex: state.returnQuote.ResultIndex || state.returnChosen.ResultIndex } : {}));
       hideLoading();
       if (quote.traceExpired) return refreshExpiredSearch();
       if (!quote.ok) { $("upsellErr").textContent = quote.error || "Could not price this fare option. Your earlier fare is kept."; return; }
       state.upsellPick = i;
       state.quote = quote.quote;
+      if (quote.returnQuote) state.returnQuote = quote.returnQuote;
       state.flags = quote.flags || {};
       state.ssrPicks = { meals: [], bags: [], seats: [] };
       if (o.fromUpsell) state.pickUpsell = o.fareFamily; else { state.pickName = o.fareFamily; state.pickUpsell = ""; }
@@ -3501,6 +3878,14 @@
       state.booking = res.booking || res.raw;
       state.pnr = res.pnr;
       state.bookingId = res.bookingId;
+      state.splitBookings = Array.isArray(res.bookings) ? res.bookings : [];
+      state.returnMissing = !!res.returnMissing;
+      const obB = state.splitBookings.find((x) => x.leg !== "Return");
+      const rtB = state.splitBookings.find((x) => x.leg === "Return");
+      state.returnBooking = rtB ? rtB.booking : null;
+      state.returnPnr = rtB ? rtB.pnr : "";
+      if (obB && obB.booking) { state.booking = obB.booking; if (obB.pnr) state.pnr = obB.pnr; if (obB.bookingId) state.bookingId = obB.bookingId; }
+
       state.ssrDenied = !!res.ssrDenied;
       state.ssrMessage = res.ssrMessage || "";
       state.isLcc = isLcc;
@@ -3663,7 +4048,7 @@
         sarathiSay(res.ok ? "Your group is booked. PNRs: " + res.pnrs.join(", ") + "." : res.error);
         return;
       }
-      if (!res.ok) {
+      if (!res.ok && !(res.splitReturn && (res.parts || []).some((p) => p.ok))) {
         showStep("pay");
         $("payPanel").innerHTML = '<div class="pay-step"><p class="form-err"><strong>' + esc(res.error || "The booking could not be completed.") + '</strong></p>' + amountsHtml(res) + '<p class="lead">Our team has been told and will contact you. WhatsApp +91 99402 99543 or email info@sarvadharatravels.in.</p></div>';
         sarathiSay("I am sorry, the airline did not confirm this booking. Please do not pay again. Our team will check the payment and the booking with the airline and contact you about the refund.");
@@ -3673,6 +4058,14 @@
       state.booking = res.booking || res.raw;
       state.pnr = res.pnr;
       state.bookingId = res.bookingId;
+      state.splitBookings = Array.isArray(res.bookings) ? res.bookings : [];
+      state.returnMissing = !!res.returnMissing;
+      const obB = state.splitBookings.find((x) => x.leg !== "Return");
+      const rtB = state.splitBookings.find((x) => x.leg === "Return");
+      state.returnBooking = rtB ? rtB.booking : null;
+      state.returnPnr = rtB ? rtB.pnr : "";
+      if (obB && obB.booking) { state.booking = obB.booking; if (obB.pnr) state.pnr = obB.pnr; if (obB.bookingId) state.bookingId = obB.bookingId; }
+
       state.ssrDenied = !!res.ssrDenied;
       state.ssrMessage = res.ssrMessage || "";
       state.isLcc = isLcc;
@@ -4024,6 +4417,7 @@
       if (!g) return;
       const k = (state.selIdx || [])[gi];
       if (k == null || !g[k]) { askFareChoice(b.closest(".fcard")); return; }
+      if (isSplitResults()) { chooseSplitLeg(g[k], g, b.closest(".fcard")); return; }
       pickFlight(g[k], g);
     });
     $("resultList").addEventListener("pointerdown", (e) => {
@@ -4071,6 +4465,7 @@
       if (!b) return;
       const g = (state.viewGroups || [])[state.fmGroup];
       closeFareModal();
+      if (g && isSplitResults()) { chooseSplitLeg(g[Number(b.dataset.fmpick)] || g[0], g, null); return; }
       if (g) pickFlight(g[Number(b.dataset.fmpick)] || g[0], g);
     });
     if ($("fmFullClose")) $("fmFullClose").addEventListener("click", () => { $("fmFull").hidden = true; });
@@ -4096,6 +4491,8 @@
       $("paxErr").textContent = "";
       if (!checkRequired($("paxForm"))) { $("paxErr").textContent = "Please fill in the highlighted fields."; return; }
       readPaxForm();
+      saveAdminPassengers();
+      saveAdminGst();
       if (isGroup()) readDeskRequests();
       const lead = state.pax[0] || {};
       const missing = state.pax.findIndex((p) => !String(p.FirstName || "").trim() || !String(p.LastName || "").trim() || (p.PaxType !== 1 && !p.DateOfBirth));
@@ -4147,13 +4544,22 @@
       }
       if (from === "review" && step !== "pay") askWhyCancel("back"); // cancelling just before payment
       if (from === "pax" && $("paxForm") && $("paxForm").querySelector("input,select")) { try { readPaxForm(); } catch {} }
-      if (step === "pax") { renderPaxForm(); renderGroupDeskBox(); }
+      if (step === "pax") { renderPaxForm(); renderGroupDeskBox(); bindSavedPax(); }
       if (step === "ssr") openExtras();
       if (step === "review") { renderReview(); const rb = $("reviewBackBtn"); if (rb) rb.dataset.go = isGroup() ? "pax" : "ssr"; }
       if (step === "pay") renderPay();
       showStep(step);
     });
     $("printTicket").addEventListener("click", printTicketWhenReady);
+    const adminPrint = async (hideFare, pdf) => {
+      setFareHidden(hideFare);
+      try { if (pdf) await downloadTicketPdf(); else await printTicketWhenReady(); }
+      finally { setTimeout(() => setFareHidden(false), pdf ? 0 : 800); }
+    };
+    $("printTicketFare")?.addEventListener("click", () => adminPrint(false, false));
+    $("printTicketNoFare")?.addEventListener("click", () => adminPrint(true, false));
+    $("downloadTicketFare")?.addEventListener("click", () => adminPrint(false, true));
+    $("downloadTicketNoFare")?.addEventListener("click", () => adminPrint(true, true));
     $("downloadTicket")?.addEventListener("click", downloadTicketPdf);
     $("detailsBtn").addEventListener("click", async () => {
       showLoading("Refreshing booking details…");
@@ -4163,6 +4569,11 @@
         if (!res.ok) { $("confirmErr").textContent = res.error; return; }
         state.booking = res.booking || res.raw || state.booking;
         if (res.ticketed === true) state.ticketed = true;
+        const rt = (state.splitBookings || []).find((x) => x.leg === "Return");
+        if (rt && rt.bookingId) {
+          try { const r2 = await api("/booking-details", { pnr: rt.pnr, bookingId: rt.bookingId }); if (r2 && r2.ok && (r2.booking || r2.raw)) rt.booking = r2.booking || r2.raw; } catch (e) {}
+          state.returnBooking = rt.booking;
+        }
         renderPass();
       } catch (err) { hideLoading(); $("confirmErr").textContent = err.message; }
     });

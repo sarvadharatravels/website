@@ -17,7 +17,7 @@
   <meta name="theme-color" content="#7A1F2B" />
   <meta name="tbo-api" content="https://sarvadhara-tbo-uat.sarvadhara.workers.dev/api" />
   <link rel="icon" href="https://sarvadharatravels.in/favicon.ico" />
-  <link rel="stylesheet" href="assets/tbo-uat/tbo-uat.css?v=1224tm" />
+  <link rel="stylesheet" href="assets/tbo-uat/tbo-uat.css?v=1225fx" />
   <!-- Background photos (450 KB) load after the page is shown, so the search form appears at once -->
   <link rel="preload" as="style" href="assets/tbo-uat/immersive-scenes.css?v=1" onload="this.onload=null;this.rel='stylesheet'" />
   <noscript><link rel="stylesheet" href="assets/tbo-uat/immersive-scenes.css?v=1" /></noscript>
@@ -294,6 +294,10 @@
         <button type="button" class="ghost" id="detailsBtn">Refresh booking details</button>
         <button type="button" class="cta" id="downloadTicket" hidden>Download PDF</button>
         <button type="button" class="ghost" id="printTicket" hidden>Print ticket</button>
+        <button type="button" class="cta" id="printTicketFare" hidden>Print ticket (with fare)</button>
+        <button type="button" class="ghost" id="printTicketNoFare" hidden>Print ticket (without fare)</button>
+        <button type="button" class="cta" id="downloadTicketFare" hidden>Download PDF (with fare)</button>
+        <button type="button" class="ghost" id="downloadTicketNoFare" hidden>Download PDF (without fare)</button>
         <button type="button" class="ghost" id="releaseBtn" hidden>Release hold / cancel</button>
         <button type="button" class="cta" data-go="search">Book another flight</button>
       </div>
@@ -383,8 +387,8 @@
   </div>
   <div class="exit-veil" id="exitVeil" hidden></div>
   <script src="assets/airports.js?v=14"></script>
-  <script src="assets/admin-desk-mode.js?v=1"></script>
-  <script src="assets/tbo-uat/tbo-uat.js?v=ix5"></script>
+  <script src="assets/admin-desk-mode.js?v=2"></script>
+  <script src="assets/tbo-uat/tbo-uat.js?v=ix6"></script>
   <script src="assets/tbo-uat/airport-lounge.js?v=mob1" defer></script>
   <script src="assets/tbo-uat/flight-atelier.js?v=1" defer></script>
   <script src="assets/tbo-uat/journey-lens.js?v=2" defer></script>

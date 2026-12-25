@@ -103,6 +103,20 @@
       '</div>';
     if (document.body.firstChild) document.body.insertBefore(bar, document.body.firstChild);
     else document.body.appendChild(bar);
+    // Keep the site's own fixed/sticky header visible below this bar (it used to be covered after scrolling).
+    var place = function () {
+      var h = bar.offsetHeight || 0;
+      document.documentElement.style.setProperty('--sv-admin-bar-h', h + 'px');
+    };
+    if (!document.getElementById('sv-admin-desk-offset')) {
+      var os = document.createElement('style');
+      os.id = 'sv-admin-desk-offset';
+      os.textContent = 'body.airport-lounge .top{top:var(--sv-admin-bar-h,0px)!important}.site-header,#bar{top:var(--sv-admin-bar-h,0px)!important}';
+      document.head.appendChild(os);
+    }
+    place();
+    window.addEventListener('resize', place);
+    if (window.ResizeObserver) { try { new ResizeObserver(place).observe(bar); } catch (e) {} }
     var outBtn = document.getElementById('svAdminDeskSignOut');
     if (outBtn) {
       outBtn.onclick = function () {

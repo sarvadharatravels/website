@@ -38,6 +38,13 @@
   th, td { text-align:left; padding:9px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
   th { font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.03em; }
   @media (max-width:600px) { header { padding:12px 14px; } .card { padding:16px; } }
+  @media (max-width:700px) {
+    #histTbl, #histTbl tbody, #histTbl tr, #histTbl td { display:block; width:100%; box-sizing:border-box; }
+    #histTbl thead { display:none; }
+    #histTbl tr { border:1px solid var(--line); border-radius:10px; padding:6px 10px; margin:0 0 10px; }
+    #histTbl td { display:flex; justify-content:space-between; gap:12px; border:0; padding:5px 0; text-align:right; overflow-wrap:anywhere; }
+    #histTbl td:before { content:attr(data-l); font-size:11px; font-weight:700; color:var(--muted); text-transform:uppercase; text-align:left; flex:none; }
+  }
 </style>
 </head>
 <body>
@@ -173,12 +180,12 @@
         if (det.invoice_no) extra += ' · ' + det.invoice_no;
       } catch (e) {}
       return '<tr>' +
-        '<td>' + esc(dt) + '</td>' +
-        '<td>' + esc(x.kind) + '</td>' +
-        '<td>' + esc((x.ref || x.order_id || '—') + extra) + '</td>' +
-        '<td>' + inr(x.website_fare) + '</td>' +
-        '<td>' + inr(x.wallet_charge) + '</td>' +
-        '<td>' + esc(x.dry_run ? 'dry run' : (x.status || 'ok')) + '</td>' +
+        '<td data-l="Date">' + esc(dt) + '</td>' +
+        '<td data-l="Service">' + esc(x.kind) + '</td>' +
+        '<td data-l="Reference">' + esc((x.ref || x.order_id || '—') + extra) + '</td>' +
+        '<td data-l="Customer total">' + inr(x.website_fare) + '</td>' +
+        '<td data-l="Wallet cost">' + inr(x.wallet_charge) + '</td>' +
+        '<td data-l="Status">' + esc(x.dry_run ? 'dry run' : (x.status || 'ok')) + '</td>' +
       '</tr>';
     }).join('');
   }

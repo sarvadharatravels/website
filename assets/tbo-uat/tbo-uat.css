@@ -953,3 +953,28 @@ body.airport-lounge #step-results .fcard .fr-corp{grid-column:2/-1;justify-self:
 
 .tm{font-size:.58em;font-weight:700;letter-spacing:0;line-height:0;vertical-align:super;position:relative;top:-.08em}
 .tm-note{margin:6px 0 0;font-size:.72rem;line-height:1.45;color:#6f675e}
+
+/* E-ticket PDF and print: always the full desktop table, never the phone stacked labels */
+.et-pdf-holder .issued-ticket.et .et-table thead{display:table-header-group!important}
+.et-pdf-holder .issued-ticket.et .et-table tr{display:table-row!important;border-bottom:0;padding:0}
+.et-pdf-holder .issued-ticket.et .et-table td,.et-pdf-holder .issued-ticket.et .et-table th{display:table-cell!important;text-align:left}
+.et-pdf-holder .issued-ticket.et .et-table td:before{content:none!important;display:none!important}
+@media print{
+  .issued-ticket.et .et-table thead{display:table-header-group!important}
+  .issued-ticket.et .et-table tr{display:table-row!important}
+  .issued-ticket.et .et-table td,.issued-ticket.et .et-table th{display:table-cell!important}
+  .issued-ticket.et .et-table td:before{content:none!important;display:none!important}
+}
+/* Admin Wallet Mode: print / download without the fare block. Fare rules stay. */
+.issued-ticket.et.et-nofare .ticket-pay,.issued-ticket.et.et-nofare .et-note.et-paymethod{display:none!important}
+.issued-ticket.et.et-nofare .et-cols{grid-template-columns:1fr}
+#splitReturnBar[hidden]{display:none!important}
+
+/* Phone: nearby-date strip and departure timeline scroll inside their own box, never sideways across the page */
+.calendar-tray,.atelier-timeline-scroll{max-width:100%;min-width:0}
+/* Phone: flight cards stay inside the screen (fare choices stack instead of forcing the card wider) */
+@media(max-width:600px){
+  body.airport-lounge #step-results .fcard.tbo{min-width:0;max-width:100%}
+  body.airport-lounge #step-results .fcard .frows{grid-template-columns:minmax(0,1fr)!important}
+  .airport-lounge #step-results #resultList,.airport-lounge #step-results .leg-head{min-width:0;max-width:100%}
+}
