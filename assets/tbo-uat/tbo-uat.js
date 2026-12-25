@@ -794,6 +794,12 @@
     }).join("") + '</ul>' : ""}`;
   }
 
+  // Judge Corporate / SME from the fare that is actually priced (state.quote). state.chosen is the fare first
+  // picked in the results list and stays behind when the customer switches fare under "Compare and choose your fare",
+  // so a normal fare picked after a Corporate / SME one must not be treated as Corporate / SME.
+  function bookedCorporate() {
+    return isCorporate(state.quote || state.chosen || {});
+  }
   function isCorporate(r) {
     const segs = iterSegs(r.Segments || []);
     const text = [r.ResultFareType, r.AirlineRemark, r.FareClassification?.Type, ...segs.map((s) => s.SupplierFareClass)].filter(Boolean).join(" ");
@@ -2102,16 +2108,16 @@
           ` : ""}
         </div>
       </fieldset>
-    `).join("") + (flags.isGstMandatory || isCorporate(state.quote || {}) || isCorporate(state.chosen || {}) ? `
+    `).join("") + (flags.isGstMandatory || bookedCorporate() ? `
       <fieldset class="pax-card">
         <h3>GST details (required)</h3>
-        ${isCorporate(state.quote || {}) || isCorporate(state.chosen || {}) ? '<p class="small">This is a Corporate / SME fare. The airline only allows it for a registered business, so enter your company\'s GST details. The airline may check them at check-in.</p>' : ""}
+        ${bookedCorporate() ? '<p class="small">This is a Corporate / SME fare. The airline only allows it for a registered business, so enter your company\'s GST details. The airline may check them at check-in.</p>' : ""}
         <div class="pax-grid">
           <label>GST number<input name="GSTNumber" value="" required placeholder="Your company GSTIN" maxlength="15" autocapitalize="characters" /></label>
           <label>Company name<input name="GSTCompanyName" value="" required /></label>
-          <label class="w2">Company address<input name="GSTCompanyAddress" value=""${isCorporate(state.quote || {}) || isCorporate(state.chosen || {}) ? " required" : ""} /></label>
-          <label>GST email<input name="GSTCompanyEmail" value="" type="email"${isCorporate(state.quote || {}) || isCorporate(state.chosen || {}) ? " required" : ""} /></label>
-          <label>GST phone<input name="GSTCompanyContactNumber" value="" inputmode="tel"${isCorporate(state.quote || {}) || isCorporate(state.chosen || {}) ? " required" : ""} /></label>
+          <label class="w2">Company address<input name="GSTCompanyAddress" value=""${bookedCorporate() ? " required" : ""} /></label>
+          <label>GST email<input name="GSTCompanyEmail" value="" type="email"${bookedCorporate() ? " required" : ""} /></label>
+          <label>GST phone<input name="GSTCompanyContactNumber" value="" inputmode="tel"${bookedCorporate() ? " required" : ""} /></label>
         </div>
       </fieldset>` : "") + '<p class="req-note">* Mandatory fields</p>';
     decorateRequired(form);
