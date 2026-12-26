@@ -17,7 +17,7 @@
   <meta name="theme-color" content="#7A1F2B" />
   <meta name="tbo-api" content="https://sarvadhara-tbo-uat.sarvadhara.workers.dev/api" />
   <link rel="icon" href="https://sarvadharatravels.in/favicon.ico" />
-  <link rel="stylesheet" href="assets/tbo-uat/tbo-uat.css?v=1226g70" />
+  <link rel="stylesheet" href="assets/tbo-uat/tbo-uat.css?v=qb1" />
   <!-- Background photos (450 KB) load after the page is shown, so the search form appears at once -->
   <link rel="preload" as="style" href="assets/tbo-uat/immersive-scenes.css?v=1" onload="this.onload=null;this.rel='stylesheet'" />
   <noscript><link rel="stylesheet" href="assets/tbo-uat/immersive-scenes.css?v=1" /></noscript>
@@ -184,6 +184,17 @@
 
     <section class="step" id="step-results" data-step="results" hidden>
       <div class="m-summary" id="mSummary"><div><b id="mSumRoute"></b><span id="mSumMeta"></span></div><button type="button" class="ghost" id="mSumEdit">Modify</button></div>
+      <div class="qbar" id="quickBar">
+        <div class="qb-row" role="group" aria-label="Fare type">
+          <span class="qb-k">Fare</span>
+          <button type="button" data-qft="2">Regular</button><button type="button" data-qft="3">Student</button><button type="button" data-qft="5">Senior citizen</button><button type="button" data-qft="4">Armed forces</button>
+        </div>
+        <div class="qb-row" role="group" aria-label="Quick filters">
+          <span class="qb-k">Show</span>
+          <button type="button" data-qf="direct">Non-stop</button><button type="button" data-qf="refundable">Refundable</button><button type="button" data-qf="morning">Morning</button><button type="button" data-qf="lcc">Low-cost</button>
+          <label class="qb-sort">Sort <select id="qbSort" aria-label="Sort flights"><option value="recommended">Recommended</option><option value="price">Cheapest</option><option value="earliest">Earliest</option><option value="latest">Latest</option><option value="duration">Fastest</option><option value="stops">Non-stop first</option><option value="arrEarly">Arrives earliest</option><option value="priceHigh">Highest fare</option></select></label>
+        </div>
+      </div>
       <div id="journeyDeck" class="journey-deck visually-hidden" aria-hidden="true"><span id="deckMeta"></span><span id="deckFrom"></span><span id="deckTo"></span></div>
       <div class="results-head lounge-results-head"><div><h2 id="resultsTitle">Choose your flight</h2><p class="lead" id="resultsLead"></p></div><div class="sort-control sv-sort">
           <div class="sv-sort-head"><span id="sortFlightsLabel">Sort flights by</span><strong class="sv-sort-active" id="sortActiveLabel" aria-live="polite">Sorted by: Recommended</strong></div>
@@ -405,7 +416,7 @@
   <script src="assets/airports.js?v=14"></script>
   <script src="assets/admin-desk-mode.js?v=2"></script>
   <script src="assets/airlines/logos.js?v=g69"></script>
-  <script src="assets/tbo-uat/tbo-uat.js?v=g70"></script>
+  <script src="assets/tbo-uat/tbo-uat.js?v=qb1"></script>
   <script src="assets/tbo-uat/airport-lounge.js?v=mob1" defer></script>
   <script src="assets/tbo-uat/flight-atelier.js?v=1" defer></script>
   <script src="assets/tbo-uat/journey-lens.js?v=2" defer></script>

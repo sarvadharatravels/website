@@ -1157,7 +1157,16 @@
     const td = document.querySelector("#step-results .time-disclosure");
     if (td && isPhone() && !td.dataset.mFolded) { td.open = false; td.dataset.mFolded = "1"; }
   }
+  // Quick bar on the results (like TBO): fare type, Non-stop and other quick filters, and sort, without going back to the search form.
+  function syncQuickBar() {
+    const qb = $("quickBar"); if (!qb) return;
+    const ft = ($("fareTypeSel") && $("fareTypeSel").value) || "2";
+    qb.querySelectorAll("[data-qft]").forEach((b) => { const on = b.dataset.qft === ft; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false"); });
+    qb.querySelectorAll("[data-qf]").forEach((b) => { const on = !!state.filters[b.dataset.qf]; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false"); });
+    const qs = $("qbSort"); if (qs) qs.value = sortMode();
+  }
   function renderResults() {
+    try { syncQuickBar(); } catch (e) {}
     try { syncMobileSummary(); } catch (e) {}
     const lists = state.lists || { combined: state.results || [], ob: [], ib: [] };
     const split = !(lists.combined && lists.combined.length) && lists.ob && lists.ob.length && lists.ib && lists.ib.length;
@@ -4468,6 +4477,16 @@
     syncTripType();
     syncPax();
     $("fareTypeSel").addEventListener("change", syncFareType);
+    // Special fares as chips on the search form (as MakeMyTrip / Tripjack show them); the select stays as the real field.
+    (function () {
+      const sel = $("fareTypeSel"); if (!sel || $("ftChips")) return;
+      const box = document.createElement("div"); box.id = "ftChips"; box.className = "ft-chips"; box.setAttribute("role", "radiogroup"); box.setAttribute("aria-label", "Special fares");
+      box.innerHTML = '<span class="ft-k">Special fares</span>' + Array.from(sel.options).map((o) => '<button type="button" role="radio" data-ft="' + esc(o.value) + '">' + esc(o.textContent) + '</button>').join("");
+      const lab = sel.closest("label"); (lab || sel).insertAdjacentElement("beforebegin", box); if (lab) lab.classList.add("ft-hidden");
+      const paint = () => box.querySelectorAll("[data-ft]").forEach((b) => { const on = b.dataset.ft === sel.value; b.classList.toggle("on", on); b.setAttribute("aria-checked", on ? "true" : "false"); });
+      box.addEventListener("click", (e) => { const b = e.target.closest("[data-ft]"); if (!b) return; sel.value = b.dataset.ft; sel.dispatchEvent(new Event("change", { bubbles: true })); paint(); });
+      sel.addEventListener("change", paint); paint();
+    })();
     document.addEventListener("click", openDateOnTap);
     $("mSumEdit")?.addEventListener("click", () => { document.body.classList.add("sv-edit-search"); window.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" }); });
     syncFareType();
@@ -4510,6 +4529,17 @@
     });
     if ($("logoutBtn")) $("logoutBtn").addEventListener("click", async () => { await api("/logout", {}); state.user = null; showStep("login"); });
     $("searchForm").addEventListener("submit", onSearch);
+    $("quickBar")?.addEventListener("click", (e) => {
+      const ft = e.target.closest("[data-qft]");
+      if (ft) {
+        const sel = $("fareTypeSel");
+        if (sel && sel.value !== ft.dataset.qft) { sel.value = ft.dataset.qft; syncFareType(); syncQuickBar(); if (!state.searching) $("searchForm").requestSubmit(); }
+        return;
+      }
+      const q = e.target.closest("[data-qf]");
+      if (q) { state.filters[q.dataset.qf] = !state.filters[q.dataset.qf]; if (q.dataset.qf === "direct") { const d = document.querySelector('[name="direct"]'); if (d) d.checked = state.filters.direct; } renderResults(); }
+    });
+    $("qbSort")?.addEventListener("change", () => { const sel = $("flightSort"); if (sel) { sel.value = $("qbSort").value; sel.dispatchEvent(new Event("change")); } syncSortButtons(); });
     $("filters").addEventListener("click", (e) => {
       const b = e.target.closest("[data-filter]");
       if (!b) return;
