@@ -62,7 +62,8 @@
       else if (name.includes(nq)) s = 300;
       else if (country.startsWith(nq)) s = 200;
       else if (kw.includes(nq)) s = 150;
-      if (s) scored.push({ a, s });
+      // a Chennai agency: within the same match strength, Indian airports and the popular ones come first
+      if (s) { if (country === "india") s += 40; if (POPULAR_CODES.indexOf(a.code) >= 0) s += 20; scored.push({ a, s }); }
     }
     scored.sort((x, y) => y.s - x.s || x.a.city.localeCompare(y.a.city) || x.a.code.localeCompare(y.a.code));
     return scored.slice(0, cap).map((x) => x.a);
@@ -434,7 +435,9 @@
       const show = () => {
         const hits = searchAirports(queryOf(input.value), 12);
         if (!hits.length) { close(); return; }
-        box.innerHTML = hits.map((a) => `<button type="button" role="option" data-idx="${esc(a.code)}"><b>${esc(a.code)}</b><span><strong>${esc(a.city)}</strong><small>${esc(a.name)}${a.country ? ", " + esc(a.country) : ""}</small></span></button>`).join("");
+        const q = String(queryOf(input.value) || "").trim();
+        const hl = (t) => { const s = String(t || ""); if (!q) return esc(s); const i = s.toLowerCase().indexOf(q.toLowerCase()); return i < 0 ? esc(s) : esc(s.slice(0, i)) + "<mark>" + esc(s.slice(i, i + q.length)) + "</mark>" + esc(s.slice(i + q.length)); };
+        box.innerHTML = hits.map((a) => `<button type="button" role="option" data-idx="${esc(a.code)}"><b>${hl(a.code)}</b><span><strong>${hl(a.city)}</strong><small>${hl(a.name)}${a.country ? ", " + esc(a.country) : ""}</small></span></button>`).join("");
         box._hits = hits;
         box.hidden = false;
         input.setAttribute("aria-expanded", "true");
@@ -527,8 +530,8 @@
   const MAX_LEGS = 5;
   function legRowHtml(n) {
     return '<div class="leg-row" data-leg="' + n + '"><p class="eyebrow leg-no">Flight ' + n + '</p>' +
-      '<label class="wide"><span class="field-k"><svg class="dir-ico takeoff" viewBox="-2 -2 28 28" aria-hidden="true"><g transform="rotate(-36 12 12)"><path fill="currentColor" d="M22 12L14.6 8.6V10.7H8.2L6.2 7H4.4L5.8 10.7H2.4V8.4H1.2V15.6H2.4V13.3H5.8L4.4 17H6.2L8.2 13.3H14.6V15.4Z"/></g></svg> From</span><input class="leg-from" placeholder="City or code" autocomplete="off" /></label>' +
-      '<label class="wide"><span class="field-k"><svg class="dir-ico land" viewBox="-2 -2 28 28" aria-hidden="true"><g transform="rotate(36 12 12)"><path fill="currentColor" d="M22 12L14.6 8.6V10.7H8.2L6.2 7H4.4L5.8 10.7H2.4V8.4H1.2V15.6H2.4V13.3H5.8L4.4 17H6.2L8.2 13.3H14.6V15.4Z"/></g></svg> To</span><input class="leg-to" placeholder="City or code" autocomplete="off" /></label>' +
+      '<label class="wide"><span class="field-k"><svg class="dir-ico takeoff" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M2 22h20M6.36 17.4L4 17l-2-4l1.1-.55a2 2 0 0 1 1.8 0l.17.1a2 2 0 0 0 1.8 0L8 12L5 6l.9-.45a2 2 0 0 1 2.09.2l4.02 3a2 2 0 0 0 2.1.2l4.19-2.06a2.4 2.4 0 0 1 1.73-.17L21 7a1.4 1.4 0 0 1 .87 1.99l-.38.76c-.23.46-.6.84-1.07 1.08L7.58 17.2a2 2 0 0 1-1.22.18Z"/></svg> From</span><input class="leg-from" placeholder="City or code" autocomplete="off" /></label>' +
+      '<label class="wide"><span class="field-k"><svg class="dir-ico land" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M2 22h20M3.77 10.77L2 9l2-4.5l1.1.55c.55.28.9.84.9 1.45s.35 1.17.9 1.45L8 8.5l3-6l1.05.53a2 2 0 0 1 1.09 1.52l.72 5.4a2 2 0 0 0 1.09 1.52l4.4 2.2c.42.22.78.55 1.01.96l.6 1.03c.49.88-.06 1.98-1.06 2.1l-1.18.15c-.47.06-.95-.02-1.37-.24L4.29 11.15a2 2 0 0 1-.52-.38"/></svg> To</span><input class="leg-to" placeholder="City or code" autocomplete="off" /></label>' +
       '<label>Depart<input class="leg-date" type="date" /></label>' +
       '<button type="button" class="ghost leg-remove" aria-label="Remove flight ' + n + '">Remove</button></div>';
   }
@@ -3094,7 +3097,11 @@
     sarathiMood(text);
     const log = $("sxLog");
     if (!log) return;
+    // never show the same message twice in a row
+    const lastMsg = log.lastElementChild;
+    if (lastMsg && lastMsg.classList.contains("sx-m") && !lastMsg.classList.contains("me") && lastMsg.dataset.say === String(text)) return;
     const m = document.createElement("div");
+    m.dataset.say = String(text);
     m.className = "sx-m";
     m.textContent = text;
     if (link && link.href && link.label) {
