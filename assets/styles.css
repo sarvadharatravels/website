@@ -2205,3 +2205,15 @@ body.ap-sheet-open { overflow: hidden; }
 .tm-note{display:block;margin:.45rem 0 0;font-size:.72rem;line-height:1.45;font-weight:400;letter-spacing:0;text-transform:none}
 .site-footer .tm-note,.footer-bottom .tm-note{color:rgba(255,255,255,.68);max-width:72ch}
 .footer-bottom .tm-note{flex:1 1 100%;margin-top:.35rem}
+
+
+/* GEN-71: no line through phone or email contacts (iOS link underline / data detectors) */
+a[href^="tel:"],
+a[href^="mailto:"],
+a[x-apple-data-detectors],
+a[x-apple-data-detectors] * {
+  text-decoration: none !important;
+  -webkit-text-decoration: none !important;
+  text-decoration-line: none !important;
+  text-decoration-color: transparent !important;
+}

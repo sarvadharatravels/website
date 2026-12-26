@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="format-detection" content="telephone=no, date=no, address=no, email=no">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>Admin Desk — Sarvadhara Travels &amp; SarvadharaSai Enterprises</title>
@@ -45,6 +46,19 @@
     #histTbl td { display:flex; justify-content:space-between; gap:12px; border:0; padding:5px 0; text-align:right; overflow-wrap:anywhere; }
     #histTbl td:before { content:attr(data-l); font-size:11px; font-weight:700; color:var(--muted); text-transform:uppercase; text-align:left; flex:none; }
   }
+
+
+/* GEN-71: no line through phone or email contacts (iOS link underline / data detectors) */
+a[href^="tel:"],
+a[href^="mailto:"],
+a[x-apple-data-detectors],
+a[x-apple-data-detectors] * {
+  text-decoration: none !important;
+  -webkit-text-decoration: none !important;
+  text-decoration-line: none !important;
+  text-decoration-color: transparent !important;
+}
+
 </style>
 </head>
 <body>

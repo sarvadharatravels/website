@@ -1387,3 +1387,15 @@ html, body { overflow-x: clip; max-width: 100%; }
   -webkit-text-decoration: none !important;
   text-decoration-line: none !important;
 }
+
+
+/* GEN-71: no line through phone or email contacts (iOS link underline / data detectors) */
+a[href^="tel:"],
+a[href^="mailto:"],
+a[x-apple-data-detectors],
+a[x-apple-data-detectors] * {
+  text-decoration: none !important;
+  -webkit-text-decoration: none !important;
+  text-decoration-line: none !important;
+  text-decoration-color: transparent !important;
+}
