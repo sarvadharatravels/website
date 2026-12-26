@@ -62,7 +62,8 @@
       else if (name.includes(nq)) s = 300;
       else if (country.startsWith(nq)) s = 200;
       else if (kw.includes(nq)) s = 150;
-      if (s) scored.push({ a, s });
+      // a Chennai agency: within the same match strength, Indian airports and the popular ones come first
+      if (s) { if (country === "india") s += 40; if (POPULAR_CODES.indexOf(a.code) >= 0) s += 20; scored.push({ a, s }); }
     }
     scored.sort((x, y) => y.s - x.s || x.a.city.localeCompare(y.a.city) || x.a.code.localeCompare(y.a.code));
     return scored.slice(0, cap).map((x) => x.a);
@@ -434,7 +435,9 @@
       const show = () => {
         const hits = searchAirports(queryOf(input.value), 12);
         if (!hits.length) { close(); return; }
-        box.innerHTML = hits.map((a) => `<button type="button" role="option" data-idx="${esc(a.code)}"><b>${esc(a.code)}</b><span><strong>${esc(a.city)}</strong><small>${esc(a.name)}${a.country ? ", " + esc(a.country) : ""}</small></span></button>`).join("");
+        const q = String(queryOf(input.value) || "").trim();
+        const hl = (t) => { const s = String(t || ""); if (!q) return esc(s); const i = s.toLowerCase().indexOf(q.toLowerCase()); return i < 0 ? esc(s) : esc(s.slice(0, i)) + "<mark>" + esc(s.slice(i, i + q.length)) + "</mark>" + esc(s.slice(i + q.length)); };
+        box.innerHTML = hits.map((a) => `<button type="button" role="option" data-idx="${esc(a.code)}"><b>${hl(a.code)}</b><span><strong>${hl(a.city)}</strong><small>${hl(a.name)}${a.country ? ", " + esc(a.country) : ""}</small></span></button>`).join("");
         box._hits = hits;
         box.hidden = false;
         input.setAttribute("aria-expanded", "true");
@@ -3094,7 +3097,11 @@
     sarathiMood(text);
     const log = $("sxLog");
     if (!log) return;
+    // never show the same message twice in a row
+    const lastMsg = log.lastElementChild;
+    if (lastMsg && lastMsg.classList.contains("sx-m") && !lastMsg.classList.contains("me") && lastMsg.dataset.say === String(text)) return;
     const m = document.createElement("div");
+    m.dataset.say = String(text);
     m.className = "sx-m";
     m.textContent = text;
     if (link && link.href && link.label) {
