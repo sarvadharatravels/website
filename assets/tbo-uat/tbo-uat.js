@@ -2845,7 +2845,7 @@
     const payMethod = state.payMethod === "upi_qr" ? "UPI QR" : state.payMethod === "wallet" ? "Admin Desk wallet" : state.paidAmount != null ? "Razorpay" : "";
     $("boardPass").innerHTML = `<article class="issued-ticket et">
       <header class="et-head"><img class="et-brandlogo" src="${esc(TICKET_LOGO)}" alt="Sarvadhara Travels" width="96" height="96" />
-        <div class="et-brand"><h3>SARVADHARA TRAVELS</h3><p>A unit of SarvadharaSai Enterprises</p><p>info@sarvadharatravels.in</p><p>+91 99402 99543</p></div>
+        <div class="et-brand"><h3>SARVADHARA TRAVELS</h3><p>A unit of SarvadharaSai Enterprises</p><p class="et-contact">info<span>@</span>sarvadharatravels.in</p><p class="et-contact"><span>+</span>91 99402 99543</p></div>
         <div class="et-ref"><strong>${printable ? "E-TICKET" : "BOOKING SUMMARY"}</strong><small>Booking reference / PNR</small><b>${v(pnr)}</b><em>${printable ? "TICKET ISSUED" : confirmed ? "TICKET DETAILS PENDING" : "CONFIRMATION PENDING"}</em></div></header>
       <div class="et-bar"><span>${printable ? "Confirmed" : confirmed ? "Booking confirmed · complete ticket details not yet verified" : "Booking confirmation pending"}</span><span>${issuedOn && whenParts(issuedOn) ? "Issued: " + esc(prettyWhen(whenParts(issuedOn)) + " " + whenParts(issuedOn).y) : ""}</span></div>
       ${banner}
@@ -2866,7 +2866,7 @@
       ${(() => { const g = state.gst || (state.pax && state.pax[0]) || {}; return g.GSTNumber || g.GSTCompanyName ? '<section class="et-sec et-gst"><h4>GST details</h4><p>' + [g.GSTCompanyName, g.GSTNumber ? "GSTIN " + g.GSTNumber : "", g.GSTCompanyAddress].filter(Boolean).map(esc).join(" · ") + '</p></section>' : ""; })()}
       ${ticketFareRulesHtml("", state.bookedRules)}
       ${state.returnMissing ? '<p class="form-err"><strong>The return flight was NOT booked.</strong> Only the flight shown above is ticketed. Please contact us before travelling.</p>' : ""}
-      ${dgrTicketHtml()}<footer class="et-foot"><p><b>Booking support: +91 99402 99543 | info@sarvadharatravels.in</b></p>
+      ${dgrTicketHtml()}<footer class="et-foot"><p><b class="et-contact">Booking support: <span>+</span>91 99402 99543 | info<span>@</span>sarvadharatravels.in</b></p>
         <p>Sarvadhara Travels acts as a booking agent. Terms: sarvadharatravels.in/terms.html</p>
         <p>sarvadharatravels.in · Website designed by SarvadharaSai, a group of SarvadharaSai Enterprises.</p></footer></article>`;
     if (state.returnBooking) {
@@ -2937,6 +2937,7 @@
       holder.className = "et-pdf-holder";
       const clone = src.cloneNode(true);
       holder.appendChild(clone);
+      splitContactTextForPdf(clone);
       document.body.appendChild(holder);
       const imgs = Array.from(clone.querySelectorAll("img"));
       await Promise.race([Promise.all(imgs.map((im) => im.complete ? 0 : new Promise((r) => { im.onload = im.onerror = r; }))), new Promise((r) => setTimeout(r, 3000))]);
@@ -2948,11 +2949,23 @@
       const usable = pw - margin * 2, k = usable / canvas.width, pageH = Math.floor((ph - margin * 2) / k);
       // Page breaks only between sections, never through a table row
       const top0 = clone.getBoundingClientRect().top;
-      const cuts = Array.from(clone.querySelectorAll(".et-head,.et-bar,.et-route,.et-sec,.et-table tr,.et-day,.et-leg,.et-layover,.et-cols,.et-foot")).map((el) => Math.round((el.getBoundingClientRect().top - top0) * scale)).filter((y) => y > 0).sort((a, b) => a - b);
+      const cutEls = Array.from(clone.querySelectorAll(".et-head,.et-bar,.et-route,.et-sec,.et-day,.et-leg,.et-layover,.et-cols,.et-foot,.et-dgr-page,.et-dgr-card"));
+      const cuts = cutEls.map((el) => Math.round((el.getBoundingClientRect().top - top0) * scale)).filter((y) => y > 0).sort((a, b) => a - b);
+      const keep = Array.from(clone.querySelectorAll(".et-sec,.et-table,.ticket-table-wrap,.et-cols,.et-leg,.et-route,.et-foot,.et-dgr-card,.et-head")).map((el) => {
+        const r = el.getBoundingClientRect();
+        return { top: Math.round((r.top - top0) * scale), bottom: Math.round((r.bottom - top0) * scale) };
+      });
       let y = 0, page = 0;
       while (y < canvas.height - 2) {
         let end = Math.min(canvas.height, y + pageH);
-        if (end < canvas.height) { const c = cuts.filter((t) => t > y + pageH * 0.4 && t <= end).pop(); if (c) end = c; }
+        if (end < canvas.height) {
+          const c = cuts.filter((t) => t > y + pageH * 0.4 && t <= end).pop();
+          if (c) end = c;
+          keep.forEach((b) => {
+            if (b.top > y + 8 && b.top < end && b.bottom + 90 > end && (b.bottom - b.top) <= pageH) end = Math.min(end, b.top);
+          });
+          if (end <= y + 20) end = Math.min(canvas.height, y + pageH);
+        }
         const part = document.createElement("canvas"); part.width = canvas.width; part.height = end - y;
         part.getContext("2d").drawImage(canvas, 0, y, canvas.width, end - y, 0, 0, canvas.width, end - y);
         if (page) pdf.addPage();
@@ -5261,13 +5274,101 @@
       ? b("pf", "Print with fare", "cta") + b("pn", "Print without fare", "ghost") + b("df", "Download with fare", "cta") + b("dn", "Download without fare", "ghost")
       : b("p", "Print ticket", "ghost") + b("d", "Download PDF", "cta");
   }
+
+  function adminReprintBarHtml(opts) {
+    const email = esc((opts && opts.customerEmail) || "");
+    return '<div class="admin-et-bar no-print" id="adminReprintBar">' +
+      '<div class="admin-et-bar-row">' +
+        '<div class="admin-et-pills" role="radiogroup" aria-label="Ticket view">' +
+          '<button type="button" class="admin-et-pill is-on" data-fare="with" aria-pressed="true">With Fare</button>' +
+          '<button type="button" class="admin-et-pill" data-fare="without" aria-pressed="false">Without Fare</button>' +
+        '</div>' +
+        '<label class="admin-et-dgr"><input type="checkbox" id="reprintOptDgr" checked /> Include DGR (Dangerous Goods) rules</label>' +
+      '</div>' +
+      '<div class="admin-et-bar-row">' +
+        '<button type="button" class="cta" id="reprintPrint">Print</button>' +
+        '<button type="button" class="cta" id="reprintPdf">Download PDF</button>' +
+        '<label class="admin-et-email">Email to customer <input type="email" id="reprintEmailTo" value="' + email + '" autocomplete="email" /></label>' +
+        '<button type="button" class="ghost" id="reprintEmail">Email to Customer</button>' +
+        '<a class="ghost admin-et-back" href="/admin-desk/">Back to Wallet History</a>' +
+      '</div>' +
+      '<p class="admin-et-msg" id="reprintEmailStatus" aria-live="polite"></p>' +
+    '</div>';
+  }
+  function bindAdminReprintBar(box, opts) {
+    const bar = box.querySelector("#adminReprintBar");
+    if (!bar) return;
+    const apply = () => {
+      const without = bar.querySelector('[data-fare="without"]').classList.contains("is-on");
+      const dgr = bar.querySelector("#reprintOptDgr");
+      setFareHidden(without);
+      setDgrHidden(!(dgr && dgr.checked));
+    };
+    bar.querySelectorAll("[data-fare]").forEach((btn) => btn.addEventListener("click", () => {
+      bar.querySelectorAll("[data-fare]").forEach((b) => {
+        const on = b === btn;
+        b.classList.toggle("is-on", on);
+        b.setAttribute("aria-pressed", on ? "true" : "false");
+      });
+      apply();
+    }));
+    bar.querySelector("#reprintOptDgr").addEventListener("change", apply);
+    bar.querySelector("#reprintPrint").addEventListener("click", async () => { apply(); await printTicketWhenReady(); });
+    bar.querySelector("#reprintPdf").addEventListener("click", async () => {
+      apply();
+      try { await downloadTicketPdf(); }
+      catch (e) { const er = box.querySelector(".sv-reprint-err"); if (er) er.textContent = "The PDF could not be prepared just now. Please use Print instead."; }
+    });
+    bar.querySelector("#reprintEmail").addEventListener("click", async () => {
+      const st = bar.querySelector("#reprintEmailStatus");
+      const to = (bar.querySelector("#reprintEmailTo").value || "").trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) { st.textContent = "Please enter the customer email address before sending."; return; }
+      const orderId = (opts && opts.orderId) || state.reprintOrderId || "";
+      if (!orderId) { st.textContent = "Booking reference is not available for email."; return; }
+      const desk = (window.SVDesk && window.SVDesk.ready) ? await window.SVDesk.ready : null;
+      if (!desk || !desk.active || !desk.token) { st.textContent = "Please sign in to the Admin Desk to email this ticket."; return; }
+      const includeFare = bar.querySelector('[data-fare="with"]').classList.contains("is-on");
+      const includeDgr = !!bar.querySelector("#reprintOptDgr").checked;
+      if (!window.confirm("Email this e-ticket to " + to + " (" + (includeFare ? "with fare" : "without fare") + ", " + (includeDgr ? "with DGR rules" : "without DGR rules") + ")?")) return;
+      st.textContent = "Sending customer e-ticket…";
+      try {
+        const res = await api("/admin-desk/resend-email", { adminToken: desk.token, order_id: orderId, to: to, includeFare: includeFare, includeDgr: includeDgr });
+        st.textContent = res.ok ? ("E-ticket emailed to " + (res.to || to) + " (" + (includeFare ? "with fare" : "without fare") + ", " + (includeDgr ? "with DGR rules" : "without DGR rules") + ").") : ("Could not send email: " + (res.error || "error"));
+      } catch (e) { st.textContent = "Could not send email right now."; }
+    });
+    apply();
+  }
+  function splitContactTextForPdf(root) {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    nodes.forEach((node) => {
+      const t = node.nodeValue || "";
+      if (!/[@+]/.test(t) || !node.parentNode) return;
+      const frag = document.createDocumentFragment();
+      let buf = "";
+      const flush = () => { if (buf) { frag.appendChild(document.createTextNode(buf)); buf = ""; } };
+      for (const ch of t) {
+        if (ch === "@" || ch === "+") {
+          flush();
+          const sp = document.createElement("span");
+          sp.textContent = ch;
+          frag.appendChild(sp);
+        } else buf += ch;
+      }
+      flush();
+      node.parentNode.replaceChild(frag, node);
+    });
+  }
+
   // Renders the saved e-ticket into box (an element that contains #boardPass and a button row .sv-reprint-btns).
   async function renderSavedTicketInto(box, tickets, opts) {
     opts = opts || {};
     const admin = !!opts.admin;
-    box.innerHTML = '<div class="pass" id="boardPass"></div><div class="sv-reprint-btns mb-btns no-print">' + reprintButtonsHtml(admin) + '</div><p class="form-err sv-reprint-err" aria-live="polite"></p>';
+    box.innerHTML = (admin ? adminReprintBarHtml(opts) : '') + '<div class="pass" id="boardPass"></div>' + (admin ? '' : '<div class="sv-reprint-btns mb-btns no-print">' + reprintButtonsHtml(false) + '</div>') + '<p class="form-err sv-reprint-err" aria-live="polite"></p>';
     if (!applySavedTickets(tickets)) { box.innerHTML = '<p class="form-err">The saved e-ticket is not available for this booking.</p>'; return false; }
     if (opts.hideFare && !admin) setFareHidden(true);
+    if (admin) bindAdminReprintBar(box, opts);
     box.querySelectorAll("[data-reprint]").forEach((btn) => btn.addEventListener("click", async () => {
       const k = btn.dataset.reprint;
       const hide = k === "pn" || k === "dn";
@@ -5301,7 +5402,7 @@
     if (note) note.textContent = "Loading the saved e-ticket…";
     let res = {};
     try {
-      const r = await fetch(API + "/admin-desk/ticket", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json", "x-admin-desk": desk.token }, body: JSON.stringify({ order_id: orderId }) });
+      const r = await fetch(API + "/admin-desk/ticket", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ order_id: orderId, adminToken: desk.token }) });
       res = await r.json().catch(() => ({}));
     } catch (e) { res = {}; }
     if (!res || !res.ok || !res.tickets) { if (note) note.textContent = (res && (res.error || res.message)) || "The saved e-ticket could not be opened just now."; return; }
@@ -5309,7 +5410,10 @@
     const holder = document.createElement("div");
     holder.id = "reprintHolder";
     $("boardPass").replaceWith(holder);
-    await renderSavedTicketInto(holder, res.tickets, { admin: true });
+    state.reprintOrderId = orderId;
+    await renderSavedTicketInto(holder, res.tickets, { admin: true, orderId: orderId, customerEmail: res.customerEmail || (res.tickets && res.tickets.customerEmail) || "" });
+    $("confirmTitle").textContent = "Your e-ticket is ready";
+    if ($("sarathiFarewell")) $("sarathiFarewell").hidden = true;
     $("releaseBtn").hidden = true;
   }
 

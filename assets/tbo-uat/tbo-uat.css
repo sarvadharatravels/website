@@ -1328,3 +1328,62 @@ html, body { overflow-x: clip; max-width: 100%; }
   .route-grid input[type="date"], #departInput, #returnInput { font-size: 13px !important; padding-inline: 6px !important; min-width: 0 !important; }
   .sv-direct-pill { font-size: 11px !important; padding: 5px 9px !important; max-width: calc(100% - 54px); }
 }
+
+
+/* GEN-71: keep ticket sections and tables together across printed / PDF pages */
+.issued-ticket.et .et-sec,
+.issued-ticket.et .et-table,
+.issued-ticket.et .ticket-table-wrap,
+.issued-ticket.et .et-cols,
+.issued-ticket.et .et-leg,
+.issued-ticket.et .et-route,
+.issued-ticket.et .et-foot,
+.issued-ticket.et .et-dgr-card,
+.issued-ticket.et tr {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+.issued-ticket.et h4,
+.issued-ticket.et thead,
+.issued-ticket.et .et-table thead {
+  break-after: avoid;
+  page-break-after: avoid;
+}
+.issued-ticket.et .et-brand p,
+.issued-ticket.et .et-foot,
+.issued-ticket.et .et-foot p,
+.issued-ticket.et .et-foot b {
+  text-decoration: none !important;
+}
+
+/* GEN-71: TBO-style admin action bar for wallet history e-tickets */
+.admin-et-bar {
+  background: #fffdf8;
+  border: 1.5px solid #c9a24d;
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin: 0 0 12px;
+  color: #2b2326;
+}
+.admin-et-bar-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0; }
+.admin-et-pills { display: inline-flex; border: 1.5px solid #7a1f2b; border-radius: 999px; overflow: hidden; }
+.admin-et-pill { border: 0; background: #fff; color: #7a1f2b; font-weight: 800; padding: 8px 14px; cursor: pointer; }
+.admin-et-pill.is-on { background: #7a1f2b; color: #fff; }
+.admin-et-dgr, .admin-et-email { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-size: 13px; }
+.admin-et-email input { min-width: 180px; max-width: 100%; padding: 7px 9px; border: 1px solid #c9a24d; border-radius: 8px; }
+.admin-et-back { display: inline-flex; align-items: center; text-decoration: none; padding: 8px 12px; }
+@media (max-width: 480px) {
+  .admin-et-bar-row { align-items: stretch; }
+  .admin-et-email { width: 100%; flex-wrap: wrap; }
+  .admin-et-email input { width: 100%; min-width: 0; }
+}
+@media print {
+  .admin-et-bar, #adminReprintBar { display: none !important; }
+}
+.issued-ticket.et .et-contact,
+.issued-ticket.et .et-contact span,
+.issued-ticket.et .et-contact b {
+  text-decoration: none !important;
+  -webkit-text-decoration: none !important;
+  text-decoration-line: none !important;
+}

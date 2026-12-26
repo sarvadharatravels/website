@@ -89,9 +89,13 @@
     </div>
 
     <div id="pwPane" class="hidden">
-      <label for="pw">Admin password</label>
-      <input id="pw" type="password" autocomplete="current-password">
-      <div class="row-actions"><button type="button" id="loginBtn">Sign in</button></div>
+      <form id="pwForm" autocomplete="on" method="post" action="/admin-desk/">
+        <label for="deskUser">Admin email or username</label>
+        <input id="deskUser" name="username" type="email" autocomplete="username" inputmode="email" placeholder="Admin email or username">
+        <label for="pw">Admin password</label>
+        <input id="pw" name="password" type="password" autocomplete="current-password">
+        <div class="row-actions"><button type="submit" id="loginBtn">Sign in</button></div>
+      </form>
       <div id="loginErr" class="err" role="alert"></div>
       <p style="margin-top:16px"><a href="#" id="showOtpLink" class="muted">Use email code instead</a></p>
     </div>
@@ -337,19 +341,26 @@
   };
   $('otpCode').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('otpVerifyBtn').click(); });
 
-  $('loginBtn').onclick = async function () {
+  async function submitPasswordLogin(e) {
+    if (e) e.preventDefault();
     $('loginErr').textContent = '';
     $('loginBtn').disabled = true;
     try {
       var res = await fetch(ADMIN_API + '/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: $('pw').value }) });
       var d = await res.json().catch(function () { return {}; });
       if (!res.ok || !d.token) { $('loginErr').textContent = d.error === 'too_many_attempts' ? 'Too many attempts. Please wait 15 minutes.' : 'Wrong password.'; return; }
+      try {
+        if (window.PasswordCredential && navigator.credentials && navigator.credentials.store) {
+          var cred = new PasswordCredential({ id: ($('deskUser').value || 'admin').trim() || 'admin', password: $('pw').value, name: 'Sarvadhara Admin Desk' });
+          navigator.credentials.store(cred).catch(function () {});
+        }
+      } catch (ignore) {}
       $('pw').value = '';
       afterLogin(d.token, d.exp);
-    } catch (e) { $('loginErr').textContent = 'Could not reach the Admin Desk.'; }
+    } catch (err) { $('loginErr').textContent = 'Could not reach the Admin Desk.'; }
     finally { $('loginBtn').disabled = false; }
-  };
-  $('pw').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('loginBtn').click(); });
+  }
+  $('pwForm').addEventListener('submit', submitPasswordLogin);
 
   // On load: if already signed in, open Wallet History view
   var existing = readSession();
