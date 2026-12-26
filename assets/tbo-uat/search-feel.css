@@ -1,3 +1,4 @@
+/* From / To icons: Lucide plane-takeoff and plane-landing, ISC License, https://lucide.dev */
 /* Flight search: route banner (aerie), date range sheet (orvi-calendar), highlighted airport matches (glass-search).
    Sarvadhara maroon #7A1F2B, gold #c9a24d / #e0c06a, cream paper. */
 
@@ -75,3 +76,4 @@ body.sf-open{overflow:hidden}
   #searchForm .route-grid .ap-suggest{left:0;right:0;top:auto;margin-top:6px;max-height:300px}
 }
 @media(max-width:520px){.sf-route{grid-template-columns:minmax(0,1fr) minmax(80px,140px) minmax(0,1fr)}}
+.field-k .dir-ico{width:18px;height:18px;color:var(--maroon,#7A1F2B)}
