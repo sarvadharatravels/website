@@ -146,3 +146,6 @@
 }
 /* tablets and phones: pages end with room for the arrow capsule */
 @media(max-width:1024px){.svc.scroller .content{padding-bottom:96px}#options.scroller{padding-bottom:110px!important}}
+
+#options .lv-route em.lv-say{justify-content:center;text-align:center}
+#options .lv-route em.lv-say i{font:italic 500 1rem var(--serif);color:var(--gold-bright);letter-spacing:.02em}
