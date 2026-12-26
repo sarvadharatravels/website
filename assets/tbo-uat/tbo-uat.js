@@ -222,7 +222,7 @@
     const set = (sel, v) => { const el = document.querySelector(sel); if (el && v != null && v !== "") { if (el.type === "checkbox") el.checked = v === "on"; else el.value = v; } };
     if (f.journeyType) { const r = document.querySelector('[name="journeyType"][value="' + f.journeyType + '"]'); if (r) { r.checked = true; } }
     syncTripType();
-    set("#originInput", f.origin); set("#destInput", f.dest); set("#departInput", f.depart); set("#returnInput", f.returnDate);
+    set("#originInput", f.origin); set("#destInput", f.dest); const _t = todayIstIso(); set("#departInput", f.depart && f.depart >= _t ? f.depart : _t); set("#returnInput", f.returnDate && f.returnDate >= (f.depart && f.depart >= _t ? f.depart : _t) ? f.returnDate : f.returnDate); syncReturnMin();
     set("#fareTypeSel", f.fareType); set('[name="cabin"]', f.cabin); set('[name="direct"]', f.direct);
     ["adults", "children", "infants"].forEach((k) => { const el = document.querySelector('[name="' + k + '"]'); const n = Number(f[k]); if (el && n >= 0 && f[k] != null && f[k] !== "") { if (![...el.options].some((o) => o.value === String(n))) { for (let i = 0; i <= n; i++) if (![...el.options].some((o) => o.value === String(i))) el.add(new Option(i, i)); } el.value = String(n); } });
     (d.legs || []).forEach((l) => { addLeg(); const rows = legRows(); const row = rows[rows.length - 1]; row.querySelector(".leg-from").value = l.from; row.querySelector(".leg-to").value = l.to; row.querySelector(".leg-date").value = l.date; });
@@ -494,13 +494,28 @@
     const d = String(x.getDate()).padStart(2, "0");
     return y + "-" + m + "-" + d;
   }
+  function todayIstIso() {
+    return new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
+  }
+  function syncReturnMin() {
+    const dep = $("departInput"), ret = $("returnInput");
+    if (!dep || !ret) return;
+    const today = todayIstIso();
+    dep.min = today;
+    const base = (dep.value && dep.value >= today) ? dep.value : today;
+    ret.min = base;
+    if (ret.value && ret.value < base) ret.value = base;
+  }
   function defaultDates() {
-    const d = new Date(); d.setDate(d.getDate() + 14);
-    const r = new Date(d); r.setDate(r.getDate() + 5);
-    const iso = isoLocal;
-    $("departInput").min = isoLocal(new Date());
-    $("departInput").value = iso(d);
-    $("returnInput").value = iso(r);
+    const today = todayIstIso();
+    const dep = $("departInput"), ret = $("returnInput");
+    if (dep) { dep.min = today; dep.value = today; }
+    if (ret) {
+      ret.min = today;
+      const r = new Date(Date.parse(today + "T12:00:00Z") + 5 * 86400000).toISOString().slice(0, 10);
+      ret.value = r;
+    }
+    syncReturnMin();
   }
 
   function tripType() {
@@ -532,7 +547,7 @@
     $("legRows").appendChild(row);
     row.querySelector(".leg-from").value = prevTo || "";
     const d = row.querySelector(".leg-date");
-    d.min = isoLocal(new Date());
+    d.min = todayIstIso();
     if (prevDate) { const x = new Date(prevDate + "T00:00:00"); x.setDate(x.getDate() + 3); d.value = isoLocal(x); }
     attachSuggest(row.querySelector(".leg-from"));
     attachSuggest(row.querySelector(".leg-to"));
@@ -815,27 +830,56 @@
 
   function depT(x) { return x ? (x.DepTime || (x.Origin && x.Origin.DepTime) || "") : ""; }
   function arrT(x) { return x ? (x.ArrTime || (x.Destination && x.Destination.ArrTime) || "") : ""; }
+  function isoSpanMins(t1, t2) {
+    const a = Date.parse(String(t1 || "")), b = Date.parse(String(t2 || ""));
+    return (Number.isFinite(a) && Number.isFinite(b) && b > a) ? Math.round((b - a) / 60000) : 0;
+  }
+  function totalLegMinutes(segs) {
+    if (!segs || !segs.length) return 0;
+    const a = segs[0], b = segs[segs.length - 1];
+    const airSum = segs.reduce((s, x) => s + (Number(x.Duration || 0) || isoSpanMins(depT(x), arrT(x))), 0);
+    if (segs.length === 1) return airSum || Number(a.AccumulatedDuration || 0) || 0;
+    const acc = Number(b.AccumulatedDuration || 0);
+    if (acc > 0 && acc >= airSum) return acc;
+    const groundSum = segs.reduce((s, x) => s + Number(x.GroundTime || 0), 0);
+    const span = isoSpanMins(depT(a), arrT(b));
+    if (span > 0 && span >= airSum) return span;
+    return airSum + groundSum;
+  }
+  function segLayoverMinutes(prev, next) {
+    const g = Number(next && next.GroundTime || 0);
+    if (g > 0) return g;
+    return isoSpanMins(arrT(prev), depT(next));
+  }
   function renderLeg(segs) {
     if (!segs || !segs.length) return "";
     const a = segs[0], b = segs[segs.length - 1];
-    const mins = segs.reduce((s, x) => s + Number(x.Duration || x.AccumulatedDuration || 0), 0) || "";
+    const mins = totalLegMinutes(segs) || "";
     const stops = segs.length - 1;
     const via = segs.slice(0, -1).map((x) => airportCode(x.Destination)).join(", ");
     const term = (n) => { const t = n && n.Airport && n.Airport.Terminal; return t ? " · T" + esc(t) : ""; };
     const dep = whenParts(depT(a));
     const arr = whenParts(arrT(b));
     const plus = daySpan(dep, arr);
-    const place = (node) => {
-      const code = airportCode(node);
-      const city = cityName(node);
-      return esc(code) + (city && city !== code ? " " + esc(city) : "") + term(node);
+    const placeOrig = (node) => {
+      const code = airportCode(node), city = cityName(node);
+      return esc(code) + (city && city !== code ? " - " + esc(city) : "") + term(node);
+    };
+    const placeDest = (node) => {
+      const code = airportCode(node), city = cityName(node);
+      return (city && city !== code ? esc(city) + " - " : "") + esc(code) + term(node);
     };
     const when = (p, extra) => `<time>${p ? p.hm : ""}</time><span class="leg-day">${prettyWhen(p)}${extra || ""}</span>`;
+    const layoverBars = stops ? segs.slice(0, -1).map((x, idx) => {
+      const lm = segLayoverMinutes(x, segs[idx + 1]);
+      const layCity = cityName(x.Destination) || airportCode(x.Destination);
+      return `<div class="leg-layover-bar"><svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M10 2a8 8 0 1 0 8 8 8 8 0 0 0-8-8zm3.7 8.4-2.5.8-.7 2.8h-1l.4-2.5-2.1.6-.6 1.1h-.8l.4-1.5-.4-1.5h.8l.6 1.1 2.1.6-.4-2.5h1l.7 2.8 2.5.8c.4.1.4.7 0 .9z"/></svg><span><b>Plane Change</b>${lm ? " · " + esc(durationText(lm)) + " layover" : ""}${layCity ? " in " + esc(layCity) : ""}</span></div>`;
+    }).join("") : "";
     return `<div class="leg">
-      <div class="leg-end">${when(dep)}<small>${place(a.Origin)}</small></div>
-      <div><div class="bar"></div><div class="dur">${durationText(mins)} · ${stops ? stops + " stop" + (stops > 1 ? "s" : "") + " via " + via : "Non stop"}</div></div>
-      <div class="leg-end leg-end-arr">${when(arr, plus > 0 ? `<i class="plus1">+${plus}</i>` : "")}<small>${place(b.Destination)}</small></div>
-    </div>${stops ? '<ul class="leg-segs">' + segs.map((x) => {
+      <div class="leg-end">${when(dep)}<small>${placeOrig(a.Origin)}</small></div>
+      <div class="leg-mid-col"><div class="bar"></div><div class="dur-pill">${durationText(mins)} · ${stops ? stops + " stop" + (stops > 1 ? "s" : "") : "Non-stop"}</div>${stops && via ? `<div class="dur-via">via ${esc(via)}</div>` : ""}</div>
+      <div class="leg-end leg-end-arr">${when(arr, plus > 0 ? `<i class="plus1">+${plus}</i>` : "")}<small>${placeDest(b.Destination)}</small></div>
+    </div>${layoverBars}${stops ? '<ul class="leg-segs">' + segs.map((x) => {
       const ac = (x.Airline && x.Airline.AirlineCode) || "";
       return '<li><img class="seg-logo" alt="" width="18" height="18" src="' + logo(ac) + '" onerror="this.remove()" /><b>' + esc((ac + " " + ((x.Airline && x.Airline.FlightNumber) || "")).trim()) + '</b> ' + airportCode(x.Origin) + ' ' + hhmm(depT(x)) + ' <span class="seg-date">' + esc(prettyWhen(whenParts(depT(x)))) + '</span> → ' + airportCode(x.Destination) + ' ' + hhmm(arrT(x)) + ' <span class="seg-date">' + esc(prettyWhen(whenParts(arrT(x)))) + '</span></li>';
     }).join("") + '</ul>' : ""}`;
@@ -1088,18 +1132,25 @@
   function k3FromFare(fare, breakdown) {
     const read = arr => {
       if (!Array.isArray(arr)) return null;
-      const rows = arr.filter(t => String(t?.key ?? t?.Key ?? t?.TaxCode ?? "").trim().toUpperCase() === "K3");
-      if (!rows.length) return null;
-      const amounts = rows.map(t => t.value ?? t.Value ?? t.Amount);
-      return amounts.every(v => v !== null && v !== undefined && v !== "" && Number.isFinite(Number(v)) && Number(v) >= 0) ? amounts.reduce((a,v)=>a+Number(v),0) : null;
+      const pick = (keys) => {
+        const rows = arr.filter(t => keys.includes(String(t?.key ?? t?.Key ?? t?.TaxCode ?? "").trim().toUpperCase()));
+        if (!rows.length) return null;
+        const amounts = rows.map(t => t.value ?? t.Value ?? t.Amount);
+        return amounts.every(v => v !== null && v !== undefined && v !== "" && Number.isFinite(Number(v)) && Number(v) >= 0) ? amounts.reduce((a, v) => a + Number(v), 0) : null;
+      };
+      const k3 = pick(["K3"]);
+      if (k3 !== null && k3 > 0) return k3;
+      const gst = pick(["GST", "IGST", "CGST", "SGST"]);
+      if (gst !== null && gst > 0) return gst;
+      return k3 !== null ? k3 : gst;
     };
     const aggregate = read(fare?.TaxBreakup || fare?.TaxBreakUp);
     const pax = Array.isArray(breakdown) ? breakdown.map(b => read(b.TaxBreakup || b.TaxBreakUp)).filter(v => v !== null) : [];
-    const total = pax.length === breakdown?.length && pax.length ? pax.reduce((a,v)=>a+v,0) : null;
+    const total = pax.length ? pax.reduce((a, v) => a + v, 0) : null;
     // FareBreakdown is already aggregated by passenger type. Never add it to aggregate K3.
     if (aggregate !== null && aggregate > 0) return aggregate;
-    if (total !== null) return total;
-    return aggregate;
+    if (total !== null && total > 0) return total;
+    return aggregate !== null ? aggregate : total;
   }
   function displayOf(ch) {
     if (ch && ch.returnPart && state.returnQuote) {
@@ -2178,6 +2229,8 @@
   function paxKey(p) { return [p.FirstName, p.LastName].map((x) => String(x || "").toLowerCase().replace(/[^a-z0-9]/g, "")).join("|") + "|" + String(p.DateOfBirth || "").slice(0, 10); }
   function saveAdminPassengers() {
     if (!savedPaxOn()) return;
+    const chk = document.getElementById("adminSaveTravellersChk");
+    if (chk && !chk.checked) return;
     try {
       const list = loadSavedPax();
       (state.pax || []).forEach((p) => {
@@ -2380,7 +2433,7 @@
           <label>GST email<input name="GSTCompanyEmail" value="${esc((state.gst && state.gst.GSTCompanyEmail) || "")}" type="email"${bookedCorporate() ? " required" : ""} /></label>
           <label>GST phone<input name="GSTCompanyContactNumber" value="${esc((state.gst && state.gst.GSTCompanyContactNumber) || "")}" inputmode="tel"${bookedCorporate() ? " required" : ""} /></label>
         </div>
-      </fieldset>` : "") + '<p class="req-note">* Mandatory fields</p>';
+      </fieldset>` : "") + (savedPaxOn() ? '<label class="admin-save-pax"><input type="checkbox" id="adminSaveTravellersChk" name="adminSaveTravellers" checked /> <span><b>Save traveller</b> — remember passenger details in this browser for faster repeat bookings</span></label>' : '') + '<p class="req-note">* Mandatory fields</p>';
     decorateRequired(form);
   }
 
@@ -2706,6 +2759,42 @@
     fam = prettyFareFamily(fam);
     return fam ? cabin + " / " + fam : cabin;
   }
+  function dgrTicketHtml() {
+    return `<section class="et-sec et-dgr-page et-dgr">
+      <div class="et-dgr-banner">
+        <div><small>MANDATORY AVIATION SAFETY GUIDE</small><h4>DGCA / IATA Dangerous Goods Regulations (DGR)</h4></div>
+        <span class="et-dgr-pill">Mandatory Enclosure</span>
+      </div>
+      <p class="et-dgr-intro">For the safety of all passengers and crew, Indian DGCA &amp; IATA regulations strictly prohibit or restrict the following items in cabin and check-in baggage. Failure to comply may result in confiscation, denial of boarding, or legal penalty.</p>
+      <div class="et-dgr-grid">
+        <div class="et-dgr-card et-dgr-no">
+          <div class="et-dgr-hd"><svg viewBox="0 0 44 44" width="38" height="38" aria-hidden="true"><circle cx="22" cy="22" r="19" fill="#fff1f2" stroke="#b91c1c" stroke-width="2.4"/><path d="M22 10l2.5 6 6.5.8-4.8 4.4 1.3 6.4L22 24.4l-5.5 3.2 1.3-6.4-4.8-4.4 6.5-.8z" fill="#dc2626"/><line x1="9" y1="9" x2="35" y2="35" stroke="#b91c1c" stroke-width="3" stroke-linecap="round"/></svg><div><b>Explosives &amp; Fireworks</b><small>FORBIDDEN IN ALL BAGGAGE</small></div></div>
+          <p>Firecrackers, sparklers, ammunition, gunpowder, flares, party poppers and blasting caps.</p>
+        </div>
+        <div class="et-dgr-card et-dgr-no">
+          <div class="et-dgr-hd"><svg viewBox="0 0 44 44" width="38" height="38" aria-hidden="true"><circle cx="22" cy="22" r="19" fill="#fff1f2" stroke="#b91c1c" stroke-width="2.4"/><path d="M16 30c0-6 5-9 6-17 3 4 6 7 6 12 0 4-2.5 7-6 7s-6-1-6-2z" fill="#dc2626"/><line x1="9" y1="9" x2="35" y2="35" stroke="#b91c1c" stroke-width="3" stroke-linecap="round"/></svg><div><b>Flammable Liquids, Gases &amp; Lighters</b><small>FORBIDDEN IN ALL BAGGAGE</small></div></div>
+          <p>Petrol, lighter fluid, paint thinner, camping gas cylinders, blue-flame lighters and strike-anywhere matches.</p>
+        </div>
+        <div class="et-dgr-card et-dgr-no">
+          <div class="et-dgr-hd"><svg viewBox="0 0 44 44" width="38" height="38" aria-hidden="true"><circle cx="22" cy="22" r="19" fill="#fff1f2" stroke="#b91c1c" stroke-width="2.4"/><path d="M14 29l15-15 3 3-11 11-4 4-3-3z" fill="#b91c1c"/><line x1="9" y1="9" x2="35" y2="35" stroke="#b91c1c" stroke-width="3" stroke-linecap="round"/></svg><div><b>Weapons, Pepper Spray &amp; Corrosives</b><small>FORBIDDEN / RESTRICTED</small></div></div>
+          <p>Acids, bleach, mercury, poisons, pepper/mace spray, tasers, firearms and sharp weapons.</p>
+        </div>
+        <div class="et-dgr-card et-dgr-cabin">
+          <div class="et-dgr-hd"><svg viewBox="0 0 44 44" width="38" height="38" aria-hidden="true"><rect x="9" y="13" width="26" height="20" rx="5" fill="#fef9ec" stroke="#92400e" stroke-width="2.4"/><rect x="17" y="8" width="10" height="5" rx="2" fill="#92400e"/><path d="M23 16l-5 8h5l-1 6 6-9h-5z" fill="#b45309"/></svg><div><b>Power Banks &amp; Spare Lithium Batteries</b><small>CABIN BAGGAGE ONLY — NEVER CHECK-IN</small></div></div>
+          <p>Carry power banks and spare lithium-ion batteries (&le;100 Wh) in cabin baggage only, protected from short-circuit. Do not charge or use power banks during flight.</p>
+        </div>
+        <div class="et-dgr-card et-dgr-cabin">
+          <div class="et-dgr-hd"><svg viewBox="0 0 44 44" width="38" height="38" aria-hidden="true"><circle cx="22" cy="22" r="19" fill="#fef9ec" stroke="#92400e" stroke-width="2.4"/><rect x="12" y="21" width="16" height="5" rx="2" fill="#92400e"/><rect x="28" y="21" width="4" height="5" rx="1" fill="#d97706"/><path d="M31 18c1-2 3-2 3-4" fill="none" stroke="#b45309" stroke-width="2" stroke-linecap="round"/></svg><div><b>E-Cigarettes &amp; Vapes</b><small>CABIN ONLY (PROHIBITED IN INDIA)</small></div></div>
+          <p>Never place battery-powered smoking devices in check-in luggage. Note: e-cigarettes are banned under Indian law.</p>
+        </div>
+        <div class="et-dgr-card et-dgr-check">
+          <div class="et-dgr-hd"><svg viewBox="0 0 44 44" width="38" height="38" aria-hidden="true"><circle cx="22" cy="22" r="19" fill="#eff6ff" stroke="#1d4ed8" stroke-width="2.4"/><path d="M17 15h10v3l2.5 3.5V31a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2v-9.5L17 18z" fill="#60a5fa" stroke="#1e40af" stroke-width="1.8"/><rect x="19" y="10" width="6" height="5" rx="1.2" fill="#1e40af"/></svg><div><b>Liquids, Aerosols &amp; Sharp Tools</b><small>100 ML CABIN LIMIT / CHECK-IN ONLY</small></div></div>
+          <p>Cabin liquids, gels and aerosols must be &le;100 ml per container inside one clear 1L resealable bag. Scissors, knives, razors and tools go in check-in baggage only.</p>
+        </div>
+      </div>
+      <div class="et-dgr-foot"><b>Important:</b> Always keep passports, valid government photo ID, medicines, jewellery, cash, laptops and power banks in your cabin baggage. Complete check-in 2 hours before domestic and 3 hours before international departures.</div>
+    </section>`;
+  }
   function renderPass() {
     $("printTicket").hidden = true;
     if ($("downloadTicket")) $("downloadTicket").hidden = true;
@@ -2729,7 +2818,7 @@
     segs.forEach((g) => { const t = Number(g.TripIndicator || 1); (trips[t] = trips[t] || []).push(g); });
     const banner = Object.keys(trips).sort().map((t) => {
       const list = trips[t], a = list[0], z = list[list.length - 1], o = etPlace(a.Origin), d = etPlace(z.Destination);
-      const mins = list.length === 1 ? Number(a.Duration || 0) : Number(z.AccumulatedDuration || 0);
+      const mins = totalLegMinutes(list);
       const airlines = [...new Set(list.map((g) => g.Airline?.AirlineName).filter(Boolean))].join(" · ");
       const codes = list.map((g) => ((g.Airline?.AirlineCode || "") + " " + (g.Airline?.FlightNumber || "")).trim()).join(" · ");
       const stops = list.length - 1;
@@ -2748,7 +2837,7 @@
       <div class="et-leg"><div><b class="et-time">${esc(hhmm(depT(g)) || NS)}</b><strong>${esc(o.city || o.code)}${o.city ? " (" + esc(o.code) + ")" : ""}</strong><small>${esc(o.airport)}</small><small>${o.terminal ? "Terminal " + esc(o.terminal) : ""}</small></div>
         <div class="et-legmid">${alogo(g.Airline?.AirlineCode, "et-logo", g.Airline?.AirlineName || "")}<b>${esc(((g.Airline?.AirlineCode || "") + " " + (g.Airline?.FlightNumber || "")).trim())}</b><small>${esc(g.Airline?.AirlineName || "")}</small>${op}<small>${esc(CABIN_NAME[cabinOf(q)] || "")}${g.Duration ? " · " + esc(durationText(g.Duration)) : ""}</small>${g.AirlinePNR ? `<small>Airline PNR: ${esc(g.AirlinePNR)}</small>` : ""}</div>
         <div class="et-right"><b class="et-time">${esc(hhmm(arrT(g)) || NS)}</b><strong>${esc(d.city || d.code)}${d.city ? " (" + esc(d.code) + ")" : ""}</strong><small>${esc(d.airport)}</small><small>${d.terminal ? "Terminal " + esc(d.terminal) : ""}</small></div></div>
-      ${lay > 0 ? `<p class="et-layover">Change of flight at ${esc(d.city || d.code)} · ${esc(durationText(lay))} connection</p>` : ""}`;
+      ${lay > 0 ? `<p class="et-layover">✈ <b>Plane Change</b> · ${esc(durationText(lay))} layover in ${esc(d.city || d.code)}</p>` : ""}`;
     }).join("");
     const bag0 = segs[0] || {};
     const svcRows = pax.map((p) => { const sv = etServices(p); return `<tr><td data-l="Passenger">${v([p.FirstName, p.LastName].filter(Boolean).join(" ").toUpperCase() || p.Name)}</td><td data-l="Cabin bag">${v(bag0.CabinBaggage)}</td><td data-l="Check-in bag">${v(bag0.Baggage)}${sv.bag ? "<br><small>Extra: " + esc(sv.bag) + "</small>" : ""}</td><td data-l="Seat">${esc(sv.seat || "Not selected")}</td><td data-l="Meal">${esc(sv.meal || "Not selected")}</td></tr>`; }).join("");
@@ -2764,7 +2853,7 @@
         ${paxRows ? `<div class="ticket-table-wrap"><table class="et-table"><thead><tr><th>Passenger name</th><th>Passenger type</th><th>E-ticket number</th><th>Frequent flyer</th></tr></thead><tbody>${paxRows}</tbody></table></div>` : "<p>Passenger details are awaiting the airline response.</p>"}
         <div class="et-facts"><div><small>BOOKING REFERENCE / PNR</small><b>${v(pnr)}</b></div><div><small>BOOKING ID</small><b>${v(id)}</b></div><div><small>CLASS / FARE FAMILY</small><b>${v(cls)}</b></div></div></section>
       <section class="et-sec"><h4>Flight itinerary</h4>${legs || "<p>Flight details are awaiting the airline response. Refresh booking details.</p>"}</section>
-      <section class="et-sec"><h4>Baggage and additional services</h4>
+      <section class="et-sec et-page-break"><h4>Baggage and additional services</h4>
         ${svcRows ? `<div class="ticket-table-wrap"><table class="et-table"><thead><tr><th>Passenger</th><th>Cabin bag</th><th>Check-in bag</th><th>Seat</th><th>Meal</th></tr></thead><tbody>${svcRows}</tbody></table></div>` : ""}
         <p class="et-note">Baggage shown is per passenger for the first flight; check each airline's allowance for connecting flights.</p>
         ${requests.length ? '<p class="et-note"><b>Requested extras (confirmation subject to airline):</b> ' + requests.map(esc).join("; ") + "</p>" : ""}
@@ -2777,7 +2866,7 @@
       ${(() => { const g = state.gst || (state.pax && state.pax[0]) || {}; return g.GSTNumber || g.GSTCompanyName ? '<section class="et-sec et-gst"><h4>GST details</h4><p>' + [g.GSTCompanyName, g.GSTNumber ? "GSTIN " + g.GSTNumber : "", g.GSTCompanyAddress].filter(Boolean).map(esc).join(" · ") + '</p></section>' : ""; })()}
       ${ticketFareRulesHtml("", state.bookedRules)}
       ${state.returnMissing ? '<p class="form-err"><strong>The return flight was NOT booked.</strong> Only the flight shown above is ticketed. Please contact us before travelling.</p>' : ""}
-      <footer class="et-foot"><p><b>Booking support: +91 99402 99543 | info@sarvadharatravels.in</b></p>
+      ${dgrTicketHtml()}<footer class="et-foot"><p><b>Booking support: +91 99402 99543 | info@sarvadharatravels.in</b></p>
         <p>Sarvadhara Travels acts as a booking agent. Terms: sarvadharatravels.in/terms.html</p>
         <p>sarvadharatravels.in · Website designed by SarvadharaSai, a group of SarvadharaSai Enterprises.</p></footer></article>`;
     if (state.returnBooking) {
@@ -2802,12 +2891,30 @@
   function deskActive() { try { return !!(window.SVDesk && window.SVDesk.isActive && window.SVDesk.isActive()); } catch (e) { return false; } }
   function syncAdminPrintButtons(printable) {
     const on = deskActive() && printable && !!document.querySelector("#boardPass .et");
+    const panel = $("adminTicketControls");
+    if (panel) panel.hidden = !on;
     ["printTicketFare", "printTicketNoFare", "downloadTicketFare", "downloadTicketNoFare"].forEach((id) => { const b = $(id); if (b) b.hidden = !on; });
-    if (on) { $("printTicket").hidden = true; if ($("downloadTicket")) $("downloadTicket").hidden = true; }
-    else if (printable) { $("printTicket").hidden = false; if ($("downloadTicket")) $("downloadTicket").hidden = false; }
+    if (on) {
+      $("printTicket").hidden = true;
+      if ($("downloadTicket")) $("downloadTicket").hidden = true;
+      applyAdminTicketOpts();
+    } else if (printable) {
+      setFareHidden(false);
+      setDgrHidden(false);
+      $("printTicket").hidden = false;
+      if ($("downloadTicket")) $("downloadTicket").hidden = false;
+    }
   }
   function setFareHidden(hide) {
     document.querySelectorAll("#boardPass .et").forEach((t) => t.classList.toggle("et-nofare", !!hide));
+  }
+  function setDgrHidden(hide) {
+    document.querySelectorAll("#boardPass .et").forEach((t) => t.classList.toggle("et-nodgr", !!hide));
+  }
+  function applyAdminTicketOpts() {
+    const f = $("adminOptFare"), d = $("adminOptDgr");
+    if (f) setFareHidden(!f.checked);
+    if (d) setDgrHidden(!d.checked);
   }
   // Download a real PDF file of the same ticket (A4), made in the browser from the ticket shown on screen.
   function loadScriptOnce(src) {
@@ -3784,10 +3891,18 @@
         (b.timeChanged ? '<p class="form-err">The airline has changed the flight timings. Please check them before booking.</p>' : "") +
         chargesHtml(ch, { service: serviceText(), payPage: true, convenienceFee: b.convenienceFee }) +
         '<p class="pay-secure" role="note" style="border-color:#c9a24d;background:#fff8eb;color:#5a1422"><strong>Admin Wallet Mode (No Razorpay):</strong> Customer invoice &amp; e-ticket total is <strong>' + inr(b.payableTotal) + '</strong>. Supplier deduction from TBO wallet: <strong>' + inr(dq.wallet_charge) + '</strong>.</p>' +
+        '<div class="admin-pay-opts">' +
+          '<label><input type="checkbox" id="adminPayOptFare" /> Include fare in customer email</label>' +
+          '<label><input type="checkbox" id="adminPayOptDgr" checked /> Include DG / DGR rules (default ON)</label>' +
+        '</div>' +
         '<button type="button" class="pay-btn cta" id="rzpPayBtn">Book from TBO Wallet (No Razorpay) · ' + inr(b.payableTotal) + '</button>' +
+        (holdAllowed() && !state.returnQuote
+          ? '<button type="button" class="ghost hold-btn admin-hold-btn" id="holdBtn">Hold Booking (No Wallet Deduction Yet)</button>'
+          : '<p class="admin-hold-note" id="adminHoldNote">Hold booking: <b>Instant ticket only (LCC / non-holdable fare)</b> — this airline does not allow TBO hold.</p>') +
         '<p class="pay-status" id="payStatus" role="status"></p>' +
         '</div><div id="payCare"></div>';
       $("rzpPayBtn").addEventListener("click", startAdminWalletFlightBook);
+      if ($("holdBtn")) $("holdBtn").addEventListener("click", holdFare);
       return;
     }
     let q;
@@ -3973,6 +4088,8 @@
         quoteResult: state.quote,
         isLcc,
         airline: airlineOf(state.quote || state.chosen || {}),
+        includeFare: !!($("adminPayOptFare") && $("adminPayOptFare").checked),
+        includeDgr: !$("adminPayOptDgr") || $("adminPayOptDgr").checked,
       }));
       hideLoading();
       if (!res.ok) {
@@ -3983,6 +4100,7 @@
       }
       if (res.dry_run) { $("payStatus").textContent = res.message || "Dry run completed."; return; }
       state.paidAmount = res.paid;
+      state.paidOrderId = res.order_id || state.paidOrderId || "";
       state.payMethod = "wallet";
       if (res.group && !res.nothingBooked) {
         state.group = res;
@@ -4685,10 +4803,56 @@
       try { if (pdf) await downloadTicketPdf(); else await printTicketWhenReady(); }
       finally { setTimeout(() => setFareHidden(false), pdf ? 0 : 800); }
     };
-    $("printTicketFare")?.addEventListener("click", () => adminPrint(false, false));
-    $("printTicketNoFare")?.addEventListener("click", () => adminPrint(true, false));
-    $("downloadTicketFare")?.addEventListener("click", () => adminPrint(false, true));
-    $("downloadTicketNoFare")?.addEventListener("click", () => adminPrint(true, true));
+    $("departInput")?.addEventListener("change", syncReturnMin);
+    const syncSpecialFareUi = () => {
+      const val = String($("fareTypeSel")?.value || "2");
+      document.querySelectorAll("#specialFarePills .sv-fp").forEach((btn) => {
+        const on = btn.dataset.fareType === val;
+        btn.classList.toggle("on", on);
+        btn.setAttribute("aria-pressed", on ? "true" : "false");
+      });
+      const dirForm = document.querySelector('#searchForm input[name="direct"]');
+      const dirPill = $("directPillChk");
+      if (dirForm && dirPill && dirPill.checked !== dirForm.checked) dirPill.checked = dirForm.checked;
+    };
+    document.querySelectorAll("#specialFarePills .sv-fp").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const sel = $("fareTypeSel");
+        if (sel) { sel.value = btn.dataset.fareType; sel.dispatchEvent(new Event("change", { bubbles: true })); }
+        syncSpecialFareUi();
+      });
+    });
+    $("fareTypeSel")?.addEventListener("change", syncSpecialFareUi);
+    $("directPillChk")?.addEventListener("change", () => {
+      const dirForm = document.querySelector('#searchForm input[name="direct"]');
+      if (dirForm) { dirForm.checked = $("directPillChk").checked; dirForm.dispatchEvent(new Event("change", { bubbles: true })); }
+    });
+    document.querySelector('#searchForm input[name="direct"]')?.addEventListener("change", syncSpecialFareUi);
+    syncSpecialFareUi();
+
+    $("adminOptFare")?.addEventListener("change", applyAdminTicketOpts);
+    $("adminOptDgr")?.addEventListener("change", applyAdminTicketOpts);
+    $("adminPrintTicket")?.addEventListener("click", async () => { applyAdminTicketOpts(); await printTicketWhenReady(); });
+    $("adminDownloadTicket")?.addEventListener("click", async () => { applyAdminTicketOpts(); await downloadTicketPdf(); });
+    $("adminEmailTicket")?.addEventListener("click", async () => {
+      const st = $("adminEmailStatus");
+      const orderId = state.paidOrderId || state.orderId || state.reprintOrderId || "";
+      if (!orderId) { if (st) st.textContent = "Order reference not available for email resend."; return; }
+      const desk = (window.SVDesk && window.SVDesk.ready) ? await window.SVDesk.ready : null;
+      if (!desk || !desk.active || !desk.token) { if (st) st.textContent = "Admin Wallet session required."; return; }
+      const includeFare = !!($("adminOptFare") && $("adminOptFare").checked);
+      const includeDgr = !$("adminOptDgr") || $("adminOptDgr").checked;
+      const toDefault = (state.pax && state.pax[0] && state.pax[0].Email) || "";
+      if (st) st.textContent = "Sending customer e-ticket email…";
+      try {
+        const res = await api("/admin-desk/resend-email", { adminToken: desk.token, order_id: orderId, to: toDefault || undefined, includeFare, includeDgr });
+        if (st) st.textContent = res.ok ? ("E-ticket emailed to " + (res.to || "customer") + " (" + (includeFare ? "with fare" : "without fare") + ", " + (includeDgr ? "with DG rules" : "without DG rules") + ").") : ("Could not send email: " + (res.error || "error"));
+      } catch (e) { if (st) st.textContent = "Could not send email right now."; }
+    });
+    $("printTicketFare")?.addEventListener("click", () => { if ($("adminOptFare")) $("adminOptFare").checked = true; applyAdminTicketOpts(); adminPrint(false, false); });
+    $("printTicketNoFare")?.addEventListener("click", () => { if ($("adminOptFare")) $("adminOptFare").checked = false; applyAdminTicketOpts(); adminPrint(true, false); });
+    $("downloadTicketFare")?.addEventListener("click", () => { if ($("adminOptFare")) $("adminOptFare").checked = true; applyAdminTicketOpts(); adminPrint(false, true); });
+    $("downloadTicketNoFare")?.addEventListener("click", () => { if ($("adminOptFare")) $("adminOptFare").checked = false; applyAdminTicketOpts(); adminPrint(true, true); });
     $("downloadTicket")?.addEventListener("click", downloadTicketPdf);
     $("detailsBtn").addEventListener("click", async () => {
       showLoading("Refreshing booking details…");

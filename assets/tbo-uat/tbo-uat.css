@@ -1121,3 +1121,210 @@ body.sv-reprint-view #step-confirm{padding-top:8px}
   body.airport-lounge #timeline li { flex-direction: column; align-items: center; justify-content: flex-start; text-align: center; white-space: normal; line-height: 1.15; gap: 3px; overflow: visible; }
   body.airport-lounge #timeline li:not(:last-child)::after { display: none; }
 }
+
+
+/* ==================== GEN-70: Special Fares, Direct Pill, Fold 8 Mobile Fix, Layover Bar, DGR & 2-4 Page Printable E-Ticket ==================== */
+html, body { overflow-x: clip; max-width: 100%; }
+
+/* Special Fares & Direct / Non-stop default bar */
+.sv-fare-bar {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 10px 14px; margin: 12px 0 8px; padding: 10px 12px;
+  background: #fdfaf3; border: 1px solid #e5d8c0; border-radius: 10px;
+}
+.sv-fare-pills { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.sv-fare-k { font-size: 12px; font-weight: 700; color: #7a1f2b; text-transform: uppercase; letter-spacing: .04em; margin-right: 4px; }
+.sv-fp {
+  display: inline-flex; flex-direction: column; align-items: flex-start; text-align: left;
+  padding: 6px 11px; border: 1px solid #d9cbb3; border-radius: 8px; background: #fff;
+  color: #2b2326; cursor: pointer; line-height: 1.2; transition: border-color .15s, background .15s;
+}
+.sv-fp b { font-size: 12.5px; font-weight: 700; }
+.sv-fp small { font-size: 10.5px; color: #6a5e56; }
+.sv-fp.on { background: #7a1f2b; border-color: #7a1f2b; color: #fff; }
+.sv-fp.on small { color: #f3dfc1; }
+.sv-direct-pill {
+  display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px;
+  border: 1px solid #c9a24d; border-radius: 999px; background: #fffdf8;
+  font-size: 12.5px; font-weight: 700; color: #7a1f2b; cursor: pointer; white-space: nowrap;
+}
+.sv-direct-pill input { accent-color: #7a1f2b; width: 15px; height: 15px; margin: 0; }
+
+/* Connecting-flight card duration pill & Plane Change layover bar */
+.leg-mid-col { text-align: center; min-width: 0; }
+.dur-pill {
+  display: inline-block; margin-top: 4px; padding: 2px 9px;
+  border: 1px solid #dfd3be; border-radius: 999px; background: #fffdf9;
+  font-size: 11.5px; font-weight: 700; color: #2d2428; white-space: nowrap;
+}
+.dur-via { font-size: 11px; color: #6c605a; margin-top: 2px; }
+.leg-layover-bar {
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  margin: 8px 0 4px; padding: 6px 10px;
+  border-top: 1px dashed #d6c29d; border-bottom: 1px dashed #d6c29d;
+  background: #fdfaf3; color: #6b4b12; font-size: 12px; border-radius: 4px;
+}
+.leg-layover-bar svg { flex: 0 0 auto; color: #7a1f2b; }
+
+/* Admin Save Traveller checkbox (default ON in Admin Wallet Mode) */
+.admin-save-pax {
+  display: flex; align-items: flex-start; gap: 9px; margin: 12px 0 6px; padding: 10px 12px;
+  background: #fdfaf2; border: 1px solid #d6c091; border-radius: 8px;
+  font-size: 13px; color: #2b2326; cursor: pointer;
+}
+.admin-save-pax input { accent-color: #7a1f2b; width: 16px; height: 16px; margin-top: 2px; flex: 0 0 auto; }
+
+/* Mandatory DGR Notice at Booking (Review step) */
+.dgr-booking-notice {
+  margin: 16px 0; padding: 14px 16px; background: #fff;
+  border: 1.5px solid #c9a24d; border-top: 4px solid #7a1f2b; border-radius: 10px;
+}
+.dgr-bn-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 6px; }
+.dgr-bn-badge {
+  background: #7a1f2b; color: #fff; font-size: 10px; font-weight: 700;
+  letter-spacing: .06em; padding: 3px 8px; border-radius: 4px;
+}
+.dgr-bn-head h3 { margin: 0; font-size: 15px; color: #7a1f2b; }
+.dgr-bn-intro { margin: 0 0 10px; font-size: 12.5px; color: #4c4144; }
+.dgr-bn-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.dgr-bn-item {
+  display: flex; gap: 9px; align-items: flex-start; padding: 9px 10px;
+  border-radius: 8px; font-size: 12px; line-height: 1.4;
+}
+.dgr-bn-item svg { flex: 0 0 auto; }
+.dgr-bn-item b { display: block; margin-bottom: 2px; font-size: 12.5px; }
+.dgr-stop { background: #fff7f7; border: 1px solid #f0cfd1; color: #7f1d1d; }
+.dgr-cabin { background: #fdfaf2; border: 1px solid #e6d1a3; color: #6b4610; }
+.dgr-check { background: #f4f8fd; border: 1px solid #cfe0f5; color: #1e3a5f; }
+
+/* Admin E-Ticket Controls Panel */
+.admin-et-panel {
+  width: 100%; margin: 10px 0 12px; padding: 14px 16px;
+  background: #fdfaf2; border: 1.5px solid #c9a24d; border-radius: 10px;
+}
+.admin-et-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px; margin-bottom: 10px; }
+.admin-et-head strong { color: #7a1f2b; font-size: 14px; }
+.admin-et-head span { font-size: 11.5px; color: #5c5048; }
+.admin-et-checks { display: flex; flex-wrap: wrap; gap: 14px 22px; margin-bottom: 12px; font-size: 13px; font-weight: 600; color: #2b2326; }
+.admin-et-checks label { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; }
+.admin-et-checks input { accent-color: #7a1f2b; width: 16px; height: 16px; }
+.admin-et-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.admin-et-msg { margin: 8px 0 0; font-size: 12.5px; color: #14532d; font-weight: 600; }
+
+/* 2-4 Page Branded Printable E-Ticket (Sarvadhara banner theme + logo on white paper background) */
+.et { background: #ffffff !important; color: #1d1a1c; border: 1px solid #dfd4c2; }
+.et-head {
+  background: linear-gradient(135deg, #7a1f2b 0%, #5c1420 100%) !important;
+  color: #ffffff !important; padding: 16px 20px !important; border-bottom: 3px solid #c9a24d !important;
+  border-radius: 8px 8px 0 0;
+}
+.et-head .et-brandlogo { background: #ffffff; border-radius: 50%; padding: 4px; width: 64px; height: 64px; object-fit: contain; }
+.et-head .et-brand h3 { color: #ffffff !important; letter-spacing: .05em; }
+.et-head .et-brand p { color: #f3dfc1 !important; }
+.et-head .et-ref strong, .et-head .et-ref small { color: #f3dfc1 !important; }
+.et-head .et-ref b { color: #ffffff !important; }
+.et-head .et-ref em { background: #c9a24d; color: #2b1417; padding: 2px 8px; border-radius: 4px; font-style: normal; font-weight: 700; }
+.et-nodgr .et-dgr { display: none !important; }
+.et-dgr-page {
+  margin-top: 16px; padding: 14px 16px; background: #ffffff;
+  border: 1.5px solid #c9a24d; border-radius: 8px; page-break-before: always; break-before: page;
+}
+.et-dgr-banner {
+  display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  background: #7a1f2b; color: #ffffff; padding: 10px 14px; border-radius: 6px; margin-bottom: 10px;
+}
+.et-dgr-banner small { display: block; font-size: 10px; letter-spacing: .06em; color: #f3dfc1; }
+.et-dgr-banner h4 { margin: 2px 0 0; color: #ffffff !important; font-size: 14px; border: 0 !important; padding: 0 !important; }
+.et-dgr-pill { background: #c9a24d; color: #2b1417; font-size: 10.5px; font-weight: 700; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
+.et-dgr-intro { font-size: 12px; color: #3a3033; margin: 0 0 10px; line-height: 1.45; }
+.et-dgr-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.et-dgr-card { padding: 10px 12px; border-radius: 7px; font-size: 11.5px; line-height: 1.45; break-inside: avoid; page-break-inside: avoid; }
+.et-dgr-card p { margin: 6px 0 0; color: #2d2428; }
+.et-dgr-hd { display: flex; align-items: center; gap: 9px; }
+.et-dgr-hd svg { flex: 0 0 auto; }
+.et-dgr-hd b { display: block; font-size: 12.5px; }
+.et-dgr-hd small { display: block; font-size: 9.5px; font-weight: 700; letter-spacing: .04em; }
+.et-dgr-no { background: #fff7f7; border: 1px solid #f0cfd1; }
+.et-dgr-no .et-dgr-hd b, .et-dgr-no .et-dgr-hd small { color: #991b1b; }
+.et-dgr-cabin { background: #fdfaf2; border: 1px solid #e6d1a3; }
+.et-dgr-cabin .et-dgr-hd b, .et-dgr-cabin .et-dgr-hd small { color: #7a1f2b; }
+.et-dgr-check { background: #f4f8fd; border: 1px solid #cfe0f5; }
+.et-dgr-check .et-dgr-hd b, .et-dgr-check .et-dgr-hd small { color: #1d4e78; }
+.et-dgr-foot { margin-top: 10px; padding: 8px 10px; background: #faf7f0; border-left: 3px solid #c9a24d; font-size: 11.5px; color: #3a3033; }
+
+@media print {
+  body { background: #ffffff !important; }
+  .et { background: #ffffff !important; box-shadow: none !important; border: 0 !important; }
+  .et-head { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .et-dgr-banner, .et-dgr-card, .et-dgr-pill { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .et-page-break { page-break-before: always; break-before: page; }
+  .et-dgr-page { page-break-before: always; break-before: page; }
+  .et-leg, .et-sec, .et-dgr-card { page-break-inside: avoid; break-inside: avoid; }
+}
+
+/* ==================== Fold 8 Cover (344px / 360px) & Phone (390px) Zero-Clipping + Above-the-Fold Cards ==================== */
+@media (max-width: 760px) {
+  .dgr-bn-grid, .et-dgr-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 480px) {
+  .airport-lounge .top, header.top {
+    padding: 6px 10px !important; gap: 6px !important; max-width: 100vw !important; box-sizing: border-box !important;
+  }
+  .airport-lounge .brand, header.top .brand { min-width: 0; flex: 1 1 auto; overflow: hidden; }
+  .airport-lounge .lounge-brand-mark img { width: 34px !important; height: 34px !important; }
+  .airport-lounge .lounge-wordmark { font-size: 14px !important; letter-spacing: .04em !important; white-space: nowrap; }
+  .airport-lounge .lounge-wordmark small { font-size: 9px !important; }
+  .airport-lounge .top-actions { flex: 0 0 auto; }
+  .airport-lounge .top-actions .text-btn, .svc-btn { padding: 5px 9px !important; font-size: 12px !important; min-height: 32px !important; }
+  .step-back { padding: 5px 9px !important; font-size: 12px !important; }
+  .airport-lounge .journey-nav { gap: 10px !important; padding: 4px 10px !important; font-size: 12px !important; overflow-x: auto; max-width: 100vw; box-sizing: border-box; }
+  .airport-lounge .journey-nav .manage-nav { padding-left: 10px !important; }
+  /* Compact results header so first flight card + price show immediately above the fold */
+  .m-summary { padding: 7px 10px !important; margin-bottom: 6px !important; }
+  .results-head, .lounge-results-head { gap: 6px !important; margin: 4px 0 8px !important; padding: 0 !important; max-width: 100% !important; box-sizing: border-box !important; }
+  .results-head h2 { font-size: 19px !important; margin: 0 !important; line-height: 1.2 !important; }
+  .results-head .lead { display: none !important; }
+  .sv-sort { width: 100% !important; max-width: 100% !important; box-sizing: border-box !important; }
+  .sv-sort-head { margin-bottom: 4px !important; gap: 6px !important; font-size: 12px !important; }
+  .sv-sort-select, .sv-sort select { width: 100% !important; max-width: 100% !important; box-sizing: border-box !important; min-height: 36px !important; font-size: 13px !important; }
+  /* Prevent split-return bottom sticky bar from clipping on right edge at 344px */
+  .split-bar {
+    left: 0 !important; right: 0 !important; width: 100% !important; max-width: 100vw !important;
+    padding: 8px 10px !important; gap: 8px !important; box-sizing: border-box !important;
+  }
+  .split-bar .cta, .split-bar button {
+    padding: 8px 11px !important; font-size: 12px !important; white-space: normal !important;
+    line-height: 1.2 !important; max-width: 52% !important; flex-shrink: 1 !important;
+  }
+  /* Compact Special Fares pills on 344px */
+  .sv-fare-bar { padding: 8px 9px; gap: 7px; }
+  .sv-fp { padding: 5px 8px; }
+  .sv-fp b { font-size: 11.5px; }
+  .sv-fp small { display: none; }
+  .sv-direct-pill { font-size: 11.5px; padding: 5px 10px; }
+  /* Flight cards fit 344px with zero horizontal overflow */
+  .card { max-width: 100% !important; box-sizing: border-box !important; padding: 10px !important; }
+  .leg { gap: 6px !important; }
+  .leg time { font-size: 17px !important; }
+  .dur-pill { font-size: 10.5px; padding: 2px 6px; }
+}
+
+
+/* Admin pay options & Hold booking default styling */
+.admin-pay-opts {
+  display: flex; flex-wrap: wrap; gap: 10px 18px; margin: 10px 0; padding: 9px 12px;
+  background: #fdfaf2; border: 1px solid #d6c091; border-radius: 8px; font-size: 12.5px; font-weight: 600; color: #2b2326;
+}
+.admin-pay-opts label { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; }
+.admin-pay-opts input { accent-color: #7a1f2b; width: 15px; height: 15px; }
+.admin-hold-btn { width: 100%; margin-top: 8px; border-color: #7a1f2b !important; color: #7a1f2b !important; font-weight: 700 !important; }
+.admin-hold-note {
+  margin: 8px 0 0; padding: 7px 10px; background: #f8f6f2; border: 1px dashed #cbbba0;
+  border-radius: 6px; font-size: 12px; color: #5c5048;
+}
+@media (max-width: 400px) {
+  .airport-lounge .journey-nav { gap: 7px !important; font-size: 11px !important; padding: 4px 8px !important; }
+  .airport-lounge .journey-nav .manage-nav { padding-left: 7px !important; }
+  .route-grid input[type="date"], #departInput, #returnInput { font-size: 13px !important; padding-inline: 6px !important; min-width: 0 !important; }
+  .sv-direct-pill { font-size: 11px !important; padding: 5px 9px !important; max-width: calc(100% - 54px); }
+}

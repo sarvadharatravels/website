@@ -17,7 +17,7 @@
   <meta name="theme-color" content="#7A1F2B" />
   <meta name="tbo-api" content="https://sarvadhara-tbo-uat.sarvadhara.workers.dev/api" />
   <link rel="icon" href="https://sarvadharatravels.in/favicon.ico" />
-  <link rel="stylesheet" href="assets/tbo-uat/tbo-uat.css?v=1226g70" />
+  <link rel="stylesheet" href="assets/tbo-uat/tbo-uat.css?v=1226g71" />
   <!-- Background photos (450 KB) load after the page is shown, so the search form appears at once -->
   <link rel="preload" as="style" href="assets/tbo-uat/immersive-scenes.css?v=1" onload="this.onload=null;this.rel='stylesheet'" />
   <noscript><link rel="stylesheet" href="assets/tbo-uat/immersive-scenes.css?v=1" /></noscript>
@@ -146,6 +146,16 @@
           <div id="legRows"></div>
           <button type="button" class="ghost add-leg" id="addLegBtn">+ Add another flight</button>
           <p class="pax-note">Up to 5 flights on one ticket. Each flight can start from any city.</p>
+        </div>
+        <div class="sv-fare-bar" id="specialFareBar" role="group" aria-label="Special fares and flight type">
+          <div class="sv-fare-pills" id="specialFarePills">
+            <span class="sv-fare-k">Special Fares:</span>
+            <button type="button" class="sv-fp on" data-fare-type="2" aria-pressed="true"><b>Regular</b><small>Standard fares</small></button>
+            <button type="button" class="sv-fp" data-fare-type="3" aria-pressed="false"><b>Student</b><small>Extra baggage / discount</small></button>
+            <button type="button" class="sv-fp" data-fare-type="5" aria-pressed="false"><b>Senior Citizen</b><small>60+ yrs special fares</small></button>
+            <button type="button" class="sv-fp" data-fare-type="4" aria-pressed="false"><b>Armed Forces</b><small>Defence personnel</small></button>
+          </div>
+          <label class="sv-direct-pill"><input type="checkbox" id="directPillChk" /> <span>Direct / Non-stop only</span></label>
         </div>
         <div class="search-grid slim lounge-options">
           <label>Fare type
@@ -280,6 +290,27 @@
       <details class="rules review-rules" id="reviewRules"><summary>Fare rules</summary><div id="reviewFareRules"></div></details>
       <p class="form-err" id="reviewErr" aria-live="polite"></p>
       <div id="bookCare"></div>
+      <section class="dgr-booking-notice" id="reviewDgrNotice" aria-label="Mandatory Dangerous Goods Notice">
+        <div class="dgr-bn-head">
+          <span class="dgr-bn-badge">DGCA / IATA MANDATORY NOTICE</span>
+          <h3>Dangerous Goods &amp; Restricted Baggage Rules</h3>
+        </div>
+        <p class="dgr-bn-intro">As required by civil aviation rules, please review prohibited &amp; restricted items before booking:</p>
+        <div class="dgr-bn-grid">
+          <div class="dgr-bn-item dgr-stop">
+            <svg viewBox="0 0 40 40" width="34" height="34" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="#fff1f2" stroke="#b91c1c" stroke-width="2.2"/><path d="M14 27c1-5 5-7 6-13 2 3 5 5 5 10 0 3-2 5-5 5-3 0-6-1-6-2z" fill="#dc2626"/><line x1="9" y1="9" x2="31" y2="31" stroke="#b91c1c" stroke-width="2.6" stroke-linecap="round"/></svg>
+            <div><b>Prohibited in All Bags</b><span>Explosives, fireworks, flammable liquids/gases, lighters, strike-anywhere matches, toxic/corrosive chemicals &amp; weapons.</span></div>
+          </div>
+          <div class="dgr-bn-item dgr-cabin">
+            <svg viewBox="0 0 40 40" width="34" height="34" aria-hidden="true"><rect x="9" y="12" width="22" height="18" rx="4" fill="#fef9ec" stroke="#92400e" stroke-width="2.2"/><rect x="16" y="8" width="8" height="4" rx="1.5" fill="#92400e"/><path d="M21 15l-4 7h4l-1 6 5-8h-4z" fill="#b45309"/></svg>
+            <div><b>Power Banks &amp; Lithium Batteries — Cabin Only</b><span>Power banks, spare lithium batteries (&le;100 Wh) &amp; e-cigarettes are <b>strictly forbidden in check-in baggage</b>. Carry in cabin bag only.</span></div>
+          </div>
+          <div class="dgr-bn-item dgr-check">
+            <svg viewBox="0 0 40 40" width="34" height="34" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="#eff6ff" stroke="#1d4ed8" stroke-width="2.2"/><path d="M16 14h8v3l2 3v9a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2v-9l2-3z" fill="#60a5fa" stroke="#1e40af" stroke-width="1.6"/><rect x="17.5" y="10" width="5" height="4" rx="1" fill="#1e40af"/></svg>
+            <div><b>Liquids, Aerosols &amp; Sharp Items</b><span>Cabin liquids/gels/aerosols max 100 ml each in 1 clear 1L bag. Scissors, knives &amp; sharp tools go in check-in baggage only.</span></div>
+          </div>
+        </div>
+      </section>
       <div class="terms-agreement"><label for="reviewAgree"><input type="checkbox" id="reviewAgree" required /> <span>I agree to the <a href="https://sarvadharatravels.in/terms.html" target="_blank" rel="noopener noreferrer">Terms &amp; Conditions</a>.</span></label><p>Read the terms and conditions in a new tab before continuing to payment.</p></div>
       <div class="actions">
         <button type="button" class="ghost" id="reviewBackBtn" data-go="pax">Back</button>
@@ -312,6 +343,19 @@
         <button type="button" class="ghost" id="printTicket" hidden>Print ticket</button>
         <button type="button" class="cta" id="printTicketFare" hidden>Print ticket (with fare)</button>
         <button type="button" class="ghost" id="printTicketNoFare" hidden>Print ticket (without fare)</button>
+        <div class="admin-et-panel no-print" id="adminTicketControls" hidden>
+          <div class="admin-et-head"><strong>Admin E-Ticket Options</strong><span>Controls printing, PDF &amp; customer email (partner copy always includes full fare breakup)</span></div>
+          <div class="admin-et-checks">
+            <label><input type="checkbox" id="adminOptFare" /> Include fare details</label>
+            <label><input type="checkbox" id="adminOptDgr" checked /> Include DG / DGR rules (default ON)</label>
+          </div>
+          <div class="admin-et-btns">
+            <button type="button" class="cta" id="adminPrintTicket">Print E-Ticket</button>
+            <button type="button" class="ghost" id="adminDownloadTicket">Download PDF</button>
+            <button type="button" class="ghost" id="adminEmailTicket">Email Customer E-Ticket</button>
+          </div>
+          <p class="admin-et-msg" id="adminEmailStatus" aria-live="polite"></p>
+        </div>
         <button type="button" class="cta" id="downloadTicketFare" hidden>Download PDF (with fare)</button>
         <button type="button" class="ghost" id="downloadTicketNoFare" hidden>Download PDF (without fare)</button>
         <button type="button" class="ghost" id="releaseBtn" hidden>Release hold / cancel</button>
@@ -405,7 +449,7 @@
   <script src="assets/airports.js?v=14"></script>
   <script src="assets/admin-desk-mode.js?v=2"></script>
   <script src="assets/airlines/logos.js?v=g69"></script>
-  <script src="assets/tbo-uat/tbo-uat.js?v=g70"></script>
+  <script src="assets/tbo-uat/tbo-uat.js?v=1226g71"></script>
   <script src="assets/tbo-uat/airport-lounge.js?v=mob1" defer></script>
   <script src="assets/tbo-uat/flight-atelier.js?v=1" defer></script>
   <script src="assets/tbo-uat/journey-lens.js?v=2" defer></script>
