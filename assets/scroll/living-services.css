@@ -65,3 +65,19 @@
   /* keep the last tiles clear of the round section arrows at the bottom of the screen */
   #options.scroller{padding-bottom:150px!important}
 }
+
+/* Phones: the back / forward arrows become one small glass capsule, and slide away while you scroll down
+   a page (they come back when you scroll up, stop near the end, or reach the top). */
+@media(max-width:760px){
+  #navui .arrow{width:40px!important;height:40px!important;bottom:max(18px,env(safe-area-inset-bottom))!important;background:rgba(16,10,12,.72)!important;border-color:rgba(201,162,77,.38)!important;
+    -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);transition:opacity .3s ease,transform .35s cubic-bezier(.2,.8,.2,1)!important}
+  #navui .arrow.prev{left:14px!important;border-radius:20px 0 0 20px!important;border-right-width:0!important}
+  #navui .arrow.next{left:54px!important;right:auto!important;border-radius:0 20px 20px 0!important}
+  #navui .arrow.prev[aria-disabled=true]+.arrow.next,#navui .arrow.next:only-of-type{border-radius:20px!important}
+  #navui .arrow.next::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:1px;background:rgba(201,162,77,.35)}
+  #navui .arrow.prev[aria-disabled=true]+.arrow.next::before{display:none}
+  #navui .arrow.prev[aria-disabled=true]+.arrow.next{left:14px!important}
+  body.nav-tuck #navui .arrow{opacity:0!important;pointer-events:none!important;transform:translateY(16px)!important}
+  body.part-film .hint,body.intro .hint{bottom:96px}
+  .skipfilm{bottom:max(18px,env(safe-area-inset-bottom))!important;right:14px!important;min-height:40px}
+}
