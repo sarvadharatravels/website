@@ -1384,7 +1384,14 @@
     if (!inc) return "";
     if (/^(no inclusion|none|nil|not applicable|na)$/i.test(inc)) return "Not included, can be bought at booking";
     const re = kind === "seat" ? /seat/i : /meal|snack|food|beverage|refreshment/i;
-    return re.test(inc) ? "Included: " + inc : "Not included, can be bought at booking";
+    // The airline may list several items ("- 30% off on Standard Seats- 20% off on Meals"): keep only this line's item.
+    const items = inc.split(/\s*(?:^|[-•;,|\n]|\s-)\s*(?=\S)/).map((x) => x.trim()).filter(Boolean);
+    const mine = items.filter((x) => re.test(x));
+    if (!mine.length) return "Not included, can be bought at booking";
+    const tidy = (x) => x.replace(/^[-–•\s]+/, "").replace(/\s+/g, " ").replace(/^./, (c) => c.toUpperCase());
+    // A discount is not "included": say it as the airline does, e.g. "20% off on meals, bought at booking".
+    if (mine.every((x) => /%|\boff\b|discount/i.test(x))) return mine.map(tidy).join(", ") + " (bought at booking)";
+    return "Included: " + mine.map(tidy).join(", ");
   }
   // Our date-change service charge for one passenger (same rules as Manage booking: domestic flat; international % of the fare).
   function fmOurCharge(f) {
