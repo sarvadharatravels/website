@@ -114,6 +114,74 @@
   .empty{padding:36px 18px;text-align:center;color:var(--muted)}
   .empty b{display:block;color:var(--ink);font-size:15px;margin-bottom:4px}
 
+
+  /* ---------- signed in: dark wallet dashboard (uberdesigner "ferrow" layout in Sarvadhara maroon, gold and cream) ---------- */
+  body:has(#historyView:not(.hidden)){background:#120a0c}
+  #historyView{--tx:#f4ece0;--tx2:rgba(244,236,224,.6);--tx3:rgba(244,236,224,.36);--lit:#e6c88a;min-height:100%;color:var(--tx);
+    background:radial-gradient(900px 500px at 85% -10%,rgba(113,13,37,.55),transparent 60%),radial-gradient(700px 420px at 0% 30%,rgba(195,164,113,.08),transparent 60%),#120a0c}
+  #historyView .top{background:rgba(18,10,12,.7);backdrop-filter:blur(10px);border-bottom:1px solid rgba(230,200,138,.12)}
+  #historyView .desk-head h2{color:var(--tx);font-size:34px}
+  #historyView .mode-note{color:var(--tx2)}
+  #historyView .banner{background:rgba(63,191,115,.12);color:#7fd8a2}
+  #historyView .banner.warn{background:rgba(230,200,138,.14);color:var(--lit)}
+  .gp,#historyView .card,#historyView .act{position:relative;background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.018));border:0;border-radius:22px;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.08),inset 0 0 0 1px rgba(230,200,138,.12),0 20px 50px -20px rgba(0,0,0,.7)}
+  #historyView .act{padding:18px 20px}
+  #historyView .act b{color:var(--tx)} #historyView .act span{color:var(--tx2)}
+  #historyView .act:hover{transform:translateY(-2px);box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 0 0 1px rgba(230,200,138,.4),0 20px 50px -20px rgba(0,0,0,.7)}
+  #historyView .act.main{background:linear-gradient(180deg,#f3e2bd,#d9b779);box-shadow:inset 0 1px 0 #fff6e0,0 10px 26px -10px rgba(230,200,138,.45)}
+  #historyView .act.main b{color:#3a0a16} #historyView .act.main span{color:#5e3a1c}
+  .ov{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(260px,1fr);gap:18px;margin:0 0 22px}
+  .ov-total{padding:22px 24px 16px;display:flex;flex-direction:column}
+  .ov-top{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap}
+  .ov-k{margin:0;font-size:13px;color:var(--tx2)}
+  .ov-big{margin:4px 0 0;font:300 46px/1.05 var(--font);letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:#fff}
+  .ov-chip{align-self:flex-start;margin:12px 0 6px;padding:5px 12px;border-radius:999px;background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px rgba(230,200,138,.16);font-size:12.5px;color:var(--lit);font-variant-numeric:tabular-nums}
+  .seg{display:flex;padding:3px;border-radius:12px;background:linear-gradient(180deg,#0d0809,#150c0e);box-shadow:inset 0 2px 8px rgba(0,0,0,.7),inset 0 0 0 1px rgba(255,255,255,.06)}
+  .seg button{border:0;background:none;color:var(--tx2);font:600 12.5px/1 var(--font);padding:8px 12px;border-radius:9px;cursor:pointer}
+  .seg button.on{background:linear-gradient(180deg,#f3e2bd,#d9b779);color:#3a0a16}
+  .ov-chart{width:100%;height:150px;margin-top:6px;overflow:visible}
+  .ov-chart .g{stroke:rgba(255,255,255,.05)}
+  .ov-chart .ln{fill:none;stroke:var(--lit);stroke-width:2;vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round}
+  .ov-chart .ar{fill:url(#ovFill)}
+  .ov-axis{display:flex;justify-content:space-between;font-size:11.5px;color:var(--tx3);font-variant-numeric:tabular-nums}
+  .ov-side{display:grid;gap:18px;align-content:start}
+  .mcard{position:relative;aspect-ratio:1.6;border-radius:22px;padding:20px 22px;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;color:rgba(255,246,230,.9);
+    background:repeating-linear-gradient(90deg,rgba(255,255,255,.045) 0 1px,transparent 1px 3px),linear-gradient(135deg,#7a1a30 0%,#3e0b18 45%,#5a1224 72%,#24070e 100%);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.2),inset 0 0 0 1px rgba(230,200,138,.25),0 30px 60px -24px rgba(0,0,0,.95);transition:transform .25s}
+  .mcard::after{content:"";position:absolute;inset:-40%;background:linear-gradient(115deg,transparent 40%,rgba(255,236,200,.16) 50%,transparent 60%);transform:translateX(var(--sx,-30%));transition:transform .4s;pointer-events:none}
+  .mcard-top{display:flex;justify-content:space-between;align-items:center;font-size:12.5px;color:rgba(255,246,230,.7)}
+  .mcard-top b{padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.12);color:#fff;font-size:12px}
+  .mcard-mid{display:flex;align-items:center;gap:12px;font-size:14px;letter-spacing:.04em}
+  .chipm{width:38px;height:28px;border-radius:6px;background:linear-gradient(135deg,#f3e2bd,#a8864f 50%,#e8cf98);box-shadow:inset 0 0 0 1px rgba(0,0,0,.25)}
+  .mcard-bot{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;font:500 13px var(--font);letter-spacing:.06em;text-transform:uppercase}
+  .mcard-bot small{font-size:11px;letter-spacing:0;text-transform:none;opacity:.7;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:50%}
+  .ov-mix{padding:18px 20px}
+  .ov-mid{margin:2px 0 12px;font:300 30px/1.1 var(--font);color:#fff;font-variant-numeric:tabular-nums}
+  .ticks{display:flex;gap:4px;height:26px;align-items:flex-end}
+  .ticks i{flex:1;height:100%;border-radius:3px;background:rgba(255,255,255,.08)}
+  .ticks i.f{background:var(--lit)} .ticks i.c{background:#b9566c}
+  .ov-small{margin:10px 0 0;font-size:12.5px;color:var(--tx2)}
+  #historyView .card-head{border-bottom-color:rgba(255,255,255,.06)} #historyView .card-head h3{color:var(--tx)}
+  #historyView th{background:transparent;color:var(--tx3);border-bottom-color:rgba(255,255,255,.06)}
+  #historyView td{border-bottom-color:rgba(255,255,255,.05);color:var(--tx)}
+  #historyView tbody tr:hover td{background:rgba(255,255,255,.025)}
+  #historyView .pill{background:rgba(63,191,115,.14);color:#7fd8a2}
+  #historyView .pill.dry{background:rgba(255,255,255,.07);color:var(--tx2)}
+  #historyView .pill.bad{background:rgba(220,80,80,.15);color:#f19a9a}
+  #historyView .hist-ticket{color:var(--lit)}
+  #historyView th{white-space:nowrap} #historyView td[data-l="Date"]{white-space:nowrap}
+  #historyView .btn.ghost{background:transparent;color:var(--lit);border-color:rgba(230,200,138,.4)}
+  #historyView .empty{color:var(--tx2)} #historyView .empty b{color:var(--tx)}
+  @media (prefers-reduced-motion:no-preference){
+    .ov .gp,.ov .mcard{animation:ovIn .7s cubic-bezier(.2,.8,.2,1) both}
+    .ov-side .mcard{animation-delay:.08s}.ov-side .gp{animation-delay:.16s}
+    .ov-chart .ln{stroke-dasharray:2000;stroke-dashoffset:2000;animation:ovDraw 1.4s .2s ease forwards}
+  }
+  @keyframes ovIn{from{opacity:0;transform:translateY(14px);filter:blur(6px)}to{opacity:1;transform:none;filter:none}}
+  @keyframes ovDraw{to{stroke-dashoffset:0}}
+  @media (max-width:860px){.ov{grid-template-columns:1fr}.mcard{aspect-ratio:auto;min-height:170px}.ov-big{font-size:38px}}
+  @media (max-width:700px){#historyView tbody tr{border-color:rgba(255,255,255,.08)!important}}
   @media (max-width:860px){
     .auth{grid-template-columns:1fr}
     .auth-brand{padding:22px 20px 26px}
@@ -229,6 +297,32 @@
       <a class="act" href="/courier.html"><b>Book a courier</b><span>Paid from the Shiprocket wallet</span></a>
       <a class="act" href="/"><b>Open the website</b><span>Admin mode stays on while you browse</span></a>
     </div>
+    <div class="ov" id="overview" aria-label="Wallet bookings overview">
+      <section class="gp ov-total">
+        <div class="ov-top">
+          <div><p class="ov-k" id="ovLabel">Collected this month</p><p class="ov-big" id="ovTotal">₹0</p></div>
+          <div class="seg" role="group" aria-label="Period" id="ovRange">
+            <button type="button" data-r="7">7 days</button><button type="button" data-r="30" class="on">30 days</button><button type="button" data-r="365">Year</button>
+          </div>
+        </div>
+        <p class="ov-chip" id="ovChip">No bookings yet</p>
+        <svg class="ov-chart" id="ovChart" viewBox="0 0 600 160" preserveAspectRatio="none" aria-hidden="true"></svg>
+        <div class="ov-axis" id="ovAxis"></div>
+      </section>
+      <aside class="ov-side">
+        <div class="mcard" id="ovCard">
+          <div class="mcard-top"><span>Supplier wallets</span><b id="ovMode">Live</b></div>
+          <div class="mcard-mid"><i class="chipm" aria-hidden="true"></i><span>TBO · Shiprocket</span></div>
+          <div class="mcard-bot"><span>Sarvadhara Admin Desk</span><small id="ovUser"></small></div>
+        </div>
+        <section class="gp ov-mix">
+          <p class="ov-k">Our margin in this period</p>
+          <p class="ov-mid" id="ovMargin">₹0</p>
+          <div class="ticks" id="ovTicks" aria-hidden="true"></div>
+          <p class="ov-small" id="ovMix">Flights 0 · Courier 0</p>
+        </section>
+      </aside>
+    </div>
     <section class="card">
       <div class="card-head">
         <h3>Recent bookings</h3>
@@ -292,6 +386,7 @@
     var r = await adminFetch('/admin/wallet/bookings', token);
     if (r.status === 401) { clearSession(); showSignedIn(false); return; }
     var rows = (r.data && r.data.bookings) || [];
+    try { window.__svOverview && window.__svOverview(rows); } catch (e) {}
     var tbody = $('histTbl').querySelector('tbody');
     $('histEmpty').classList.toggle('hidden', rows.length > 0);
     tbody.innerHTML = rows.map(function (x) {
@@ -325,6 +420,8 @@
     var b = $('modeBanner');
     b.className = r.data.live ? 'banner' : 'banner warn';
     b.textContent = r.data.live ? 'Live wallet mode' : 'Test mode (dry run)';
+    if ($('ovMode')) $('ovMode').textContent = r.data.live ? 'Live' : 'Test';
+    try { var ss = readSession(); if ($('ovUser') && ss && (ss.email || ss.user)) $('ovUser').textContent = ss.email || ss.user; } catch (e) {}
     $('modeNote').textContent = r.data.live
       ? 'Flight and courier bookings you make now are paid straight from the supplier wallet. Razorpay is skipped.'
       : 'Nothing is charged and no real tickets are issued until live mode is switched on.';
@@ -499,6 +596,75 @@
   var existing = readSession();
   if (existing && existing.token) {
     openHistory(existing.token);
+  }
+})();
+</script>
+<script>
+/* Wallet dashboard overview: totals, chart, margin and mix from the booking history (test bookings left out). */
+(function () {
+  var rows = [], range = 30;
+  var $ = function (id) { return document.getElementById(id); };
+  var inr = function (n) { return '₹' + Math.round(Number(n) || 0).toLocaleString('en-IN'); };
+  function count(el, to) {
+    if (!el) return;
+    var from = Number(el.dataset.v || 0), t0 = performance.now(), d = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 900;
+    el.dataset.v = to;
+    (function step(t) { var k = d ? Math.min(1, (t - t0) / d) : 1; k = 1 - Math.pow(1 - k, 3); el.textContent = inr(from + (to - from) * k); if (k < 1) requestAnimationFrame(step); })(t0);
+  }
+  function draw() {
+    var now = Date.now(), DAY = 864e5, since = now - range * DAY;
+    var live = rows.filter(function (x) { return !x.dry_run && x.ts && !/fail|error|cancel/i.test(x.status || ''); });
+    var inR = live.filter(function (x) { return new Date(x.ts).getTime() >= since; });
+    var total = inR.reduce(function (a, x) { return a + (Number(x.website_fare) || 0); }, 0);
+    var margin = inR.reduce(function (a, x) { return a + (Number(x.website_fare) || 0) - (Number(x.wallet_charge) || 0); }, 0);
+    var fl = inR.filter(function (x) { return x.kind === 'flight'; }).length, co = inR.length - fl;
+    $('ovLabel').textContent = range === 7 ? 'Collected in the last 7 days' : range === 30 ? 'Collected in the last 30 days' : 'Collected in the last 12 months';
+    count($('ovTotal'), total); count($('ovMargin'), margin);
+    $('ovChip').textContent = inR.length ? inR.length + ' booking' + (inR.length > 1 ? 's' : '') + ' · ' + inr(total / inR.length) + ' average' : 'No live bookings in this period';
+    $('ovMix').textContent = 'Flights ' + fl + ' · Courier ' + co;
+    var t = $('ovTicks'), n = 24, fN = inR.length ? Math.round(n * fl / inR.length) : 0, cN = inR.length ? n - fN : 0;
+    t.innerHTML = Array.from({ length: n }, function (_, i) { return '<i class="' + (i < fN ? 'f' : i < fN + cN ? 'c' : '') + '"></i>'; }).join('');
+    // chart: one point per day (7 / 30) or per month (year)
+    var buckets = [], labels = [];
+    if (range === 365) {
+      for (var m = 11; m >= 0; m--) { var d0 = new Date(); d0.setDate(1); d0.setMonth(d0.getMonth() - m); buckets.push({ y: d0.getFullYear(), m: d0.getMonth(), v: 0 }); }
+      inR.forEach(function (x) { var d = new Date(x.ts); buckets.forEach(function (b) { if (b.y === d.getFullYear() && b.m === d.getMonth()) b.v += Number(x.website_fare) || 0; }); });
+      labels = [buckets[0], buckets[6], buckets[11]].map(function (b) { return new Date(b.y, b.m, 1).toLocaleString('en-IN', { month: 'short' }); });
+    } else {
+      for (var i = range - 1; i >= 0; i--) buckets.push({ day: new Date(now - i * DAY).toDateString(), v: 0 });
+      inR.forEach(function (x) { var k = new Date(x.ts).toDateString(); buckets.forEach(function (b) { if (b.day === k) b.v += Number(x.website_fare) || 0; }); });
+      var f = function (b) { return new Date(b.day).toLocaleString('en-IN', { day: 'numeric', month: 'short' }); };
+      labels = [f(buckets[0]), f(buckets[Math.floor(buckets.length / 2)]), 'Today'];
+    }
+    var run = 0; buckets.forEach(function (b) { run += b.v; b.v = run; }); // running total, like a balance line
+    var max = Math.max.apply(null, buckets.map(function (b) { return b.v; }).concat([1]));
+    var W = 600, H = 150, pts = buckets.map(function (b, i) { return [i * W / (buckets.length - 1), H - 8 - (b.v / max) * (H - 24)]; });
+    var path = pts.map(function (p, i) {
+      if (!i) return 'M' + p[0].toFixed(1) + ' ' + p[1].toFixed(1);
+      var q = pts[i - 1], cx = (q[0] + p[0]) / 2;
+      return 'C' + cx.toFixed(1) + ' ' + q[1].toFixed(1) + ' ' + cx.toFixed(1) + ' ' + p[1].toFixed(1) + ' ' + p[0].toFixed(1) + ' ' + p[1].toFixed(1);
+    }).join('');
+    var grid = [0.25, 0.5, 0.75].map(function (k) { return '<line class="g" x1="0" x2="600" y1="' + (H * k) + '" y2="' + (H * k) + '"/>'; }).join('');
+    $('ovChart').innerHTML = '<defs><linearGradient id="ovFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e6c88a" stop-opacity=".28"/><stop offset="1" stop-color="#e6c88a" stop-opacity="0"/></linearGradient></defs>' + grid +
+      '<path class="ar" d="' + path + 'L600 ' + H + 'L0 ' + H + 'Z"/><path class="ln" d="' + path + '"/>';
+    $('ovAxis').innerHTML = labels.map(function (l) { return '<span>' + l + '</span>'; }).join('');
+  }
+  window.__svOverview = function (r) { rows = r || []; draw(); };
+  document.getElementById('ovRange').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-r]'); if (!b) return;
+    range = Number(b.dataset.r);
+    this.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); });
+    draw();
+  });
+  // the wallet card follows the pointer a little, like a real card
+  var card = $('ovCard');
+  if (card && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    card.addEventListener('pointermove', function (e) {
+      var r = card.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
+      card.style.transform = 'perspective(800px) rotateY(' + (x * 10) + 'deg) rotateX(' + (-y * 10) + 'deg)';
+      card.style.setProperty('--sx', (x * 60) + '%');
+    });
+    card.addEventListener('pointerleave', function () { card.style.transform = ''; card.style.setProperty('--sx', '-30%'); });
   }
 })();
 </script>
