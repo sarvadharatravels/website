@@ -101,11 +101,12 @@
         if (d0 && id === state.dep) { cls.push("s"); if (r0 && state.ret !== state.dep) cls.push("has-e"); }
         if (r0 && id === state.ret) cls.push("e");
         if (d0 && r0 && day > d0 && day < r0) cls.push("in");
+        if (state.justPicked === id) cls.push("roll");
         html += '<button type="button" data-d="' + id + '" class="' + cls.join(" ") + '"' + (off ? " disabled" : "") + ' aria-label="' + nice(id) + " " + y + '"><span>' + d + "</span></button>";
       }
       html += "</div></section>";
     }
-    months.innerHTML = html;
+    months.innerHTML = html; state.justPicked = "";
     $("sfDep").textContent = state.dep ? nice(state.dep) : "Add date";
     $("sfRet").textContent = state.ret ? nice(state.ret) : "Add date";
     $("sfRetBtn").hidden = !returnOn();
@@ -139,7 +140,7 @@
   }
   months.addEventListener("click", function (e) {
     var b = e.target.closest("button[data-d]"); if (!b || b.disabled) return;
-    var v = b.dataset.d;
+    var v = b.dataset.d; state.justPicked = v;
     if (state.which === "dep") {
       state.dep = v;
       if (state.ret && parse(state.ret) < parse(v)) state.ret = "";
@@ -180,5 +181,58 @@
     var now = [from.value, to.value, dep.value, ret ? ret.value : "", returnOn()].join("|");
     if (now !== seen) { seen = now; paintRoute(); paintFields(); }
   }, 600);
+  /* ---------- 3. Waiting screen: a plane flies a dotted orbit round a small globe behind Sarathi (outfar) ---------- */
+  var guide = $("loadingGuide");
+  if (guide && !guide.querySelector(".sf-orbit")) {
+    var orb = document.createElement("span");
+    orb.className = "sf-orbit"; orb.setAttribute("aria-hidden", "true");
+    orb.innerHTML = '<svg viewBox="0 0 300 300"><g class="sf-globe"><circle cx="150" cy="150" r="118"/><ellipse cx="150" cy="150" rx="118" ry="44"/><ellipse cx="150" cy="150" rx="118" ry="88"/><ellipse cx="150" cy="150" rx="44" ry="118"/><ellipse cx="150" cy="150" rx="88" ry="118"/></g>' +
+      '<path id="sfOrbitPath" class="sf-orbit-path" d="M22 170 C 40 70, 260 40, 280 130 C 296 210, 90 270, 22 170 Z"/>' +
+      '<g class="sf-orbit-plane"><path d="M-11-4.5 11 0-11 4.5-7 0z"/></g></svg>';
+    guide.insertBefore(orb, guide.firstChild);
+  }
+  /* ---------- 4. Seats: the seat you tap flies into a small pass at the top (check-in) ---------- */
+  var ssr = $("ssrBox");
+  if (ssr) {
+    var spass = document.createElement("div");
+    spass.className = "sf-spass"; spass.hidden = true; spass.setAttribute("aria-live", "polite");
+    ssr.insertAdjacentElement("beforebegin", spass);
+    var paintPass = function () {
+      var sels = ssr.querySelectorAll('select[data-sr="seat"]');
+      if (!sels.length) { spass.hidden = true; return; }
+      var names = Array.prototype.map.call(ssr.querySelectorAll(".sr-pax > summary b"), function (b) { return b.textContent.trim(); });
+      var by = {};
+      sels.forEach(function (sl) { var p = sl.dataset.p; (by[p] = by[p] || []).push(sl.value || ""); });
+      var keys = Object.keys(by).sort(function (a, b) { return a - b; });
+      spass.hidden = false;
+      spass.innerHTML = '<div class="sf-spass-head"><span>Your seats</span><small>' + (keys.every(function (k) { return by[k].every(Boolean); }) ? "All chosen" : "Tap a seat on the map") + "</small></div>" +
+        '<div class="sf-spass-row">' + keys.map(function (k) {
+          var v = by[k].filter(Boolean).join(" · ");
+          return '<div class="sf-spass-p" data-p="' + esc(k) + '"><small>' + esc(names[k] || ("Traveller " + (+k + 1))) + '</small><b class="' + (v ? "" : "ph") + '">' + esc(v || "—") + "</b></div>";
+        }).join("") + "</div>";
+    };
+    var setTop = function () { var t = document.querySelector(".top"); var h = 0; if (t && /sticky|fixed/.test(getComputedStyle(t).position)) h = t.getBoundingClientRect().height; document.documentElement.style.setProperty("--sf-top", (h + 6) + "px"); };
+    setTop(); addEventListener("resize", setTop);
+    var mo = new MutationObserver(function () { clearTimeout(mo.t); mo.t = setTimeout(paintPass, 60); });
+    mo.observe(ssr, { childList: true, subtree: true });
+    ssr.addEventListener("change", function () { setTimeout(paintPass, 30); });
+    ssr.addEventListener("click", function (e) {
+      var seat = e.target.closest(".sm-seat"); if (!seat || seat.disabled) return;
+      var grid = seat.closest(".sm-grid"), p = grid && grid.dataset.p;
+      setTimeout(function () {
+        paintPass();
+        var slot = spass.querySelector('.sf-spass-p[data-p="' + p + '"] b');
+        if (!slot || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+        var a = seat.getBoundingClientRect(), z = slot.getBoundingClientRect();
+        if (z.bottom < 0 || z.top > innerHeight) return;           // pass is off screen: no flight
+        var chip = document.createElement("span");
+        chip.className = "sf-chip"; chip.textContent = seat.dataset.code || "";
+        chip.style.left = a.left + a.width / 2 + "px"; chip.style.top = a.top + a.height / 2 + "px";
+        document.body.appendChild(chip);
+        requestAnimationFrame(function () { chip.style.transform = "translate(" + (z.left + 20 - a.left - a.width / 2) + "px," + (z.top + z.height / 2 - a.top - a.height / 2) + "px) scale(.85)"; chip.style.opacity = "0.2"; });
+        setTimeout(function () { chip.remove(); slot.classList.add("pop"); setTimeout(function () { slot.classList.remove("pop"); }, 400); }, 620);
+      }, 40);
+    });
+  }
   window.__svSearchFeel = { open: open, paintRoute: paintRoute, paintFields: paintFields };
 })();
