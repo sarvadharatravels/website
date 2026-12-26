@@ -51,34 +51,53 @@
     var st = document.createElement('style');
     st.id = 'sv-admin-desk-css';
     st.textContent = [
-      '#svAdminDeskBar{position:sticky;top:0;left:0;right:0;z-index:2147483000;background:#5a1422;color:#fff;border-bottom:2px solid #c9a24d;font:500 13px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.22)}',
-      '#svAdminDeskBar .svdb-in{max-width:1180px;margin:0 auto;padding:7px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}',
-      '#svAdminDeskBar .svdb-tag{display:flex;align-items:center;gap:8px;font-weight:700;letter-spacing:.01em}',
-      '#svAdminDeskBar .svdb-dot{width:8px;height:8px;border-radius:50%;background:#4ade80;flex:0 0 auto}',
-      '#svAdminDeskBar .svdb-links{display:flex;align-items:center;gap:6px;flex-wrap:wrap}',
-      '#svAdminDeskBar a,#svAdminDeskBar button{color:#fff;text-decoration:none;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.26);border-radius:7px;padding:4px 10px;font:600 12px/1.25 system-ui,sans-serif;cursor:pointer;white-space:nowrap}',
-      '#svAdminDeskBar a:hover,#svAdminDeskBar button:hover{background:rgba(255,255,255,.24)}',
-      '#svAdminDeskBar .svdb-out{background:#c9a24d;color:#2b0d14;border-color:#c9a24d}',
-      '#svAdminDeskBar .svdb-out:hover{background:#dfc074}',
-      '#svDeskModalBack{position:fixed;inset:0;z-index:2147483500;background:rgba(30,8,14,.62);display:flex;align-items:center;justify-content:center;padding:14px;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}',
-      '#svDeskModal{background:#fffdf8;color:#1a1214;border:2px solid #c9a24d;border-radius:14px;max-width:460px;width:100%;max-height:92vh;overflow:auto;padding:20px;box-shadow:0 18px 48px rgba(0,0,0,.38);box-sizing:border-box}',
-      '#svDeskModal h3{margin:0 0 10px;color:#5a1422;font-size:19px}',
-      '#svDeskModal .svdm-warn{background:#fff4e5;border:2px solid #c2410c;color:#9a3412;border-radius:10px;padding:11px 13px;margin:0 0 14px;font-weight:700;font-size:13.5px;line-height:1.45}',
-      '#svDeskModal .svdm-final{background:#fef2f2;border:2px solid #b91c1c;color:#7f1d1d;border-radius:10px;padding:14px;margin:0 0 14px;font-weight:700;font-size:14.5px;line-height:1.5}',
-      '#svDeskModal .svdm-rows{display:grid;grid-template-columns:1fr auto;gap:7px 12px;border-top:1px solid #e6dcc8;border-bottom:1px solid #e6dcc8;padding:11px 0;margin:0 0 12px;font-size:14px}',
-      '#svDeskModal .svdm-rows .svdm-b{font-weight:800;font-size:15.5px;color:#5a1422}',
-      '#svDeskModal .svdm-rows .svdm-v{text-align:right;white-space:nowrap}',
-      '#svDeskModal .svdm-ack{display:flex;gap:10px;align-items:flex-start;margin:12px 0;font-size:13.5px;font-weight:600;cursor:pointer;line-height:1.4}',
-      '#svDeskModal .svdm-ack input{width:19px;height:19px;margin:2px 0 0;flex:0 0 auto}',
-      '#svDeskModal label.svdm-lbl{display:block;font-size:13px;font-weight:600;margin:10px 0 5px;color:#4a3c3f}',
-      '#svDeskModal input.svdm-pin{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #c9b99c;border-radius:9px;font-size:18px;letter-spacing:6px;background:#fff;color:#1a1214}',
-      '#svDeskModal .svdm-err{color:#b91c1c;font-size:13px;font-weight:600;min-height:18px;margin-top:8px}',
-      '#svDeskModal .svdm-acts{display:flex;gap:10px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}',
-      '#svDeskModal button{border:0;border-radius:9px;padding:10px 16px;font:700 14px/1.2 system-ui,sans-serif;cursor:pointer}',
-      '#svDeskModal .svdm-sec{background:#fff;color:#5a1422;border:1px solid #5a1422}',
-      '#svDeskModal .svdm-pri{background:#5a1422;color:#fff}',
-      '#svDeskModal .svdm-danger{background:#b91c1c;color:#fff}',
-      '@media(max-width:520px){#svAdminDeskBar .svdb-in{padding:6px 10px;gap:6px}#svAdminDeskBar .svdb-tag{font-size:12px}}'
+      '#svAdminDeskBar{position:sticky;top:0;left:0;right:0;z-index:2147483000;background:#4b0b1b;color:#f6ecdf;border-bottom:1px solid rgba(195,164,113,.5);font:500 13px/1.35 "Segoe UI",-apple-system,BlinkMacSystemFont,Roboto,Arial,sans-serif}',
+      '#svAdminDeskBar .svdb-in{max-width:1180px;margin:0 auto;padding:6px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px}',
+      '#svAdminDeskBar .svdb-tag{display:flex;align-items:center;gap:8px;font-weight:600;min-width:0}',
+      '#svAdminDeskBar .svdb-tag em{font-style:normal;font-weight:400;color:#d9c7b2}',
+      '#svAdminDeskBar .svdb-dot{width:8px;height:8px;border-radius:50%;background:#4ade80;box-shadow:0 0 0 3px rgba(74,222,128,.18);flex:0 0 auto}',
+      '#svAdminDeskBar .svdb-dot.dry{background:#fbbf24;box-shadow:0 0 0 3px rgba(251,191,36,.2)}',
+      '#svAdminDeskBar .svdb-links{display:flex;align-items:center;gap:2px}',
+      '#svAdminDeskBar a,#svAdminDeskBar button{color:#f6ecdf;text-decoration:none;background:none;border:0;border-radius:7px;padding:6px 10px;font:600 12.5px/1.2 inherit;font-family:inherit;cursor:pointer;white-space:nowrap}',
+      '#svAdminDeskBar a:hover,#svAdminDeskBar button:hover{background:rgba(255,255,255,.1)}',
+      '#svAdminDeskBar .svdb-out{border:1px solid rgba(195,164,113,.65);color:#c3a471;margin-left:4px}',
+      '#svDeskModalBack{position:fixed;inset:0;z-index:2147483500;background:rgba(24,8,12,.55);display:flex;align-items:center;justify-content:center;padding:16px;font:15px/1.5 "Segoe UI",-apple-system,BlinkMacSystemFont,Roboto,Arial,sans-serif;animation:svdmIn .15s ease-out}',
+      '@keyframes svdmIn{from{opacity:0}}',
+      '#svDeskModal{background:#fffdfa;color:#181719;border-radius:16px;max-width:440px;width:100%;max-height:92vh;overflow:auto;box-shadow:0 24px 60px rgba(0,0,0,.35);box-sizing:border-box}',
+      '#svDeskModal .svdm-hd{padding:20px 22px 0}',
+      '#svDeskModal .svdm-kicker{font-size:12.5px;font-weight:600;color:#8b6b3c;margin:0 0 4px}',
+      '#svDeskModal h3{margin:0;color:#4b0b1b;font:400 24px/1.2 Georgia,"Times New Roman",serif}',
+      '#svDeskModal .svdm-bd{padding:16px 22px 20px}',
+      '#svDeskModal .svdm-note{display:flex;gap:10px;background:#fdf3e1;color:#7a4a00;border-radius:10px;padding:10px 12px;margin:0 0 14px;font-size:13.5px;line-height:1.45}',
+      '#svDeskModal .svdm-note::before{content:"!";flex:0 0 20px;height:20px;border-radius:50%;background:#c47a00;color:#fff;font-weight:700;font-size:12px;display:grid;place-items:center;margin-top:1px}',
+      '#svDeskModal .svdm-rows{display:grid;grid-template-columns:1fr auto;gap:8px 14px;background:#f8f3ea;border-radius:12px;padding:14px 16px;margin:0 0 14px;font-size:14px}',
+      '#svDeskModal .svdm-rows .svdm-b{font-weight:700;color:#4b0b1b}',
+      '#svDeskModal .svdm-rows .svdm-v{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}',
+      '#svDeskModal .svdm-ack{display:flex;gap:10px;align-items:flex-start;margin:4px 0 14px;font-size:14px;cursor:pointer;line-height:1.45}',
+      '#svDeskModal .svdm-ack input{width:20px;height:20px;margin:1px 0 0;flex:0 0 auto;accent-color:#710d25}',
+      '#svDeskModal label.svdm-lbl{display:block;font-size:13px;font-weight:600;margin:0 0 7px}',
+      '#svDeskModal .svdm-code{position:relative;height:54px;max-width:240px}',
+      '#svDeskModal .svdm-code input{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;caret-color:transparent;z-index:2}',
+      '#svDeskModal .svdm-slots{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;height:100%}',
+      '#svDeskModal .svdm-slots span{display:grid;place-items:center;border:1px solid #d6cab7;border-radius:10px;background:#fff;font-size:22px;color:#181719}',
+      '#svDeskModal .svdm-code.focus .svdm-slots span.cur{border-color:#710d25;box-shadow:0 0 0 4px rgba(113,13,37,.12)}',
+      '#svDeskModal .svdm-err{color:#a3221f;font-size:13.5px;font-weight:600;margin-top:10px}',
+      '#svDeskModal .svdm-err:empty{display:none}',
+      '#svDeskModal .svdm-acts{display:flex;gap:10px;justify-content:flex-end;padding:14px 22px;border-top:1px solid #efe7da;background:#fbf7f0}',
+      '#svDeskModal button{border:1px solid transparent;border-radius:10px;height:46px;padding:0 18px;font:600 14.5px/1 inherit;font-family:inherit;cursor:pointer}',
+      '#svDeskModal .svdm-sec{background:#fff;color:#4b0b1b;border-color:#d6cab7}',
+      '#svDeskModal .svdm-pri{background:#710d25;color:#fff}',
+      '#svDeskModal .svdm-pri:hover{background:#4b0b1b}',
+      '#svDeskModal .svdm-danger{background:#a3221f;color:#fff}',
+      '#svDeskModal .svdm-danger:hover{background:#7f1a18}',
+      '#svDeskModal .svdm-big{text-align:center;padding:8px 0 4px}',
+      '#svDeskModal .svdm-big b{display:block;font:400 40px/1.1 Georgia,"Times New Roman",serif;color:#4b0b1b;font-variant-numeric:tabular-nums}',
+      '#svDeskModal .svdm-big span{font-size:14px;color:#62574e}',
+      '#svDeskModal .svdm-final{font-size:14px;color:#39332e;margin:14px 0 0;text-align:center}',
+      '#svDeskModal .svdm-final strong{color:#a3221f}',
+      '@media(max-width:640px){#svAdminDeskBar .svdb-opt{display:none}#svAdminDeskBar .svdb-tag em{display:none}}',
+      '@media(max-width:520px){#svDeskModalBack{align-items:flex-end;padding:0}#svDeskModal{border-radius:16px 16px 0 0;max-height:94vh}#svDeskModal .svdm-acts{padding-bottom:max(14px,env(safe-area-inset-bottom))}#svDeskModal .svdm-acts button{flex:1}}',
+      '@media(prefers-reduced-motion:reduce){#svDeskModalBack{animation:none}}'
     ].join('');
     document.head.appendChild(st);
   }
@@ -92,12 +111,12 @@
     bar.setAttribute('aria-label', 'Admin Wallet Mode');
     bar.innerHTML =
       '<div class="svdb-in">' +
-        '<div class="svdb-tag"><span class="svdb-dot" aria-hidden="true"></span><span>Admin Wallet Mode &middot; Direct Wallet Deduction (No Razorpay)</span></div>' +
+        '<div class="svdb-tag"><span class="svdb-dot' + (state.status && state.status.live === false ? ' dry' : '') + '" aria-hidden="true"></span><span>Admin Desk <em>· ' + (state.status && state.status.live === false ? 'test mode, nothing is charged' : 'paid from supplier wallet') + '</em></span></div>' +
         '<div class="svdb-links">' +
-          '<a href="/">Home</a>' +
-          '<a href="/flights.html">Flights</a>' +
-          '<a href="/courier.html">Courier</a>' +
-          '<a href="/admin-desk/?view=history">Wallet History</a>' +
+          '<a href="/" class="svdb-opt">Home</a>' +
+          '<a href="/flights.html" class="svdb-opt">Flights</a>' +
+          '<a href="/courier.html" class="svdb-opt">Courier</a>' +
+          '<a href="/admin-desk/?view=history">Bookings</a>' +
           '<button type="button" id="svAdminDeskSignOut" class="svdb-out">Sign out</button>' +
         '</div>' +
       '</div>';
@@ -149,8 +168,8 @@
     }).join('');
     if (!rowsHtml) {
       rowsHtml =
-        '<span class="svdm-b">Customer invoice total</span><span class="svdm-v svdm-b">' + esc(inr(customerTotal)) + '</span>' +
-        '<span>Taken from ' + esc(walletName) + ' wallet (supplier cost)</span><span class="svdm-v">' + esc(inr(walletCost)) + '</span>';
+        '<span class="svdm-b">Customer pays (invoice)</span><span class="svdm-v svdm-b">' + esc(inr(customerTotal)) + '</span>' +
+        '<span>From ' + esc(walletName) + ' wallet</span><span class="svdm-v">' + esc(inr(walletCost)) + '</span>';
     }
 
     return new Promise(function (resolve) {
@@ -158,28 +177,30 @@
       back.id = 'svDeskModalBack';
       back.innerHTML =
         '<div id="svDeskModal" role="dialog" aria-modal="true" aria-labelledby="svdmTitle">' +
-          '<h3 id="svdmTitle">Confirm Wallet Deduction</h3>' +
           '<div id="svdmStep1">' +
-            '<div class="svdm-warn" role="alert">LIVE WALLET DEDUCTION &mdash; No Razorpay. This will immediately deduct money from your ' + esc(walletName) + ' wallet and issue a real live booking. Please double-check all customer &amp; travel details.</div>' +
-            '<div class="svdm-rows">' + rowsHtml + '</div>' +
-            '<label class="svdm-ack"><input type="checkbox" id="svdmAck"><span>I have checked all customer &amp; travel details and confirm this live wallet booking</span></label>' +
-            '<label class="svdm-lbl" for="svdmPin">4-digit wallet PIN</label>' +
-            '<input id="svdmPin" class="svdm-pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••">' +
-            '<div id="svdmErr" class="svdm-err" role="alert"></div>' +
+            '<div class="svdm-hd"><p class="svdm-kicker">Step 1 of 2</p><h3 id="svdmTitle">Check and confirm</h3></div>' +
+            '<div class="svdm-bd">' +
+              '<p class="svdm-note">This is a live booking. The amount is taken from your ' + esc(walletName) + ' wallet straight away. Razorpay is not used.</p>' +
+              '<div class="svdm-rows">' + rowsHtml + '</div>' +
+              '<label class="svdm-ack"><input type="checkbox" id="svdmAck"><span>I have checked the customer and travel details.</span></label>' +
+              '<label class="svdm-lbl" for="svdmPin">Wallet PIN</label>' +
+              '<div class="svdm-code" id="svdmPinBox"><input id="svdmPin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="4-digit wallet PIN"><div class="svdm-slots" aria-hidden="true"><span></span><span></span><span></span><span></span></div></div>' +
+              '<div id="svdmErr" class="svdm-err" role="alert"></div>' +
+            '</div>' +
             '<div class="svdm-acts">' +
               '<button type="button" id="svdmCancel" class="svdm-sec">Cancel</button>' +
-              '<button type="button" id="svdmNext" class="svdm-pri">Continue to Final Warning</button>' +
+              '<button type="button" id="svdmNext" class="svdm-pri">Continue</button>' +
             '</div>' +
           '</div>' +
           '<div id="svdmStep2" style="display:none">' +
-            '<div class="svdm-final" role="alert">' +
-              'FINAL WARNING: Deduct ' + esc(inr(walletCost)) + ' from your ' + esc(walletName) + ' wallet and issue this live booking now?<br><br>' +
-              'Customer invoice / e-ticket total: ' + esc(inr(customerTotal)) + '.<br>' +
-              'This cannot be undone.' +
+            '<div class="svdm-hd"><p class="svdm-kicker">Step 2 of 2</p><h3>Book now?</h3></div>' +
+            '<div class="svdm-bd">' +
+              '<div class="svdm-big"><b>' + esc(inr(walletCost)) + '</b><span>will be taken from your ' + esc(walletName) + ' wallet</span></div>' +
+              '<p class="svdm-final">The customer\u2019s invoice and e-ticket show ' + esc(inr(customerTotal)) + '.<br><strong>This can\u2019t be undone.</strong></p>' +
             '</div>' +
             '<div class="svdm-acts">' +
-              '<button type="button" id="svdmBack" class="svdm-sec">Go Back</button>' +
-              '<button type="button" id="svdmConfirm" class="svdm-danger">Confirm Final Booking</button>' +
+              '<button type="button" id="svdmBack" class="svdm-sec">Go back</button>' +
+              '<button type="button" id="svdmConfirm" class="svdm-danger">Pay ' + esc(inr(walletCost)) + ' and book</button>' +
             '</div>' +
           '</div>' +
         '</div>';
@@ -191,6 +212,18 @@
       var step1 = document.getElementById('svdmStep1');
       var step2 = document.getElementById('svdmStep2');
       var capturedPin = '';
+      var pinBox = document.getElementById('svdmPinBox');
+      function paintPin() {
+        var v = String(pinEl.value || '').replace(/\D/g, '').slice(0, 4);
+        if (pinEl.value !== v) pinEl.value = v;
+        var sp = pinBox.querySelectorAll('span');
+        for (var i = 0; i < sp.length; i++) { sp[i].textContent = i < v.length ? '\u2022' : ''; sp[i].classList.toggle('cur', i === Math.min(v.length, 3)); }
+      }
+      pinEl.addEventListener('input', function () { paintPin(); errEl.textContent = ''; });
+      pinEl.addEventListener('focus', function () { pinBox.classList.add('focus'); paintPin(); });
+      pinEl.addEventListener('blur', function () { pinBox.classList.remove('focus'); });
+      pinEl.addEventListener('keydown', function (e) { if (e.key === 'Enter') document.getElementById('svdmNext').click(); });
+      back.addEventListener('mousedown', function (e) { if (e.target === back) close(null); });
 
       function close(result) {
         document.removeEventListener('keydown', onKey);
@@ -208,7 +241,7 @@
       document.getElementById('svdmNext').onclick = function () {
         errEl.textContent = '';
         if (!ackEl.checked) {
-          errEl.textContent = 'Please tick the box to confirm you have double-checked all details.';
+          errEl.textContent = 'Please tick the box to confirm you have checked the details.';
           return;
         }
         var p = String(pinEl.value || '').trim();

@@ -18,7 +18,7 @@
   <meta name="theme-color" content="#7A1F2B" />
   <meta name="tbo-api" content="https://sarvadhara-tbo-uat.sarvadhara.workers.dev/api" />
   <link rel="icon" href="https://sarvadharatravels.in/favicon.ico" />
-  <link rel="stylesheet" href="assets/tbo-uat/tbo-uat.css?v=1226g71c" />
+  <link rel="stylesheet" href="assets/tbo-uat/tbo-uat.css?v=au1" />
   <!-- Background photos (450 KB) load after the page is shown, so the search form appears at once -->
   <link rel="preload" as="style" href="assets/tbo-uat/immersive-scenes.css?v=1" onload="this.onload=null;this.rel='stylesheet'" />
   <noscript><link rel="stylesheet" href="assets/tbo-uat/immersive-scenes.css?v=1" /></noscript>
@@ -105,7 +105,6 @@
         </div>
         <img class="hero-aircraft" src="assets/tbo-uat/journey-aircraft.webp" alt="" aria-hidden="true" width="1600" height="687" decoding="async" fetchpriority="high" />
         <div class="signature-copy"><h1 class="jl-hero-title">See your flight.<br><em>Find your fit.</em></h1><p class="atelier-route" id="atelierRoute">Where to next?</p><p id="atelierRouteCaption">Find the flight that suits your journey.</p><span class="hero-rule" aria-hidden="true"></span></div>
-        <small class="lounge-photo-note">Illustrative Sarvadhara aircraft</small>
       </div>
       <form class="folio search-folio" id="searchForm">
         <h1 class="atelier-form-title">Plan your flight</h1>
@@ -195,6 +194,17 @@
 
     <section class="step" id="step-results" data-step="results" hidden>
       <div class="m-summary" id="mSummary"><div><b id="mSumRoute"></b><span id="mSumMeta"></span></div><button type="button" class="ghost" id="mSumEdit">Modify</button></div>
+      <div class="qbar" id="quickBar">
+        <div class="qb-row" role="group" aria-label="Fare type">
+          <span class="qb-k">Fare</span>
+          <button type="button" data-qft="2">Regular</button><button type="button" data-qft="3">Student</button><button type="button" data-qft="5">Senior citizen</button><button type="button" data-qft="4">Armed forces</button>
+        </div>
+        <div class="qb-row" role="group" aria-label="Quick filters">
+          <span class="qb-k">Show</span>
+          <button type="button" data-qf="direct">Non-stop</button><button type="button" data-qf="refundable">Refundable</button><button type="button" data-qf="morning">Morning</button><button type="button" data-qf="lcc">Low-cost</button>
+          <label class="qb-sort">Sort <select id="qbSort" aria-label="Sort flights"><option value="recommended">Recommended</option><option value="price">Cheapest</option><option value="earliest">Earliest</option><option value="latest">Latest</option><option value="duration">Fastest</option><option value="stops">Non-stop first</option><option value="arrEarly">Arrives earliest</option><option value="priceHigh">Highest fare</option></select></label>
+        </div>
+      </div>
       <div id="journeyDeck" class="journey-deck visually-hidden" aria-hidden="true"><span id="deckMeta"></span><span id="deckFrom"></span><span id="deckTo"></span></div>
       <div class="results-head lounge-results-head"><div><h2 id="resultsTitle">Choose your flight</h2><p class="lead" id="resultsLead"></p></div><div class="sort-control sv-sort">
           <div class="sv-sort-head"><span id="sortFlightsLabel">Sort flights by</span><strong class="sv-sort-active" id="sortActiveLabel" aria-live="polite">Sorted by: Recommended</strong></div>
@@ -304,7 +314,7 @@
           </div>
           <div class="dgr-bn-item dgr-cabin">
             <svg viewBox="0 0 40 40" width="34" height="34" aria-hidden="true"><rect x="9" y="12" width="22" height="18" rx="4" fill="#fef9ec" stroke="#92400e" stroke-width="2.2"/><rect x="16" y="8" width="8" height="4" rx="1.5" fill="#92400e"/><path d="M21 15l-4 7h4l-1 6 5-8h-4z" fill="#b45309"/></svg>
-            <div><b>Power Banks &amp; Lithium Batteries — Cabin Only</b><span>Power banks, spare lithium batteries (&le;100 Wh) &amp; e-cigarettes are <b>strictly forbidden in check-in baggage</b>. Carry in cabin bag only.</span></div>
+            <div><b>Power Banks &amp; Lithium Batteries — Cabin Only</b><span>Power banks, spare lithium batteries (&le;100 Wh) &amp; e-cigarettes are <b>not allowed in check-in baggage</b>. Carry in cabin bag only.</span></div>
           </div>
           <div class="dgr-bn-item dgr-check">
             <svg viewBox="0 0 40 40" width="34" height="34" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="#eff6ff" stroke="#1d4ed8" stroke-width="2.2"/><path d="M16 14h8v3l2 3v9a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2v-9l2-3z" fill="#60a5fa" stroke="#1e40af" stroke-width="1.6"/><rect x="17.5" y="10" width="5" height="4" rx="1" fill="#1e40af"/></svg>
@@ -448,9 +458,9 @@
   </div>
   <div class="exit-veil" id="exitVeil" hidden></div>
   <script src="assets/airports.js?v=14"></script>
-  <script src="assets/admin-desk-mode.js?v=2"></script>
+  <script src="assets/admin-desk-mode.js?v=3"></script>
   <script src="assets/airlines/logos.js?v=g69"></script>
-  <script src="assets/tbo-uat/tbo-uat.js?v=1226g71c"></script>
+  <script src="assets/tbo-uat/tbo-uat.js?v=au1"></script>
   <script src="assets/tbo-uat/airport-lounge.js?v=mob1" defer></script>
   <script src="assets/tbo-uat/flight-atelier.js?v=1" defer></script>
   <script src="assets/tbo-uat/journey-lens.js?v=2" defer></script>
