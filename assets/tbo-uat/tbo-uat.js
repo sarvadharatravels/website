@@ -509,10 +509,11 @@
   function defaultDates() {
     const today = todayIstIso();
     const dep = $("departInput"), ret = $("returnInput");
-    if (dep) { dep.min = today; dep.value = today; }
+    const plus = (n) => new Date(Date.parse(today + "T12:00:00Z") + n * 86400000).toISOString().slice(0, 10);
+    if (dep) { dep.min = today; dep.value = plus(7); }
     if (ret) {
       ret.min = today;
-      const r = new Date(Date.parse(today + "T12:00:00Z") + 5 * 86400000).toISOString().slice(0, 10);
+      const r = plus(12);
       ret.value = r;
     }
     syncReturnMin();
@@ -863,11 +864,11 @@
     const plus = daySpan(dep, arr);
     const placeOrig = (node) => {
       const code = airportCode(node), city = cityName(node);
-      return esc(code) + (city && city !== code ? " - " + esc(city) : "") + term(node);
+      return (city && city !== code ? esc(city) + " (" + esc(code) + ")" : esc(code)) + term(node);
     };
     const placeDest = (node) => {
       const code = airportCode(node), city = cityName(node);
-      return (city && city !== code ? esc(city) + " - " : "") + esc(code) + term(node);
+      return (city && city !== code ? esc(city) + " (" + esc(code) + ")" : esc(code)) + term(node);
     };
     const when = (p, extra) => `<time>${p ? p.hm : ""}</time><span class="leg-day">${prettyWhen(p)}${extra || ""}</span>`;
     const layoverBars = stops ? segs.slice(0, -1).map((x, idx) => {
@@ -970,7 +971,7 @@
           ${opBy ? `<small>Operated by: ${esc(opBy)}</small>` : ""}
           <small>${CABIN_NAME[cabinOf(r)]}</small>
           ${left != null ? `<small class="seats-left">${left} seat(s) left</small>` : ""}
-          ${fares ? "" : `<span class="pills"><span class="pill ${r.IsLCC ? "lcc" : ""}">${r.IsLCC ? "LCC" : "GDS"}</span>${fareType ? `<span class="pill ft">${esc(fareType)}</span>` : ""}${fareClass ? `<span class="pill">${esc(fareClass)}</span>` : ""}<span class="pill">${refundLabel(refundOf(r))}</span></span>`}
+          ${fares ? "" : `<span class="pills">${fareType ? `<span class="pill ft">${esc(fareType)}</span>` : ""}${fareClass ? `<span class="pill">${esc(fareClass)}</span>` : ""}<span class="pill">${refundLabel(refundOf(r))}</span></span>`}
         </div>
       </div>
       ${Object.keys(trips).map(Number).sort((a, b) => a - b).filter((t) => trips[t] && trips[t].length).map((t) => renderLeg(trips[t])).join("")}
@@ -1112,16 +1113,22 @@
     const row = (a, b, cls) => '<div class="pay-row' + (cls ? " " + cls : "") + '"><span>' + a + "</span><span>" + b + "</span></div>";
     const d = ch.display || displayOf(ch);
     let h = '<section class="pay-summary" aria-label="Fare breakdown"><p class="eyebrow">Fare breakdown</p>';
-    if (opts.payPage) { const q = state.quote || state.chosen || {}; h += `<div class="pay-flight">${alogo(airlineOf(q), "sm")}<span><b>${esc(airlineName(q))}</b><small>${esc(flightNos(q))}</small></span></div>`; }
+    if (opts.payPage) { const q = state.quote || state.chosen || {}; h += `<div class="pay-flight">${alogo(airlineOf(q), "sm")}<span><b>${esc(airlineName(q))}</b> <small>${esc(flightNos(q))}</small></span></div>`; }
+    if (opts.payPage) {
+      const q = state.quote || state.chosen || {};
+      const sg = iterSegs(q.Segments || []);
+      const w = sg.length ? whenParts(depT(sg[0])) : null;
+      if (w && w.mo) h += row("Departure", esc(prettyWhen(w) + " " + w.y + ", " + w.hm));
+    }
     if (opts.service) h += row("Journey", esc(opts.service));
     h += row("Fare" + (isGroup() ? "<small>" + groupTotal() + " passengers</small>" : ""), inr(d.fare));
-    h += row("K3/GST", d.k3gst == null ? "Not separately supplied" : inr(d.k3gst));
+    h += row("Taxes (K3 / GST)", d.k3gst == null ? "Not shown separately" : inr(d.k3gst));
     h += row("Fee &amp; Surcharge", inr(d.feeSurcharge));
     if (d.extras) h += row("Seat / meal / baggage", inr(d.extras));
     if (opts.payPage) {
       const conv = Number(opts.convenienceFee || 0);
       h += row("Fare total", inr(ch.total), "fare-total");
-      h += row("Convenience fee (payment gateway charges)", inr(conv), "conv");
+      h += row("Convenience fee<small>Payment gateway charges</small>", inr(conv), "conv");
       h += '<div class="pay-total"><span>Total payable</span><strong>' + inr(ch.total + conv) + "</strong></div>";
     } else {
       h += '<div class="pay-total"><span>Total Amount</span><strong>' + inr(ch.total) + "</strong></div>";
@@ -1208,7 +1215,16 @@
     const td = document.querySelector("#step-results .time-disclosure");
     if (td && isPhone() && !td.dataset.mFolded) { td.open = false; td.dataset.mFolded = "1"; }
   }
+  // Quick bar on the results (like TBO): fare type, Non-stop and other quick filters, and sort, without going back to the search form.
+  function syncQuickBar() {
+    const qb = $("quickBar"); if (!qb) return;
+    const ft = ($("fareTypeSel") && $("fareTypeSel").value) || "2";
+    qb.querySelectorAll("[data-qft]").forEach((b) => { const on = b.dataset.qft === ft; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false"); });
+    qb.querySelectorAll("[data-qf]").forEach((b) => { const on = !!state.filters[b.dataset.qf]; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false"); });
+    const qs = $("qbSort"); if (qs) qs.value = sortMode();
+  }
   function renderResults() {
+    try { syncQuickBar(); } catch (e) {}
     try { syncMobileSummary(); } catch (e) {}
     const lists = state.lists || { combined: state.results || [], ob: [], ib: [] };
     const split = !(lists.combined && lists.combined.length) && lists.ob && lists.ob.length && lists.ib && lists.ib.length;
@@ -1224,8 +1240,8 @@
     syncResCal();
     if (state.returnNote) $("resultsLead").textContent += " — " + state.returnNote;
     $("filters").innerHTML = [
-      ["lcc", "LCC only"],
-      ["gds", "GDS / full service"],
+      ["lcc", "Low-cost airlines"],
+      ["gds", "Full-service airlines"],
       ["direct", "Non-stop"],
       ["refundable", "Refundable"],
       ["morning", "Morning departures"],
@@ -3877,9 +3893,7 @@
 
   const GATEWAYS = {
     razorpay: { name: "Razorpay", note: "Cards, UPI, netbanking and wallets", available: true },
-    ccavenue: { name: "CCAvenue", note: "Coming soon", available: false },
-    payu: { name: "PayU", note: "Coming soon", available: false },
-  }; // approved gateways: Razorpay (live), CCAvenue and PayU (shown, not payable until live keys are connected)
+  }; // CCAvenue / PayU: add here with available:true once their live keys are connected
   function serviceText() {
     const s = state.search || {};
     return routeLabel(s) + (s.ret ? " (return)" : "") + (Array.isArray(s.legs) && s.legs.length ? " (multi-city)" : "") + " · " + (isGroup() ? groupTotal() + " passengers" : paxSummary(s));
@@ -4606,6 +4620,16 @@
     syncTripType();
     syncPax();
     $("fareTypeSel").addEventListener("change", syncFareType);
+    // Special fares as chips on the search form (as MakeMyTrip / Tripjack show them); the select stays as the real field.
+    (function () {
+      const sel = $("fareTypeSel"); if (!sel || $("ftChips") || $("specialFarePills")) return; // the page already has its own Special Fares pills
+      const box = document.createElement("div"); box.id = "ftChips"; box.className = "ft-chips"; box.setAttribute("role", "radiogroup"); box.setAttribute("aria-label", "Special fares");
+      box.innerHTML = '<span class="ft-k">Special fares</span>' + Array.from(sel.options).map((o) => '<button type="button" role="radio" data-ft="' + esc(o.value) + '">' + esc(o.textContent) + '</button>').join("");
+      const lab = sel.closest("label"); (lab || sel).insertAdjacentElement("beforebegin", box); if (lab) lab.classList.add("ft-hidden");
+      const paint = () => box.querySelectorAll("[data-ft]").forEach((b) => { const on = b.dataset.ft === sel.value; b.classList.toggle("on", on); b.setAttribute("aria-checked", on ? "true" : "false"); });
+      box.addEventListener("click", (e) => { const b = e.target.closest("[data-ft]"); if (!b) return; sel.value = b.dataset.ft; sel.dispatchEvent(new Event("change", { bubbles: true })); paint(); });
+      sel.addEventListener("change", paint); paint();
+    })();
     document.addEventListener("click", openDateOnTap);
     $("mSumEdit")?.addEventListener("click", () => { document.body.classList.add("sv-edit-search"); window.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" }); });
     syncFareType();
@@ -4648,6 +4672,17 @@
     });
     if ($("logoutBtn")) $("logoutBtn").addEventListener("click", async () => { await api("/logout", {}); state.user = null; showStep("login"); });
     $("searchForm").addEventListener("submit", onSearch);
+    $("quickBar")?.addEventListener("click", (e) => {
+      const ft = e.target.closest("[data-qft]");
+      if (ft) {
+        const sel = $("fareTypeSel");
+        if (sel && sel.value !== ft.dataset.qft) { sel.value = ft.dataset.qft; syncFareType(); syncQuickBar(); if (!state.searching) $("searchForm").requestSubmit(); }
+        return;
+      }
+      const q = e.target.closest("[data-qf]");
+      if (q) { state.filters[q.dataset.qf] = !state.filters[q.dataset.qf]; if (q.dataset.qf === "direct") { const d = document.querySelector('[name="direct"]'); if (d) d.checked = state.filters.direct; } renderResults(); }
+    });
+    $("qbSort")?.addEventListener("change", () => { const sel = $("flightSort"); if (sel) { sel.value = $("qbSort").value; sel.dispatchEvent(new Event("change")); } syncSortButtons(); });
     $("filters").addEventListener("click", (e) => {
       const b = e.target.closest("[data-filter]");
       if (!b) return;
