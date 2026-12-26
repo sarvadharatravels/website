@@ -81,3 +81,46 @@
   body.part-film .hint,body.intro .hint{bottom:96px}
   .skipfilm{bottom:max(18px,env(safe-area-inset-bottom))!important;right:14px!important;min-height:40px}
 }
+
+/* ===== Service plan cards (live summary at the top of each enquiry form) ===== */
+.lp{position:relative;overflow:hidden;margin:14px 0 18px;padding:16px 18px 14px;border-radius:18px;text-align:left;color:#fffaf0;
+  background:radial-gradient(120% 90% at 100% 0%,rgba(122,31,43,.55),transparent 60%),linear-gradient(165deg,rgba(48,22,27,.95),rgba(22,12,14,.96));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08),inset 0 0 0 1px rgba(201,162,77,.28),0 18px 40px -22px rgba(0,0,0,.8)}
+.lp-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;font:600 .72rem var(--font);color:var(--muted)}
+.lp-state{padding:3px 9px;border-radius:999px;border:1px solid rgba(201,162,77,.35);color:var(--muted);transition:background .3s,color .3s}
+.lp.is-ready .lp-state{background:var(--gold-bright);border-color:var(--gold-bright);color:#2a1414}
+.lp b{font-weight:600;color:#fffaf0;transition:color .25s}
+.lp b.ph{color:rgba(255,250,240,.38);font-weight:500}
+.lp small{display:block;font:500 .68rem var(--font);color:var(--muted);margin-bottom:2px}
+.lp-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px;padding-top:12px;border-top:1px dashed rgba(201,162,77,.25)}
+.lp-row b{display:block;font-size:.92rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* route (car, export): the line fills with gold once both ends are known (glass-line) */
+.lp-route{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px}
+.lp-stop{display:flex;align-items:center;gap:8px;min-width:0;max-width:40vw}
+.lp-stop.lp-r{flex-direction:row-reverse;text-align:right}
+.lp-stop i{flex:none;width:10px;height:10px;border-radius:50%;border:2px solid var(--gold-bright);background:#1c1013}
+.lp-stop b{font:600 1.05rem/1.2 var(--serif);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lp-line{position:relative;height:2px;background:repeating-linear-gradient(90deg,rgba(224,192,106,.35) 0 6px,transparent 6px 11px)}
+.lp-line em{position:absolute;inset:0;background:linear-gradient(90deg,var(--gold-bright),#f6e3b0);transform:scaleX(0);transform-origin:left;transition:transform .9s cubic-bezier(.2,.8,.2,1)}
+.lp.is-ready .lp-line em{transform:scaleX(1)}
+.lp.is-ready .lp-stop i{background:var(--gold-bright)}
+.lp-sea{height:8px;background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='8'><path d='M0 4 Q6 0 12 4 T24 4' fill='none' stroke='%23e0c06a' stroke-opacity='.45' stroke-width='1.3'/></svg>") repeat-x;background-size:24px 8px}
+.lp-sea em{top:3px;bottom:3px;border-radius:2px}
+/* passport (visa): a small passport with a scan line (check-in) */
+.lp-pp{position:relative;display:flex;align-items:center;gap:14px;padding:12px;border-radius:12px;background:rgba(255,255,255,.04);box-shadow:inset 0 0 0 1px rgba(201,162,77,.18);overflow:hidden}
+.lp-pp b{display:block;font:600 1.02rem/1.25 var(--serif)}
+.lp-ppic{flex:none;width:34px;height:44px;border-radius:6px;background:linear-gradient(160deg,#7A1F2B,#4a0f1a);box-shadow:inset 0 0 0 1px rgba(224,192,106,.5)}
+.lp-ppic::after{content:"";display:block;width:14px;height:14px;margin:9px auto 0;border-radius:50%;border:1.5px solid var(--gold-bright)}
+.lp-scan{position:absolute;top:0;bottom:0;left:0;width:2px;background:var(--gold-bright);box-shadow:0 0 12px 2px rgba(224,192,106,.45);opacity:.8}
+/* holiday: the destination large, with a small sun */
+.lp-dest{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.lp-dest b{font:600 1.6rem/1.1 var(--serif);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lp-sun{flex:none;width:34px;height:34px;border-radius:50%;background:radial-gradient(circle,#f6e3b0 0 34%,rgba(224,192,106,.25) 36%,transparent 70%)}
+@media(prefers-reduced-motion:no-preference){
+  .lp-scan{animation:lpScan 3.2s cubic-bezier(.6,0,.4,1) infinite alternate}
+  .lp-sun{animation:lpSun 4s ease-in-out infinite}
+  .lp.is-ready{animation:lpReady .6s cubic-bezier(.2,.8,.2,1)}
+}
+@keyframes lpScan{from{left:0}to{left:calc(100% - 2px)}}
+@keyframes lpSun{50%{transform:scale(1.12)}}
+@keyframes lpReady{40%{transform:scale(1.015)}}
