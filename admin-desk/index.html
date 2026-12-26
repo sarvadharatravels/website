@@ -2,143 +2,248 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="format-detection" content="telephone=no, date=no, address=no, email=no">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
-<title>Admin Desk — Sarvadhara Travels &amp; SarvadharaSai Enterprises</title>
+<meta name="theme-color" content="#4b0b1b">
+<title>Admin Desk · Sarvadhara Travels</title>
+<link rel="icon" href="/favicon-32.png">
 <style>
-  :root { --maroon:#5a1422; --gold:#c9a24d; --bg:#faf7f2; --card:#fffdf8; --ink:#1a1214; --muted:#6d5f62; --line:#e6dcc8; --ok:#1d6b3c; --bad:#9e2121; }
-  * { box-sizing:border-box; }
-  body { margin:0; font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--ink); }
-  header { background:var(--maroon); color:#fff; padding:14px 20px; border-bottom:3px solid var(--gold); display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
-  header h1 { margin:0; font-size:18px; font-weight:700; }
-  header small { display:block; opacity:.85; font-size:12px; }
-  .hdr-nav { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
-  .hdr-nav a, .hdr-nav button { color:#fff; text-decoration:none; background:rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.28); border-radius:8px; padding:6px 12px; font-size:13px; font-weight:600; cursor:pointer; }
-  .hdr-nav a:hover, .hdr-nav button:hover { background:rgba(255,255,255,.25); }
-  .hdr-nav .out { background:var(--gold); color:#2b0d14; border-color:var(--gold); }
-  main { max-width:960px; margin:24px auto; padding:0 16px 48px; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:22px; margin-bottom:18px; box-shadow:0 2px 10px rgba(90,20,34,.05); }
-  .login-card { max-width:460px; margin:24px auto; }
-  h2 { margin:0 0 12px; font-size:19px; color:var(--maroon); }
-  label { display:block; font-size:13px; color:var(--muted); margin:10px 0 4px; font-weight:600; }
-  input { width:100%; padding:10px 12px; border:1px solid var(--line); border-radius:9px; font:inherit; background:#fff; color:var(--ink); }
-  button { border:0; border-radius:9px; padding:11px 18px; font-size:15px; font-weight:600; cursor:pointer; background:var(--maroon); color:#fff; }
-  button.secondary { background:#fff; color:var(--maroon); border:1px solid var(--maroon); }
-  button:disabled { opacity:.5; cursor:not-allowed; }
-  .row-actions { display:flex; gap:10px; justify-content:flex-end; margin-top:14px; flex-wrap:wrap; }
-  .quick-links { display:flex; gap:10px; flex-wrap:wrap; margin:0 0 16px; }
-  .quick-links a { text-decoration:none; background:var(--maroon); color:#fff; padding:10px 16px; border-radius:9px; font-weight:600; font-size:14px; }
-  .quick-links a.sec { background:#fff; color:var(--maroon); border:1px solid var(--maroon); }
-  .banner { padding:11px 14px; border-radius:10px; margin-bottom:16px; font-size:14px; background:#edf7f0; border:1px solid #86c79c; color:var(--ok); }
-  .banner.warn { background:#fff4e0; border:1px solid #e3b868; color:#6b4600; }
-  .err { color:var(--bad); font-size:14px; margin-top:10px; font-weight:600; }
-  .muted { color:var(--muted); font-size:13.5px; }
-  .hidden { display:none !important; }
-  table { width:100%; border-collapse:collapse; font-size:14px; }
-  th, td { text-align:left; padding:9px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
-  th { font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.03em; }
-  @media (max-width:600px) { header { padding:12px 14px; } .card { padding:16px; } }
-  @media (max-width:700px) {
-    #histTbl, #histTbl tbody, #histTbl tr, #histTbl td { display:block; width:100%; box-sizing:border-box; }
-    #histTbl thead { display:none; }
-    #histTbl tr { border:1px solid var(--line); border-radius:10px; padding:6px 10px; margin:0 0 10px; }
-    #histTbl td { display:flex; justify-content:space-between; gap:12px; border:0; padding:5px 0; text-align:right; overflow-wrap:anywhere; }
-    #histTbl td:before { content:attr(data-l); font-size:11px; font-weight:700; color:var(--muted); text-transform:uppercase; text-align:left; flex:none; }
+  :root{
+    --maroon:#710d25; --maroon-deep:#4b0b1b; --gold:#c3a471; --gold-deep:#8b6b3c;
+    --cream:#faf7f0; --paper:#fffdfa; --ink:#181719; --muted:#62574e; --line:#e4dacb;
+    --ok:#1d6b3c; --ok-bg:#eaf5ee; --warn:#7a4a00; --warn-bg:#fdf3e1; --bad:#a3221f;
+    --font:"Segoe UI","Segoe UI Variable Text",-apple-system,BlinkMacSystemFont,Roboto,"Helvetica Neue",Arial,system-ui,sans-serif;
+    --serif:Georgia,"Times New Roman",serif;
   }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;font:15px/1.55 var(--font);background:var(--cream);color:var(--ink);-webkit-font-smoothing:antialiased}
+  a{color:var(--maroon)}
+  .hidden{display:none!important}
+  :focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 
+  /* ---------- sign in ---------- */
+  .auth{min-height:100%;display:grid;grid-template-columns:minmax(300px,5fr) 7fr}
+  .auth-brand{background:var(--maroon-deep);color:#f6ecdf;padding:48px 44px;display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden}
+  .auth-brand::after{content:"";position:absolute;right:-120px;bottom:-120px;width:360px;height:360px;border-radius:50%;border:1px solid rgba(195,164,113,.28);box-shadow:0 0 0 40px rgba(195,164,113,.06),0 0 0 80px rgba(195,164,113,.04)}
+  .brand-row{display:flex;align-items:center;gap:14px}
+  .brand-row img{width:48px;height:48px;border-radius:50%;background:#fffdfa;padding:5px;object-fit:contain;box-shadow:0 0 0 1px var(--gold);flex:none}
+  .brand-name{font:400 22px/1.1 var(--serif);letter-spacing:.06em}
+  .brand-name small{display:block;font:600 11px/1.4 var(--font);letter-spacing:.32em;color:var(--gold);margin-top:4px}
+  .auth-brand h1{font:400 40px/1.12 var(--serif);margin:0 0 14px;color:#fff}
+  .auth-brand p{margin:0;max-width:34ch;color:#e6d8c6}
+  .auth-foot{font-size:12.5px;color:#c9b8a3}
+  .auth-main{display:flex;align-items:center;justify-content:center;padding:40px 20px}
+  .panel{width:100%;max-width:420px}
+  .steps{display:flex;gap:8px;margin:0 0 22px;padding:0;list-style:none;font-size:12.5px;color:var(--muted)}
+  .steps li{display:flex;align-items:center;gap:7px}
+  .steps li+li::before{content:"";width:22px;height:1px;background:var(--line);margin-right:1px}
+  .steps b{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--line);font-size:11.5px;color:var(--muted);background:var(--paper)}
+  .steps li.on{color:var(--ink);font-weight:600}
+  .steps li.on b{background:var(--maroon);border-color:var(--maroon);color:#fff}
+  .steps li.done b{background:var(--gold);border-color:var(--gold);color:var(--maroon-deep)}
+  .panel h2{font:400 30px/1.15 var(--serif);color:var(--maroon-deep);margin:0 0 8px}
+  .lead{color:var(--muted);margin:0 0 22px}
+  label.f{display:block;font-size:13px;font-weight:600;color:var(--ink);margin:0 0 7px}
+  input.t{width:100%;height:50px;padding:0 14px;border:1px solid #d6cab7;border-radius:10px;font:inherit;font-size:16px;background:var(--paper);color:var(--ink);transition:border-color .15s,box-shadow .15s}
+  input.t:focus{outline:0;border-color:var(--maroon);box-shadow:0 0 0 4px rgba(113,13,37,.12)}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:50px;padding:0 20px;border-radius:10px;border:1px solid transparent;font:600 15px/1 var(--font);cursor:pointer;text-decoration:none;transition:background .15s,border-color .15s,color .15s}
+  .btn.pri{background:var(--maroon);color:#fff;width:100%;margin-top:16px}
+  .btn.pri:hover{background:var(--maroon-deep)}
+  .btn.ghost{background:transparent;color:var(--maroon);border-color:#d6cab7}
+  .btn.ghost:hover{border-color:var(--maroon)}
+  .btn:disabled{opacity:.55;cursor:not-allowed}
+  .btn .spin{width:16px;height:16px;border-radius:50%;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;animation:sp .8s linear infinite}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  .sent-to{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:0 0 18px;font-size:14px;color:var(--muted)}
+  .sent-to b{color:var(--ink)}
+  .linkbtn{background:none;border:0;padding:0;color:var(--maroon);font:600 13.5px/1.4 var(--font);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+  .linkbtn:disabled{color:var(--muted);text-decoration:none;cursor:default}
+  .row-between{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:14px;flex-wrap:wrap}
+  .err{color:var(--bad);font-size:14px;font-weight:600;margin-top:12px;min-height:0}
+  .err:empty{display:none}
+  .fine{font-size:13px;color:var(--muted);margin:14px 0 0}
+  .alt{margin-top:26px;padding-top:18px;border-top:1px solid var(--line);font-size:13.5px;color:var(--muted)}
 
-/* GEN-71: no line through phone or email contacts (iOS link underline / data detectors) */
-a[href^="tel:"],
-a[href^="mailto:"],
-a[x-apple-data-detectors],
-a[x-apple-data-detectors] * {
-  text-decoration: none !important;
-  -webkit-text-decoration: none !important;
-  text-decoration-line: none !important;
-  text-decoration-color: transparent !important;
-}
+  /* six code boxes over one real input (keeps paste and SMS/email autofill working) */
+  .code{position:relative;height:58px}
+  .code input{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;caret-color:transparent;z-index:2;cursor:text}
+  .code .slots{display:grid;grid-template-columns:repeat(var(--n,6),1fr);gap:8px;height:100%}
+  .code .slots span{display:grid;place-items:center;border:1px solid #d6cab7;border-radius:10px;background:var(--paper);font:600 24px/1 var(--font);color:var(--ink);font-variant-numeric:tabular-nums}
+  .code.focus .slots span.cur{border-color:var(--maroon);box-shadow:0 0 0 4px rgba(113,13,37,.12)}
+  .code.focus .slots span.cur:empty::after{content:"";width:2px;height:24px;background:var(--maroon);animation:blink 1s step-end infinite}
+  @keyframes blink{50%{opacity:0}}
 
+  /* ---------- signed in ---------- */
+  .top{background:var(--maroon-deep);color:#f6ecdf}
+  .top-in{max-width:1080px;margin:0 auto;padding:12px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .top .brand-row img{width:38px;height:38px;padding:4px}
+  .top .brand-name{font-size:18px}
+  .top .brand-name small{font-size:10px;letter-spacing:.28em}
+  .hdr-nav{display:flex;gap:4px;align-items:center}
+  .hdr-nav a,.hdr-nav button{color:#f6ecdf;text-decoration:none;background:none;border:0;border-radius:8px;padding:8px 12px;font:600 13.5px/1 var(--font);cursor:pointer}
+  .hdr-nav a:hover,.hdr-nav button:hover{background:rgba(255,255,255,.1)}
+  .hdr-nav .out{border:1px solid rgba(195,164,113,.6);color:var(--gold)}
+  main.desk{max-width:1080px;margin:0 auto;padding:28px 20px 56px}
+  .desk-head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:20px}
+  .desk-head h2{font:400 32px/1.1 var(--serif);color:var(--maroon-deep);margin:0}
+  .banner{display:inline-flex;align-items:center;gap:9px;padding:8px 14px;border-radius:999px;font-size:13.5px;font-weight:600;background:var(--ok-bg);color:var(--ok)}
+  .banner::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+  .banner.warn{background:var(--warn-bg);color:var(--warn)}
+  .mode-note{color:var(--muted);font-size:14px;margin:6px 0 0;max-width:60ch}
+  .actions{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:0 0 26px}
+  .act{display:block;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:16px 18px;text-decoration:none;color:var(--ink);transition:border-color .15s,transform .15s}
+  .act:hover{border-color:var(--gold);transform:translateY(-1px)}
+  .act b{display:block;font-size:15.5px;color:var(--maroon-deep)}
+  .act span{font-size:13px;color:var(--muted)}
+  .act.main{background:var(--maroon);border-color:var(--maroon)}
+  .act.main b{color:#fff}.act.main span{color:#ead8c9}
+  .card{background:var(--paper);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+  .card-head{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:16px 18px;border-bottom:1px solid var(--line)}
+  .card-head h3{margin:0;font-size:16px}
+  .btn.small{height:36px;padding:0 14px;font-size:13.5px}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{text-align:left;padding:12px 18px;border-bottom:1px solid #efe7da;vertical-align:top}
+  th{font-size:12.5px;color:var(--muted);font-weight:600;background:#fbf7f0}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  tbody tr:last-child td{border-bottom:0}
+  .pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12.5px;font-weight:600;background:var(--ok-bg);color:var(--ok)}
+  .pill.dry{background:#eef0f3;color:#4b5563}
+  .pill.bad{background:#fbeaea;color:var(--bad)}
+  .svc{font-weight:600;text-transform:capitalize}
+  .empty{padding:36px 18px;text-align:center;color:var(--muted)}
+  .empty b{display:block;color:var(--ink);font-size:15px;margin-bottom:4px}
+
+  @media (max-width:860px){
+    .auth{grid-template-columns:1fr}
+    .auth-brand{padding:22px 20px 26px}
+    .auth-brand::after{display:none}
+    .auth-brand h1{font-size:26px;margin:18px 0 6px}
+    .auth-foot{display:none}
+    .auth-main{align-items:flex-start;padding:26px 18px 40px}
+  }
+  @media (max-width:700px){
+    .top-in{padding:10px 14px}
+    .hdr-nav a.opt{display:none}
+    .actions{grid-template-columns:1fr}
+    .desk-head h2{font-size:26px}
+    thead{display:none}
+    table,tbody,tr,td{display:block;width:100%}
+    tr{padding:12px 16px;border-bottom:1px solid #efe7da}
+    td{border:0;padding:3px 0;display:flex;justify-content:space-between;gap:12px;text-align:right}
+    td.num{text-align:right}
+    td::before{content:attr(data-l);color:var(--muted);font-size:12.5px;text-align:left}
+  }
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+  a[href^="tel:"],a[href^="mailto:"],a[x-apple-data-detectors],a[x-apple-data-detectors] *{text-decoration:none!important}
+  .hist-ticket{font-weight:600;white-space:nowrap}
 </style>
 </head>
 <body>
-<header>
-  <div>
-    <h1>Admin Desk</h1>
-    <small>Sarvadhara Travels &middot; SarvadharaSai Enterprises</small>
-  </div>
-  <nav id="hdrNav" class="hdr-nav hidden" aria-label="Admin Desk navigation">
-    <a href="/">Home</a>
-    <a href="/flights.html">Flights</a>
-    <a href="/courier.html">Courier</a>
-    <button type="button" id="logoutBtn" class="out">Sign out</button>
-  </nav>
-</header>
 
-<main>
-  <section id="loginCard" class="card login-card">
-    <h2>Admin Wallet Mode Sign In</h2>
-    <p class="muted">Sign in to use the normal Sarvadhara Travels website with direct supplier wallet deduction (no Razorpay payment step). Customer invoices and e-tickets still show the full website selling price.</p>
+<!-- Signed out: sign in -->
+<div id="loginCard" class="auth">
+  <aside class="auth-brand">
+    <div class="brand-row"><img src="/assets/img/logo-emblem-96.png" alt=""><div class="brand-name">SARVADHARA<small>TRAVELS</small></div></div>
+    <div>
+      <h1>Admin Desk</h1>
+      <p>Book flights and courier from the supplier wallet, without the Razorpay step. Customers still see the website price on their invoice and e-ticket.</p>
+    </div>
+    <p class="auth-foot">Sarvadhara Travels · SarvadharaSai Enterprises</p>
+  </aside>
 
-    <div id="otpPane">
-      <div id="otpStepEmail">
-        <label for="otpEmail">Registered email address</label>
-        <input id="otpEmail" type="email" autocomplete="email" inputmode="email" placeholder="Enter your registered email">
-        <div class="row-actions"><button type="button" id="otpSendBtn">Send 6-digit code</button></div>
-      </div>
-      <div id="otpStepCode" class="hidden">
-        <p id="otpSentMsg" class="muted"></p>
-        <p class="muted">Each code stays valid for 10 minutes. If more than one code arrives, you can use any code from the last 10 minutes. Please check Spam or Promotions if you do not see it.</p>
-        <label for="otpCode">6-digit code from your email</label>
-        <input id="otpCode" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" style="letter-spacing:6px;font-size:20px">
-        <div class="row-actions">
-          <button type="button" id="otpBackBtn" class="secondary">Use a different email</button>
-          <button type="button" id="otpResendBtn" class="secondary">Resend OTP</button>
-          <button type="button" id="otpVerifyBtn">Sign in</button>
+  <main class="auth-main">
+    <div class="panel">
+      <div id="otpPane">
+        <ol class="steps" aria-label="Sign-in steps"><li id="stEmail" class="on"><b>1</b>Email</li><li id="stCode"><b>2</b>Code</li></ol>
+
+        <div id="otpStepEmail">
+          <h2>Sign in</h2>
+          <p class="lead">We'll email you a 6-digit code.</p>
+          <label class="f" for="otpEmail">Registered email</label>
+          <input id="otpEmail" class="t" type="email" autocomplete="email" inputmode="email" placeholder="name@sarvadharatravels.in">
+          <button type="button" id="otpSendBtn" class="btn pri">Send code</button>
         </div>
-        <p id="otpResendMsg" class="muted" style="margin-top:8px"></p>
+
+        <div id="otpStepCode" class="hidden">
+          <h2>Enter the code</h2>
+          <p id="otpSentMsg" class="sent-to"></p>
+          <label class="f" for="otpCode">6-digit code</label>
+          <div class="code" id="otpBoxes" style="--n:6">
+            <input id="otpCode" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" aria-describedby="otpHelp">
+            <div class="slots" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+          </div>
+          <button type="button" id="otpVerifyBtn" class="btn pri">Sign in</button>
+          <div class="row-between">
+            <button type="button" id="otpBackBtn" class="linkbtn">Change email</button>
+            <button type="button" id="otpResendBtn" class="linkbtn">Resend code</button>
+          </div>
+          <p id="otpResendMsg" class="fine" aria-live="polite"></p>
+          <p id="otpHelp" class="fine">Codes work for 10 minutes, and any recent code is accepted. Not in your inbox? Check Spam or Promotions.</p>
+        </div>
+
+        <div id="otpErr" class="err" role="alert"></div>
+        <p class="alt"><a href="#" id="showPwLink">Sign in with the admin password instead</a></p>
       </div>
-      <div id="otpErr" class="err" role="alert"></div>
-      <p style="margin-top:16px"><a href="#" id="showPwLink" class="muted">Use admin password instead</a></p>
-    </div>
 
-    <div id="pwPane" class="hidden">
-      <form id="pwForm" autocomplete="on" method="post" action="/admin-desk/">
-        <label for="deskUser">Admin email or username</label>
-        <input id="deskUser" name="username" type="email" autocomplete="username" inputmode="email" placeholder="Admin email or username">
-        <label for="pw">Admin password</label>
-        <input id="pw" name="password" type="password" autocomplete="current-password">
-        <div class="row-actions"><button type="submit" id="loginBtn">Sign in</button></div>
-      </form>
-      <div id="loginErr" class="err" role="alert"></div>
-      <p style="margin-top:16px"><a href="#" id="showOtpLink" class="muted">Use email code instead</a></p>
+      <div id="pwPane" class="hidden">
+        <h2>Sign in</h2>
+        <p class="lead">Use the admin email or username and password.</p>
+        <form id="pwForm" autocomplete="on" method="post" action="/admin-desk/">
+          <label class="f" for="deskUser">Admin email or username</label>
+          <input id="deskUser" class="t" name="username" type="email" autocomplete="username" inputmode="email">
+          <label class="f" for="pw" style="margin-top:14px">Admin password</label>
+          <input id="pw" class="t" name="password" type="password" autocomplete="current-password">
+          <button type="submit" id="loginBtn" class="btn pri">Sign in</button>
+        </form>
+        <div id="loginErr" class="err" role="alert"></div>
+        <p class="alt"><a href="#" id="showOtpLink">Sign in with an email code instead</a></p>
+      </div>
     </div>
-  </section>
+  </main>
+</div>
 
-  <section id="historyView" class="hidden">
-    <div id="modeBanner" class="banner"></div>
-    <div class="quick-links">
-      <a href="/">Go to Website Home</a>
-      <a href="/flights.html" class="sec">Book Flights (TBO Wallet)</a>
-      <a href="/courier.html" class="sec">Book Courier (Shiprocket Wallet)</a>
+<!-- Signed in: wallet bookings -->
+<div id="historyView" class="hidden">
+  <header class="top">
+    <div class="top-in">
+      <div class="brand-row"><img src="/assets/img/logo-emblem-96.png" alt=""><div class="brand-name">SARVADHARA<small>ADMIN DESK</small></div></div>
+      <nav id="hdrNav" class="hdr-nav hidden" aria-label="Admin Desk">
+        <a href="/" class="opt">Website</a>
+        <a href="/flights.html" class="opt">Flights</a>
+        <a href="/courier.html" class="opt">Courier</a>
+        <button type="button" id="logoutBtn" class="out">Sign out</button>
+      </nav>
     </div>
-    <div class="card">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
-        <h2 style="margin:0">Wallet Bookings History</h2>
-        <button type="button" id="refreshHistBtn" class="secondary" style="padding:7px 14px;font-size:13px">Refresh</button>
+  </header>
+  <main class="desk">
+    <div class="desk-head">
+      <div>
+        <h2>Wallet bookings</h2>
+        <p id="modeNote" class="mode-note"></p>
+      </div>
+      <div id="modeBanner" class="banner"></div>
+    </div>
+    <div class="actions">
+      <a class="act main" href="/flights.html"><b>Book a flight</b><span>Paid from the TBO wallet</span></a>
+      <a class="act" href="/courier.html"><b>Book a courier</b><span>Paid from the Shiprocket wallet</span></a>
+      <a class="act" href="/"><b>Open the website</b><span>Admin mode stays on while you browse</span></a>
+    </div>
+    <section class="card">
+      <div class="card-head">
+        <h3>Recent bookings</h3>
+        <button type="button" id="refreshHistBtn" class="btn ghost small">Refresh</button>
       </div>
       <div style="overflow-x:auto">
         <table id="histTbl">
-          <thead>
-            <tr><th>Date (IST)</th><th>Service</th><th>Reference / PNR / AWB</th><th>Customer Total</th><th>Wallet Cost</th><th>Status</th><th>E-ticket</th></tr>
-          </thead>
+          <thead><tr><th>Date</th><th>Service</th><th>Reference</th><th class="num">Customer paid</th><th class="num">From wallet</th><th>Status</th><th>E-ticket</th></tr></thead>
           <tbody></tbody>
         </table>
       </div>
-      <p id="histEmpty" class="muted hidden">No wallet bookings recorded yet.</p>
-    </div>
-  </section>
-</main>
+      <div id="histEmpty" class="empty hidden"><b>No wallet bookings yet</b>Bookings you make from the wallet will appear here.</div>
+    </section>
+  </main>
+</div>
 
 <script>
 (function () {
@@ -171,6 +276,7 @@ a[x-apple-data-detectors] * {
     $('loginCard').classList.toggle('hidden', on);
     $('historyView').classList.toggle('hidden', !on);
     $('hdrNav').classList.toggle('hidden', !on);
+    document.title = on ? 'Wallet bookings · Admin Desk' : 'Admin Desk · Sarvadhara Travels';
   }
 
   async function adminFetch(path, token, body) {
@@ -199,11 +305,11 @@ a[x-apple-data-detectors] * {
       } catch (e) {}
       return '<tr>' +
         '<td data-l="Date">' + esc(dt) + '</td>' +
-        '<td data-l="Service">' + esc(x.kind) + '</td>' +
+        '<td data-l="Service" class="svc">' + esc(x.kind) + '</td>' +
         '<td data-l="Reference">' + esc((x.ref || x.order_id || '—') + extra) + '</td>' +
-        '<td data-l="Customer total">' + inr(x.website_fare) + '</td>' +
-        '<td data-l="Wallet cost">' + inr(x.wallet_charge) + '</td>' +
-        '<td data-l="Status">' + esc(x.dry_run ? 'dry run' : (x.status || 'ok')) + '</td>' +
+        '<td data-l="Customer paid" class="num">' + inr(x.website_fare) + '</td>' +
+        '<td data-l="From wallet" class="num">' + inr(x.wallet_charge) + '</td>' +
+        '<td data-l="Status">' + (x.dry_run ? '<span class="pill dry">Test (dry run)</span>' : /fail|error|cancel/i.test(x.status || '') ? '<span class="pill bad">' + esc(x.status) + '</span>' : '<span class="pill">' + esc(x.status && x.status !== 'ok' ? x.status : 'Booked') + '</span>') + '</td>' +
         '<td data-l="E-ticket">' + (x.kind === 'flight' && x.order_id && !x.dry_run ? '<a class="hist-ticket" href="/flights.html?reprint=' + encodeURIComponent(x.order_id) + '">Open e-ticket</a>' : '—') + '</td>' +
       '</tr>';
     }).join('');
@@ -218,9 +324,10 @@ a[x-apple-data-detectors] * {
     }
     var b = $('modeBanner');
     b.className = r.data.live ? 'banner' : 'banner warn';
-    b.textContent = r.data.live
-      ? 'Admin Wallet Mode is active. Bookings made on Flights and Courier deduct directly from the supplier wallet (no Razorpay).'
-      : 'Dry-run mode is active. No real tickets or wallet deductions will occur until live mode is enabled.';
+    b.textContent = r.data.live ? 'Live wallet mode' : 'Test mode (dry run)';
+    $('modeNote').textContent = r.data.live
+      ? 'Flight and courier bookings you make now are paid straight from the supplier wallet. Razorpay is skipped.'
+      : 'Nothing is charged and no real tickets are issued until live mode is switched on.';
     showSignedIn(true);
     await loadHistory(token);
     return true;
@@ -259,11 +366,11 @@ a[x-apple-data-detectors] * {
     var btn = $('otpResendBtn');
     if (resendLeft > 0) {
       btn.disabled = true;
-      btn.textContent = 'Resend OTP (' + resendLeft + 's)';
+      btn.textContent = 'Resend in ' + resendLeft + 's';
       $('otpResendMsg').textContent = 'You can resend the code in ' + resendLeft + ' seconds.';
     } else {
       btn.disabled = false;
-      btn.textContent = 'Resend OTP';
+      btn.textContent = 'Resend code';
       $('otpResendMsg').textContent = '';
     }
   }
@@ -295,6 +402,7 @@ a[x-apple-data-detectors] * {
       $('otpSentMsg').textContent = r.data.message || 'If this email is registered for the Admin Desk, a 6-digit code has been sent. It is valid for 10 minutes.';
       $('otpStepEmail').classList.add('hidden');
       $('otpStepCode').classList.remove('hidden');
+      $('stEmail').className = 'done'; $('stCode').className = 'on';
       $('otpCode').value = '';
       startResendCountdown();
       setTimeout(function () { $('otpCode').focus(); }, 50);
@@ -325,6 +433,7 @@ a[x-apple-data-detectors] * {
   $('otpBackBtn').onclick = function () {
     $('otpStepCode').classList.add('hidden');
     $('otpStepEmail').classList.remove('hidden');
+    $('stEmail').className = 'on'; $('stCode').className = '';
     $('otpErr').textContent = '';
   };
 
@@ -375,6 +484,16 @@ a[x-apple-data-detectors] * {
     finally { $('loginBtn').disabled = false; }
   }
   $('pwForm').addEventListener('submit', submitPasswordLogin);
+  // Six boxes show what is typed in the one real code field.
+  function paintCode() {
+    var v = $('otpCode').value.replace(/\D/g, '').slice(0, 6);
+    if ($('otpCode').value !== v) $('otpCode').value = v;
+    var spans = $('otpBoxes').querySelectorAll('.slots span');
+    for (var i = 0; i < spans.length; i++) { spans[i].textContent = v[i] || ''; spans[i].classList.toggle('cur', i === Math.min(v.length, spans.length - 1)); }
+  }
+  $('otpCode').addEventListener('input', function () { paintCode(); $('otpErr').textContent = ''; if ($('otpCode').value.length === 6 && !$('otpVerifyBtn').disabled) $('otpVerifyBtn').click(); });
+  $('otpCode').addEventListener('focus', function () { $('otpBoxes').classList.add('focus'); paintCode(); });
+  $('otpCode').addEventListener('blur', function () { $('otpBoxes').classList.remove('focus'); });
 
   // On load: if already signed in, open Wallet History view
   var existing = readSession();
