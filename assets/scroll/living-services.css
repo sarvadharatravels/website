@@ -68,8 +68,8 @@
 
 /* Phones: the back / forward arrows become one small glass capsule, and slide away while you scroll down
    a page (they come back when you scroll up, stop near the end, or reach the top). */
-@media(max-width:760px){
-  #navui .arrow{width:40px!important;height:40px!important;bottom:max(18px,env(safe-area-inset-bottom))!important;background:rgba(16,10,12,.72)!important;border-color:rgba(201,162,77,.38)!important;
+@media(max-width:1024px){
+  #navui .arrow{top:auto!important;transform:none!important;width:40px!important;height:40px!important;bottom:max(18px,env(safe-area-inset-bottom))!important;background:rgba(16,10,12,.72)!important;border-color:rgba(201,162,77,.38)!important;
     -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);transition:opacity .3s ease,transform .35s cubic-bezier(.2,.8,.2,1)!important}
   #navui .arrow.prev{left:14px!important;border-radius:20px 0 0 20px!important;border-right-width:0!important}
   #navui .arrow.next{left:54px!important;right:auto!important;border-radius:0 20px 20px 0!important}
@@ -124,3 +124,25 @@
 @keyframes lpScan{from{left:0}to{left:calc(100% - 2px)}}
 @keyframes lpSun{50%{transform:scale(1.12)}}
 @keyframes lpReady{40%{transform:scale(1.015)}}
+
+/* small phones (iPhone SE, small Androids) */
+@media(max-width:380px){
+  .top .brand b,#top .brand b,header .brand b{font-size:1.08rem!important}
+  .brand img{width:32px!important;height:32px!important}
+  .lp{padding:14px 14px 12px}
+  .lp-head{gap:8px}
+  .lp-state{font-size:.62rem;white-space:nowrap}
+  .lp-stop b{font-size:.95rem}
+  .lp-dest b{font-size:1.3rem}
+  #options .t-fl .opt{min-height:200px}
+}
+@media(max-width:340px){.lp-state{display:none}}
+/* tablets: two columns of service tiles stay comfortable */
+@media(min-width:761px) and (max-width:1024px){#options .opts{width:min(720px,100%)}}
+@media(max-width:360px){
+  #bar .pill{padding:0 11px;gap:6px}
+  #bar .brand{gap:6px;min-width:0}
+  #bar .brand b{font-size:1rem!important;letter-spacing:0}
+}
+/* tablets and phones: pages end with room for the arrow capsule */
+@media(max-width:1024px){.svc.scroller .content{padding-bottom:96px}#options.scroller{padding-bottom:110px!important}}

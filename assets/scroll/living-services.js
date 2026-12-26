@@ -21,7 +21,7 @@
    at the end of the page (where there is empty room) and while you scroll back up; on films it always shows. */
 (function () {
   if (!window.matchMedia) return;
-  var mq = matchMedia("(max-width:760px)"), last = new WeakMap();
+  var mq = matchMedia("(max-width:1024px)"), last = new WeakMap();
   function update(el, up) {
     if (!mq.matches) { document.body.classList.remove("nav-tuck"); return; }
     if (!el || el.scrollHeight <= el.clientHeight + 4) { document.body.classList.remove("nav-tuck"); return; }
@@ -92,7 +92,7 @@
       });
       var ok = c.done(f) && f.name && f.phone;
       el.classList.toggle("is-ready", !!c.done(f));
-      el.querySelector(".lp-state").textContent = ok ? "Ready to send" : c.done(f) ? "Add your name and phone" : "Draft";
+      el.querySelector(".lp-state").textContent = ok ? "Ready to send" : c.done(f) ? "Add name & phone" : "Draft";
     }
     form.addEventListener("input", paint); form.addEventListener("change", paint); paint();
   });
