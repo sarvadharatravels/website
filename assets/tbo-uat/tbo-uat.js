@@ -2818,6 +2818,49 @@
       <div class="et-dgr-foot"><b>Important:</b> Always keep passports, valid government photo ID, medicines, jewellery, cash, laptops and power banks in your cabin baggage. Complete check-in 2 hours before domestic and 3 hours before international departures.</div>
     </section>`;
   }
+  /* Trip pass: a paper pass at the top of the confirmation (design: uberdesigner "larkway", in Sarvadhara colours).
+     Screen only; the printed / PDF e-ticket below stays the approved A4 layout. It is not a boarding pass. */
+  function tripPassHtml(itin, pnr, opts) {
+    const segs = iterSegs(itin.Segments);
+    if (!segs.length) return "";
+    const pax = (itin.Passenger || itin.Passengers || []).filter((p) => p && typeof p === "object");
+    const names = pax.map((p) => [p.FirstName, p.LastName].filter(Boolean).join(" ") || p.Name).filter(Boolean);
+    const trips = {};
+    segs.forEach((g) => { const t = Number(g.TripIndicator || 1); (trips[t] = trips[t] || []).push(g); });
+    return Object.keys(trips).sort().map((t, ti) => {
+      const list = trips[t], a = list[0], z = list[list.length - 1], o = etPlace(a.Origin), d = etPlace(z.Destination);
+      const w = whenParts(depT(a)), wa = whenParts(arrT(z));
+      const stops = list.length - 1, mins = totalLegMinutes(list);
+      const fl = list.map((g) => ((g.Airline?.AirlineCode || "") + " " + (g.Airline?.FlightNumber || "")).trim()).join(" · ");
+      const air = [...new Set(list.map((g) => g.Airline?.AirlineName).filter(Boolean))].join(" · ");
+      const field = (k, val, cls) => val ? `<div class="tp-f${cls ? " " + cls : ""}"><small>${k}</small><b>${esc(val)}</b></div>` : "";
+      const who = names.length ? names[0] + (names.length > 1 ? " +" + (names.length - 1) : "") : "";
+      const label = opts.label || (Object.keys(trips).length > 1 ? (ti ? "Return" : "Onward") : "");
+      return `<article class="tp${opts.issued ? "" : " is-pending"}" aria-label="Trip pass ${esc(o.code)} to ${esc(d.code)}">
+        <div class="tp-top">
+          <header class="tp-head"><span class="tp-air">${alogo(a.Airline?.AirlineCode, "sm", air)}<b>${esc(air || "Your flight")}</b></span><span class="tp-corner">${label ? esc(label) + " · " : ""}Trip pass</span></header>
+          <div class="tp-route">
+            <div class="tp-end"><b class="tp-code">${esc(o.code)}</b><i>${esc(o.city || o.airport)}</i></div>
+            <div class="tp-arc" aria-hidden="true"><svg viewBox="0 0 120 40"><path d="M4 34 Q60 -6 116 34" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="2 4" stroke-linecap="round"/><path class="tp-plane" d="M60 7.5l5 2.5-5 2.5 1-2.5z" fill="currentColor"/></svg><span>${stops ? stops + " stop" + (stops > 1 ? "s" : "") : "Non-stop"}${mins ? " · " + esc(durationText(mins)) : ""}</span></div>
+            <div class="tp-end tp-r"><b class="tp-code">${esc(d.code)}</b><i>${esc(d.city || d.airport)}</i></div>
+          </div>
+          <div class="tp-grid">
+            ${field(names.length > 1 ? "Passengers" : "Passenger", who)}
+            ${field("Flight", fl)}
+            ${field("Date", w && w.mo ? prettyWhen(w) : "")}
+            ${field("Departs", w ? w.hm : "", "tp-mono")}
+            ${field("Arrives", wa ? wa.hm + (w && wa && (wa.d !== w.d || wa.mo !== w.mo) ? " +1" : "") : "", "tp-mono")}
+            ${field("Terminal", o.terminal ? "T" + o.terminal : "")}
+          </div>
+          <p class="tp-status"><span class="tp-dot"></span>${opts.issued ? "Ticket issued" : pnr ? "Booking confirmed · ticket details pending" : "Awaiting airline confirmation"}</p>
+        </div>
+        <div class="tp-stub">
+          <div class="tp-f"><small>Booking reference (PNR)</small><b class="tp-pnr">${esc(pnr || "Pending")}</b></div>
+          <p class="tp-note">Carry a photo ID. Check in with the airline before you fly — this is not a boarding pass.</p>
+        </div>
+      </article>`;
+    }).join("");
+  }
   function renderPass() {
     $("printTicket").hidden = true;
     if ($("downloadTicket")) $("downloadTicket").hidden = true;
@@ -2831,6 +2874,10 @@
     const printable = issued && confirmed && pax.length > 0 && pax.every(p => !!ticketNumber(p)) && segs.length > 0;
     $("confirmTitle").textContent = printable ? "Your e-ticket is ready" : confirmed ? "Booking confirmed · ticket details pending" : "Booking status · awaiting confirmation";
     $("sarathiFarewell").hidden = !printable;
+    try {
+      const tp = tripPassHtml(itin, pnr, { issued: printable, label: state.returnBooking ? "Onward" : state.renderingReturnLeg ? "Return" : "" });
+      if (state.renderingReturnLeg) state._tripPasses = (state._tripPasses || []).concat(tp); else state._tripPasses = [tp];
+    } catch (_) { if (!state.renderingReturnLeg) state._tripPasses = []; }
     const NS = "Not supplied";
     const v = (x) => esc(x || NS);
     const q = state.quote || state.chosen || {};
@@ -2906,6 +2953,16 @@
         state.renderingReturnLeg = false;
         state.booking = keep.booking; state.pnr = keep.pnr; state.bookingId = keep.bookingId; state.quote = keep.quote; state.chosen = keep.chosen; state.bookedRules = keep.rules; state.returnBooking = keep.rb; state.returnMissing = keep.miss;
       }
+    }
+    if (!state.renderingReturnLeg) {
+      const box = $("boardPass");
+      let tp = document.getElementById("svTripPass");
+      const html = (state._tripPasses || []).join("");
+      if (html && box) {
+        if (!tp) { tp = document.createElement("div"); tp.id = "svTripPass"; tp.className = "tp-wrap no-print"; box.insertAdjacentElement("beforebegin", tp); }
+        tp.innerHTML = html;
+        if (!tp.dataset.shown) { tp.dataset.shown = "1"; tp.classList.add("tp-in"); }
+      } else if (tp) tp.remove();
     }
     syncAdminPrintButtons(printable);
     $("releaseBtn").hidden = true;
