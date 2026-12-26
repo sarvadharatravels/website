@@ -1430,3 +1430,49 @@ body:has(#cartBar:not([hidden])) main{padding-bottom:calc(96px + env(safe-area-i
 }
 #specialFareBar .sv-fare-k,#specialFareBar .sv-direct-pill span{text-transform:none!important;letter-spacing:0!important}
 .gw strong,.gw small{text-transform:none!important;letter-spacing:0!important}.gw strong{font-size:1rem}
+
+/* ===== Trip pass (uberdesigner "larkway" boarding-pass layout, in Sarvadhara maroon and gold) ===== */
+.tp-wrap{display:grid;gap:22px;justify-items:center;margin:6px 0 26px;perspective:1600px}
+.tp{--tp-ink:#1f1416;--tp-sub:rgba(31,20,22,.52);--tp-notch:16px;position:relative;width:min(100%,520px);color:var(--tp-ink);filter:drop-shadow(0 22px 30px rgba(74,28,33,.16)) drop-shadow(0 2px 4px rgba(74,28,33,.08))}
+.tp-top,.tp-stub{position:relative;background:linear-gradient(170deg,#fffdf8,#f8f2e6 60%,#f2ead9);padding:24px 28px}
+.tp-top{border-radius:28px 28px 0 0;-webkit-mask:radial-gradient(circle var(--tp-notch) at 0 100%,#0000 98%,#000) left/51% 100% no-repeat,radial-gradient(circle var(--tp-notch) at 100% 100%,#0000 98%,#000) right/51% 100% no-repeat;mask:radial-gradient(circle var(--tp-notch) at 0 100%,#0000 98%,#000) left/51% 100% no-repeat,radial-gradient(circle var(--tp-notch) at 100% 100%,#0000 98%,#000) right/51% 100% no-repeat}
+.tp-stub{border-radius:0 0 28px 28px;padding-top:22px;-webkit-mask:radial-gradient(circle var(--tp-notch) at 0 0,#0000 98%,#000) left/51% 100% no-repeat,radial-gradient(circle var(--tp-notch) at 100% 0,#0000 98%,#000) right/51% 100% no-repeat;mask:radial-gradient(circle var(--tp-notch) at 0 0,#0000 98%,#000) left/51% 100% no-repeat,radial-gradient(circle var(--tp-notch) at 100% 0,#0000 98%,#000) right/51% 100% no-repeat;display:flex;justify-content:space-between;align-items:flex-end;gap:18px}
+.tp-stub::before{content:"";position:absolute;left:calc(var(--tp-notch) + 8px);right:calc(var(--tp-notch) + 8px);top:0;border-top:2px dashed rgba(152,104,52,.45)}
+.tp-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px}
+.tp-air{display:flex;align-items:center;gap:10px;min-width:0}
+.tp-air b{font:600 1rem/1.2 var(--font);letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tp-air .alogo{width:28px;height:28px;flex:none}
+.tp-corner{font:400 .82rem var(--font);color:var(--tp-sub);white-space:nowrap}
+.tp-route{display:grid;grid-template-columns:1fr auto 1fr;align-items:end;gap:10px}
+.tp-end{display:grid;gap:4px;min-width:0}
+.tp-end.tp-r{text-align:right}
+.tp-code{font:600 clamp(2.4rem,11.5vw,4rem)/.9 var(--font);letter-spacing:-.06em;color:var(--tp-ink)}
+.tp-end i{font:italic 400 clamp(1rem,3.6vw,1.35rem)/1.2 Georgia,"Times New Roman",serif;color:var(--maroon);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tp-arc{display:grid;justify-items:center;gap:4px;color:var(--gold-deep,#986834);padding-bottom:30px;width:clamp(78px,22vw,124px)}
+.tp-arc svg{width:100%;height:auto;overflow:visible}
+.tp-arc span{font:400 .72rem var(--font);color:var(--tp-sub);white-space:nowrap}
+.tp-plane{color:var(--maroon)}
+.tp-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 14px;margin:22px 0 4px;padding-top:18px;border-top:1px solid rgba(152,104,52,.22)}
+.tp-f{display:grid;gap:5px;min-width:0}
+.tp-f small{font:400 .76rem var(--font);color:var(--tp-sub)}
+.tp-f b{font:500 1.12rem/1.2 var(--font);letter-spacing:-.02em;overflow-wrap:anywhere}
+.tp-mono b{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-weight:500;letter-spacing:0}
+.tp-status{display:inline-flex;align-items:center;gap:8px;margin-top:16px;height:32px;padding:0 14px;border-radius:999px;background:rgba(31,157,85,.09);color:#17633a;font:500 .84rem var(--font)}
+.tp-dot{width:7px;height:7px;border-radius:50%;background:#1f9d55;box-shadow:0 0 0 4px rgba(31,157,85,.16)}
+.tp.is-pending .tp-status{background:rgba(201,162,77,.16);color:#7a4f12}
+.tp.is-pending .tp-dot{background:var(--gold);box-shadow:0 0 0 4px rgba(201,162,77,.22)}
+.tp-pnr{font:600 clamp(1.6rem,6vw,2.1rem)/1 ui-monospace,"SF Mono",Menlo,Consolas,monospace!important;letter-spacing:.06em!important;color:var(--maroon)}
+.tp-note{max-width:230px;font:italic 400 .9rem/1.35 Georgia,serif;color:var(--tp-sub);text-align:right}
+@media(max-width:520px){.tp-top,.tp-stub{padding:20px 20px}.tp-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.tp-stub{flex-direction:column;align-items:flex-start}.tp-note{text-align:left;max-width:none}.tp-arc{padding-bottom:24px}}
+/* motion: the pass turns into view once, then the plane crosses the arc */
+@media(prefers-reduced-motion:no-preference){
+  .tp-in .tp{animation:tpIn .9s cubic-bezier(.2,.8,.2,1) both}
+  .tp-in .tp:nth-child(2){animation-delay:.15s}
+  .tp-in .tp-plane{animation:tpFly 1.4s .5s cubic-bezier(.45,0,.2,1) both}
+  .tp-in .tp-pnr{animation:tpPrint .8s .7s steps(8) both}
+}
+@keyframes tpIn{from{opacity:0;transform:rotateX(18deg) translateY(26px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes tpFly{from{opacity:0;transform:translate(-40px,18px)}to{opacity:1;transform:none}}
+@keyframes tpPrint{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+@media print{.tp-wrap{display:none!important}}
+@media(max-width:520px){.tp-code{font-size:clamp(2.4rem,11.5vw,3.4rem)}.tp-arc{width:68px}.tp-arc span{white-space:normal;text-align:center;font-size:.68rem;line-height:1.25}}
