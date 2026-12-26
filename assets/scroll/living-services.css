@@ -1,0 +1,67 @@
+/* Services board as living tiles (uberdesigner "living-tiles" bento, in Sarvadhara maroon, gold and cream) */
+#options .opts{grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-flow:dense;gap:14px;width:min(1100px,100%)}
+#options .opts>li{display:flex}
+#options .opts>li>.opt{flex:1;min-height:150px;overflow:hidden;isolation:isolate;border-radius:24px;background:linear-gradient(165deg,rgba(44,22,26,.92),rgba(22,12,14,.94))}
+/* soft glow at the foot of each tile */
+#options .opt::before{content:"";position:absolute;left:12%;right:12%;bottom:-60%;height:90%;z-index:-1;border-radius:50%;background:radial-gradient(closest-side,rgba(224,192,106,.16),transparent);transition:opacity .4s;pointer-events:none}
+#options .opt:hover::before{opacity:1.6}
+#options .t-fl{grid-column:span 2;grid-row:span 2}
+#options .t-ab{grid-column:span 2}
+#options .t-fl .opt{min-height:316px;background:radial-gradient(90% 70% at 85% 0%,rgba(122,31,43,.55),transparent 70%),linear-gradient(165deg,rgba(54,22,28,.95),rgba(22,12,14,.96))}
+#options .t-fl .opt b{font-size:clamp(2rem,3.4vw,2.8rem)}
+#options .t-fl .opt small{font-size:.92rem}
+/* chips */
+#options .chip{display:inline-flex;align-items:center;gap:7px;margin-top:auto;padding:5px 11px;border-radius:999px;border:1px solid rgba(201,162,77,.4);font:600 .72rem/1 var(--font);color:var(--muted);letter-spacing:.01em}
+#options .chip.on{background:var(--gold-bright);border-color:var(--gold-bright);color:#2a1414}
+#options .chip.live i{width:7px;height:7px;border-radius:50%;background:#3fbf73;box-shadow:0 0 0 3px rgba(63,191,115,.2)}
+#options .opt>small+.chip{margin-top:auto}
+#options .opt .lv+.chip{margin-top:10px}
+/* living pieces */
+#options .lv{display:block;width:100%;margin-top:auto;pointer-events:none}
+#options .lv-route{padding-top:14px}
+#options .lv-route svg{display:block;width:100%;height:auto;overflow:visible}
+#options .lv-route .lv-arc{fill:none;stroke:rgba(224,192,106,.55);stroke-width:1.4;stroke-dasharray:3 6;stroke-linecap:round}
+#options .lv-route circle{fill:var(--gold-bright)}
+#options .lv-route .lv-plane{fill:#fffaf0;offset-path:path("M14 78 Q150 -18 286 78");offset-rotate:auto;offset-distance:50%}
+#options .lv-route em{display:flex;justify-content:space-between;margin-top:6px;font:600 .7rem var(--font);font-style:normal;color:var(--muted);letter-spacing:.04em}
+#options .lv-route em i{font-style:normal}
+#options .lv-route em i:nth-child(2){font:italic 500 .95rem var(--serif);color:var(--gold-bright);letter-spacing:.02em}
+#options .lv-orbit{position:absolute;right:-26px;bottom:-26px;width:110px;height:110px;border-radius:50%;border:1px dashed rgba(224,192,106,.35);margin:0}
+#options .lv-orbit i{position:absolute;left:50%;top:-4px;width:8px;height:8px;margin-left:-4px;border-radius:50%;background:var(--gold-bright);box-shadow:0 0 10px rgba(224,192,106,.7)}
+#options .lv-road{height:2px;margin-top:14px;background:repeating-linear-gradient(90deg,rgba(224,192,106,.55) 0 14px,transparent 14px 26px);background-size:26px 2px}
+#options .lv-track{position:relative;height:14px;margin-top:14px;display:flex;justify-content:space-between;align-items:center}
+#options .lv-track::before{content:"";position:absolute;left:3px;right:3px;top:50%;height:1px;background:rgba(224,192,106,.4)}
+#options .lv-track i{position:relative;width:7px;height:7px;border-radius:50%;border:1px solid var(--gold-bright);background:#1c1013}
+#options .lv-track b{position:absolute;left:0;top:50%;width:11px;height:11px;margin-top:-5.5px;border-radius:3px;background:var(--gold-bright)}
+#options .lv-sea{height:10px;margin-top:14px;background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='40' height='10'><path d='M0 5 Q10 0 20 5 T40 5' fill='none' stroke='%23e0c06a' stroke-opacity='.55' stroke-width='1.3'/></svg>") repeat-x;background-size:40px 10px}
+@media(prefers-reduced-motion:no-preference){
+  #options .lv-route .lv-plane{animation:lvFly 5.5s cubic-bezier(.45,0,.25,1) infinite}
+  #options .lv-orbit{animation:lvSpin 14s linear infinite}
+  #options .lv-road{animation:lvRoad 1.1s linear infinite}
+  #options .lv-track b{animation:lvTrack 4.8s cubic-bezier(.6,0,.3,1) infinite}
+  #options .lv-sea{animation:lvSea 3s linear infinite}
+  #options .chip.live i{animation:lvPulse 2.4s ease-in-out infinite}
+  /* tiles wave in from the centre the first time the board is shown */
+  #options.tiles-in .opts>li{animation:lvIn .9s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--d,0) * 70ms)}
+}
+@keyframes lvFly{0%{offset-distance:0%;opacity:0}8%{opacity:1}88%{opacity:1}100%{offset-distance:100%;opacity:0}}
+@keyframes lvSpin{to{transform:rotate(360deg)}}
+@keyframes lvRoad{to{background-position:-26px 0}}
+@keyframes lvTrack{0%,8%{left:0}40%,52%{left:calc(50% - 5.5px)}88%,100%{left:calc(100% - 11px)}}
+@keyframes lvSea{to{background-position:-40px 0}}
+@keyframes lvPulse{50%{box-shadow:0 0 0 6px rgba(63,191,115,0)}}
+@keyframes lvIn{from{opacity:0;transform:translateY(24px) scale(.94);filter:blur(10px)}to{opacity:1;transform:none;filter:none}}
+@media(max-width:900px){
+  #options .opts{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #options .t-fl{grid-column:1/-1;grid-row:auto}
+  #options .t-fl .opt{min-height:230px}
+  #options .t-ab{grid-column:1/-1}
+}
+@media(max-width:760px){
+  #options .opts{gap:10px}
+  #options .opts>li>.opt{min-height:132px;border-radius:20px}
+  #options .t-ab .opt{min-height:0}
+  #options .chip{font-size:.66rem;padding:4px 9px}
+  /* keep the last tiles clear of the round section arrows at the bottom of the screen */
+  #options.scroller{padding-bottom:150px!important}
+}
