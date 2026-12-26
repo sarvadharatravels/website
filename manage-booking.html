@@ -15,7 +15,7 @@
   <meta property="og:image" content="https://sarvadharatravels.in/logo-512.png" />
   <meta name="twitter:card" content="summary" />
   <link rel="icon" href="https://sarvadharatravels.in/favicon.ico" />
-  <link rel="stylesheet" href="assets/tbo-uat/tbo-uat.css?v=tp1" />
+  <link rel="stylesheet" href="assets/tbo-uat/tbo-uat.css?v=sf1" />
   <style>
     .mb-wrap{max-width:640px;margin:28px auto 48px;padding:0 16px}
     .mb-card{background:var(--paper);border:1px solid var(--gold);border-radius:16px;padding:26px 22px;box-shadow:0 10px 30px rgba(122,31,43,.07)}
@@ -36,6 +36,26 @@
     .mb-btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
     .mb-flight{display:flex;justify-content:space-between;align-items:center;gap:10px;border:1px solid var(--gold);border-radius:12px;padding:10px 12px;margin:8px 0;background:#fffdf8}
     .mb-card [hidden]{display:none!important}
+    /* booking card: a ticket that slides out of a maroon leather travel wallet (pass-pouch) */
+    .pp{position:relative;margin:4px 0 6px;padding-top:6px}
+    .pp-pass{position:relative;z-index:1;margin:0 14px;padding:18px 18px 70px;border-radius:16px 16px 10px 10px;background:linear-gradient(180deg,#fffdf8,#f6eedf);box-shadow:0 10px 24px -12px rgba(74,15,26,.35),inset 0 0 0 1px rgba(201,162,77,.45)}
+    .pp-k{margin:0 0 6px;font:600 .78rem var(--font, inherit);color:var(--muted,#6a6064)}
+    .pp-codes{display:flex;align-items:center;gap:12px}
+    .pp-codes b{font:800 2.2rem/1 var(--font, inherit);letter-spacing:-.03em;color:#1a1214}
+    .pp-codes i{font-style:normal;color:var(--gold,#c9a24d);font-size:1.2rem}
+    .pp-when{margin:6px 0 10px;font:italic 600 1.02rem Georgia,serif;color:var(--maroon,#7A1F2B)}
+    .pp-row{display:flex;flex-wrap:wrap;gap:10px 22px;padding:9px 0;border-top:1px dashed rgba(201,162,77,.5)}
+    .pp-row small{display:block;font-size:.72rem;color:var(--muted,#6a6064)}
+    .pp-row b{font-weight:700;color:#1a1214;overflow-wrap:anywhere}
+    .pp-pnr{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;letter-spacing:.06em;color:var(--maroon,#7A1F2B)!important;font-size:1.1rem}
+    .pp-req{margin:6px 0 0;font-style:italic;color:var(--maroon-deep,#5c1520)}
+    .pp-pouch{position:relative;z-index:2;height:86px;margin-top:-62px;border-radius:14px 14px 18px 18px;background:radial-gradient(120% 80% at 30% 0%,#8e2a3a,transparent 60%),linear-gradient(180deg,#6b1825,#3d0c15);box-shadow:0 18px 30px -16px rgba(40,8,14,.7),inset 0 1px 0 rgba(255,255,255,.12)}
+    .pp-stitch{position:absolute;left:10px;right:10px;top:9px;bottom:9px;border:1.5px dashed rgba(224,192,106,.55);border-radius:10px}
+    .pp-mark{position:absolute;left:0;right:0;bottom:22px;text-align:center;font:600 .8rem Georgia,serif;letter-spacing:.3em;color:#e0c06a}
+    @media (prefers-reduced-motion:no-preference){.pp-pass{animation:ppOut .9s .15s cubic-bezier(.2,.8,.2,1) both}.pp-pouch{animation:ppIn .5s ease both}}
+    @keyframes ppOut{from{transform:translateY(64px)}to{transform:none}}
+    @keyframes ppIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+    @media print{.pp-pouch{display:none}.pp-pass{padding-bottom:18px;margin:0;animation:none}}
     .mb-itin{margin-top:14px}
     .mb-itin table{width:100%;border-collapse:collapse;margin:8px 0 12px;font-size:.92rem}
     .mb-itin th,.mb-itin td{text-align:left;padding:7px 6px;border-bottom:1px dashed rgba(201,162,77,.55);vertical-align:top}
@@ -143,9 +163,21 @@ a[x-apple-data-detectors] * {
     function showBooking(b) {
       booking = b;
       const st = (b.requests || [])[0];
-      $("bookingInfo").innerHTML = '<div class="mb-note"><strong>' + esc(b.route) + '</strong> · ' + esc(b.depart) + (b.departTime ? ' ' + esc(String(b.departTime).slice(11, 16)) : '') + '<br>' +
-        (b.parts || []).map((p) => 'PNR ' + esc(p.pnr) + ' · ' + esc((p.passengers || []).join(", "))).join('<br>') + '<br>Amount paid: ' + inr(b.bookedAmount != null ? b.bookedAmount : b.paid) +
-        (st ? '<br><em>Latest request: ' + esc(st.kind) + ' · ' + esc(String(st.status).replace(/_/g, " ")) + '</em>' : '') + '</div>';
+      // The booking as a ticket sliding out of a leather travel wallet (uberdesigner "pass-pouch", Sarvadhara colours).
+      const codes = String(b.route || "").match(/\b[A-Z]{3}\b/g) || [];
+      const routeHtml = codes.length >= 2
+        ? '<span class="pp-codes"><b>' + esc(codes[0]) + '</b><i aria-hidden="true">✈</i><b>' + esc(codes[codes.length - 1]) + '</b></span>'
+        : '<strong>' + esc(b.route) + '</strong>';
+      $("bookingInfo").innerHTML = '<div class="pp" role="group" aria-label="Your booking">' +
+        '<div class="pp-pass">' +
+          '<p class="pp-k">Your booking</p>' + routeHtml +
+          '<p class="pp-when">' + esc(b.depart) + (b.departTime ? ' · ' + esc(String(b.departTime).slice(11, 16)) : '') + '</p>' +
+          (b.parts || []).map((p) => '<div class="pp-row"><span><small>PNR</small><b class="pp-pnr">' + esc(p.pnr) + '</b></span><span><small>Passengers</small><b>' + esc((p.passengers || []).join(", ")) + '</b></span></div>').join('') +
+          '<div class="pp-row"><span><small>Amount paid</small><b>' + inr(b.bookedAmount != null ? b.bookedAmount : b.paid) + '</b></span></div>' +
+          (st ? '<p class="pp-req">Latest request: ' + esc(st.kind) + ' · ' + esc(String(st.status).replace(/_/g, " ")) + '</p>' : '') +
+        '</div>' +
+        '<div class="pp-pouch" aria-hidden="true"><span class="pp-stitch"></span><span class="pp-mark">SARVADHARA</span></div>' +
+      '</div>';
       $("findForm").hidden = true; $("bookingBox").hidden = false;
       $("actChangeWrap").hidden = !!b.multiCity;
 
@@ -294,7 +326,7 @@ a[x-apple-data-detectors] * {
   <script>window.SV_TICKET_REPRINT_PAGE = true;</script>
   <script src="assets/airlines/logos.js?v=g69"></script>
   <script src="assets/admin-desk-mode.js?v=3"></script>
-  <script src="assets/tbo-uat/tbo-uat.js?v=tp1"></script>
+  <script src="assets/tbo-uat/tbo-uat.js?v=sf2"></script>
   <script src="assets/sv-insights.js?v=1128p"></script>
   <footer class="site-credit-mini" style="max-width:1100px;margin:28px auto 0;padding:16px 16px 90px;border-top:1px solid rgba(122,31,43,.15);text-align:center;font:400 13px/1.6 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:#6f675e">
     <p style="margin:2px 0">Sarvadhara<span class="tm">™</span> Travels · <a href="tel:+919940299543" style="color:#7a1f2b">+91 99402 99543</a> · <a href="mailto:info@sarvadharatravels.in" style="color:#7a1f2b">info@sarvadharatravels.in</a> · <a href="terms.html" style="color:#7a1f2b">Terms</a> · <a href="privacy.html" style="color:#7a1f2b">Privacy</a></p>
