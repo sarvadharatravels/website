@@ -162,7 +162,7 @@ function show(i,opt={}){
  if(newS&&newS.classList.contains('scroller'))newS.focus({preventScroll:true});
  preload(i);sound.level(n);
  lockUntil=now()+520}
-let noAuto=false,noAutoKey=null,fromBooking=false;try{const bk=sessionStorage.getItem('svFlightsBack');if(bk){sessionStorage.removeItem('svFlightsBack');noAuto=true;noAutoKey=BOOK[bk]?bk:'flights';fromBooking=/(flights|courier)\.html/.test(document.referrer)}}catch(e){}
+let noAuto=false,noAutoKey=null,fromBooking=false;try{const bk=sessionStorage.getItem('svFlightsBack');if(bk){sessionStorage.removeItem('svFlightsBack');noAuto=true;noAutoKey=BOOK[bk]?bk:'flights';fromBooking=/\/(flights|courier)(\.html)?([?#]|$)/.test(document.referrer)}}catch(e){}
 addEventListener('pageshow',e=>{if(e.persisted){noAuto=true;noAutoKey=NODES[cur]&&NODES[cur].key;B.classList.add('film-done')}});
 function openBooking(k){try{sessionStorage.setItem('svFlightsBack',k)}catch(e){}location.href=BOOK[k]}  // same tab, like Flights
 function step(d){const n=NODES[cur];if(n&&BOOK[n.key]&&d>0){openBooking(n.key);return}show(cur+d,{oneStep:true})}
