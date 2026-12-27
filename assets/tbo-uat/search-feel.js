@@ -123,7 +123,7 @@
   var lastFocus = null;
   function open(which) {
     lastFocus = document.activeElement;
-    state.dep = dep.value; state.ret = ret ? ret.value : ""; state.which = which === "ret" && returnOn() ? "ret" : "dep";
+    state.dep = dep.value; state.ret = ret && returnOn() ? ret.value : "";  // one way: no return date shown state.which = which === "ret" && returnOn() ? "ret" : "dep";
     sheet.hidden = false; document.body.classList.add("sf-open");
     renderMonths();
     requestAnimationFrame(function () { sheet.classList.add("in"); scrollToMonth(state.which === "ret" ? (state.ret || state.dep) : state.dep); var t = months.querySelector(".s,.e") || months.querySelector("button:not([disabled])"); if (t) t.focus({ preventScroll: true }); });

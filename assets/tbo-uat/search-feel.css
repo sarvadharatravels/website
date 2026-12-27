@@ -114,3 +114,7 @@ body.sf-open{overflow:hidden}
 .sf-spass-p b.pop{transform:scale(1.25)}
 .sf-chip{position:fixed;z-index:130;transform:translate(0,0);margin:-14px 0 0 -22px;padding:5px 10px;border-radius:999px;background:#e0c06a;color:#3a0a16;font:800 .85rem ui-monospace,Menlo,monospace;
   box-shadow:0 8px 18px rgba(74,15,26,.35);pointer-events:none;transition:transform .6s cubic-bezier(.5,0,.2,1),opacity .6s ease-in}
+@media(max-width:430px){.sf-head{gap:6px;padding-left:12px;padding-right:10px}.sf-pick{padding:8px 10px}.sf-pick b{font-size:.9rem}.sf-nights{font-size:.68rem;padding:4px 8px}}
+/* flight cards: airline logos are mostly wide wordmarks, so give them a wide box instead of a tiny square */
+.fcard .al-block .alogo{width:72px;height:40px;border-radius:8px}
+.fcard .al-block .alogo img{padding:3px 4px;object-fit:contain}
