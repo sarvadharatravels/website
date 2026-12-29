@@ -1,0 +1,26 @@
+# Copy to wrangler.toml on the owner's authenticated Cloudflare machine.
+# Standalone worker; do NOT replace sarvadhara-tbo-uat.
+name = "sarvadhara-sarathi"
+main = "index.mjs"
+compatibility_date = "2026-12-25"
+workers_dev = true
+
+[vars]
+SARATHI_PROVIDER = "openai"
+# Select a supported text model available to your own API project.
+OPENAI_MODEL = ""
+# For Cloudflare Workers AI instead: change SARATHI_PROVIDER to "cloudflare",
+# configure AI_MODEL and AI_GATEWAY_ID, and uncomment the [ai] binding below.
+# AI_MODEL = ""
+# AI_GATEWAY_ID = ""
+# [ai]
+# binding = "AI"
+
+[[ratelimits]]
+name = "SARATHI_RATE"
+namespace_id = "61051"
+simple = { limit = 8, period = 60 }
+[[ratelimits]]
+name = "SARATHI_GLOBAL_RATE"
+namespace_id = "61052"
+simple = { limit = 60, period = 60 }
