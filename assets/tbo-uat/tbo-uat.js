@@ -5206,7 +5206,79 @@
   window.__svDisplay = (ch) => displayOf(ch);
 
   /* ---------- Admin Wallet Mode only: share flight itinerary (WhatsApp / Email), with or without fare ---------- */
-  const shareState = { withFare: true, oneWay: null };
+  const shareState = { withFare: true, oneWay: null, phone: "+91", email: "", phoneTouched: false, emailTouched: false };
+  const SHARE_AGENCY_EMAIL = "info@sarvadharatravels.in";
+  function shareContactFieldsHtml() {
+    return '<div class="sv-share-to">' +
+      '<label>Customer WhatsApp <small>with country code</small><input type="tel" data-share-phone inputmode="tel" autocomplete="tel" placeholder="+91 98765 43210" value="+91" /></label>' +
+      '<label>Customer email<input type="email" data-share-email autocomplete="email" placeholder="customer email" /></label>' +
+      '</div>';
+  }
+  function shareCustomerEmail(raw) {
+    const e = String(raw || "").trim();
+    if (!e || e.toLowerCase() === SHARE_AGENCY_EMAIL) return "";
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) ? e : "";
+  }
+  function shareWaDigits(raw) {
+    let digits = String(raw || "").replace(/\D/g, "");
+    if (!digits) return "";
+    if (digits.length === 11 && digits.charAt(0) === "0") digits = digits.slice(1);
+    if (digits.length === 10) digits = "91" + digits;
+    if (digits.length < 8 || digits.length > 15) return "";
+    if (digits === "91") return "";
+    return digits;
+  }
+  function shareIntlPhone(cc, no) {
+    const c = String(cc || "").replace(/\s/g, "");
+    const n = String(no || "").replace(/\D/g, "").replace(/^0+/, "");
+    if (!n) return "";
+    const code = /^\+[1-9]\d{0,3}$/.test(c) ? c : "+91";
+    return code + n;
+  }
+  function knownShareContact() {
+    let phone = "", email = "";
+    const form = $("paxForm");
+    if (form) {
+      const cc = form.querySelector('[name="CellCountryCode_0"]');
+      const no = form.querySelector('[name="ContactNo_0"]');
+      const em = form.querySelector('[name="Email_0"]');
+      if (cc || no) phone = shareIntlPhone(cc && cc.value, no && no.value);
+      if (em) email = shareCustomerEmail(em.value);
+    }
+    const lead = (state.pax && state.pax[0]) || {};
+    if (!phone) phone = shareIntlPhone(lead.CellCountryCode, lead.ContactNo);
+    if (!email) email = shareCustomerEmail(lead.Email);
+    const saved = state.savedCustomerContact || {};
+    if (!phone && saved.phone) phone = String(saved.phone).trim();
+    if (!email) email = shareCustomerEmail(saved.email);
+    return { phone, email };
+  }
+  function fillShareContactFields() {
+    const known = knownShareContact();
+    if (!shareState.phoneTouched) shareState.phone = known.phone || shareState.phone || "+91";
+    if (!shareState.emailTouched) shareState.email = known.email || shareState.email || "";
+    document.querySelectorAll("[data-share-phone]").forEach((el) => {
+      if (document.activeElement !== el) el.value = shareState.phone || "+91";
+    });
+    document.querySelectorAll("[data-share-email]").forEach((el) => {
+      if (document.activeElement !== el) el.value = shareState.email || "";
+    });
+  }
+  function readShareContactFrom(from) {
+    const host = (from && (from.closest("[data-share-panel]") || from.closest("[data-share-split]"))) || document;
+    const phoneEl = host.querySelector("[data-share-phone]");
+    const emailEl = host.querySelector("[data-share-email]");
+    if (phoneEl) shareState.phone = phoneEl.value;
+    if (emailEl) shareState.email = emailEl.value;
+  }
+  function shareWhatsAppUrl(text) {
+    const digits = shareWaDigits(shareState.phone);
+    return digits ? ("https://wa.me/" + digits + "?text=" + encodeURIComponent(text)) : ("https://wa.me/?text=" + encodeURIComponent(text));
+  }
+  function shareMailtoUrl(text, withFare) {
+    const to = shareCustomerEmail(shareState.email);
+    return "mailto:" + (to || "") + "?subject=" + encodeURIComponent(shareSubject(withFare)) + "&body=" + encodeURIComponent(sharePlain(text));
+  }
   function shareSegs(o) {
     if (!o) return [];
     if (o.Segments) return iterSegs(o.Segments);
@@ -5331,6 +5403,7 @@
       '<div class="sv-share-fare" role="group" aria-label="Fare in the shared itinerary">' +
       '<button type="button" data-share-fare="with" aria-pressed="true">With fare</button>' +
       '<button type="button" data-share-fare="without" aria-pressed="false">Without fare</button></div>' +
+      shareContactFieldsHtml() +
       '<div class="sv-share-actions">' +
       '<button type="button" class="sv-share-wa" data-share-go="wa">Share via WhatsApp</button>' +
       '<button type="button" class="sv-share-mail" data-share-go="mail">Share via Email</button>' +
@@ -5367,6 +5440,7 @@
       if (hint && !hint.dataset.flash) hint.textContent = ready ? (c.legs.length > 1 ? "Onward and return flights will be shared together." : "1 flight will be shared.") + (shareState.withFare ? " Fare included." : " No fare included.") : (c.hint || "Choose a flight to share its itinerary.");
       const pre = p.querySelector("[data-share-preview]");
       if (pre) pre.textContent = ready ? sharePlain(shareItineraryText(shareState.withFare)) : "";
+      fillShareContactFields();
     });
     // Split onward + return bar: compact share controls for Admin Wallet Mode.
     const bar = document.getElementById("splitReturnBar");
@@ -5379,6 +5453,7 @@
         box.className = "sv-share-split";
         box.innerHTML = '<button type="button" class="sv-share-toggle" data-share-toggle aria-expanded="false">Share</button><span class="sv-share-split-label">Share itinerary:</span>' +
           '<span class="sv-share-fare" role="group" aria-label="Fare in the shared itinerary"><button type="button" data-share-fare="with">With fare</button><button type="button" data-share-fare="without">Without fare</button></span>' +
+          shareContactFieldsHtml() +
           '<button type="button" class="sv-share-wa" data-share-go="wa">WhatsApp</button>' +
           '<button type="button" class="sv-share-mail" data-share-go="mail">Email</button>' +
           '<button type="button" class="sv-share-copy" data-share-go="copy">Copy</button>';
@@ -5390,7 +5465,8 @@
           const ready = !!c && c.legs.length > 0;
           box.querySelectorAll("[data-share-fare]").forEach((b) => { const on2 = (b.dataset.shareFare === "with") === shareState.withFare; b.classList.toggle("on", on2); b.setAttribute("aria-pressed", on2 ? "true" : "false"); });
           box.querySelectorAll("[data-share-go]").forEach((b) => { b.disabled = !ready; });
-          document.body.style.paddingBottom = "170px";
+          fillShareContactFields();
+          document.body.style.paddingBottom = "220px";
         }
       }
     }
@@ -5404,6 +5480,20 @@
     hint.textContent = msg;
     setTimeout(() => { delete hint.dataset.flash; if (host.closest && host.matches("[data-share-panel]")) paintSharePanels(); else hint.innerHTML = prev; }, 2200);
   }
+  document.addEventListener("input", (e) => {
+    const phone = e.target.closest && e.target.closest("[data-share-phone]");
+    const email = e.target.closest && e.target.closest("[data-share-email]");
+    if (phone) {
+      shareState.phone = phone.value;
+      shareState.phoneTouched = true;
+      document.querySelectorAll("[data-share-phone]").forEach((el) => { if (el !== phone) el.value = shareState.phone; });
+    }
+    if (email) {
+      shareState.email = email.value;
+      shareState.emailTouched = true;
+      document.querySelectorAll("[data-share-email]").forEach((el) => { if (el !== email) el.value = shareState.email; });
+    }
+  });
   document.addEventListener("click", (e) => {
     const st = e.target.closest("[data-share-toggle]");
     if (st) {
@@ -5428,10 +5518,11 @@
     const text = shareItineraryText(shareState.withFare);
     if (!text) return;
     const kind = go.dataset.shareGo;
+    readShareContactFrom(go);
     if (kind === "wa") {
-      window.open("https://wa.me/?text=" + encodeURIComponent(text), "_blank", "noopener");
+      window.open(shareWhatsAppUrl(text), "_blank", "noopener");
     } else if (kind === "mail") {
-      window.location.href = "mailto:?subject=" + encodeURIComponent(shareSubject(shareState.withFare)) + "&body=" + encodeURIComponent(sharePlain(text));
+      window.location.href = shareMailtoUrl(text, shareState.withFare);
     } else if (kind === "copy") {
       const plain = sharePlain(text);
       const done = () => shareFlash(go, "Itinerary copied.");
@@ -5634,12 +5725,19 @@
     holder.id = "reprintHolder";
     $("boardPass").replaceWith(holder);
     state.reprintOrderId = orderId;
+    state.savedCustomerContact = {
+      email: res.customerEmail || (res.tickets && res.tickets.customerEmail) || (res.contact && res.contact.email) || "",
+      phone: res.customerPhone || (res.tickets && res.tickets.customerPhone) || (res.contact && res.contact.phone) || ""
+    };
+    shareState.phoneTouched = false;
+    shareState.emailTouched = false;
     await renderSavedTicketInto(holder, res.tickets, { admin: true, orderId: orderId, customerEmail: res.customerEmail || (res.tickets && res.tickets.customerEmail) || "" });
+    try { paintSharePanels(); } catch (e) {}
     $("confirmTitle").textContent = "Your e-ticket is ready";
     if ($("sarathiFarewell")) $("sarathiFarewell").hidden = true;
     $("releaseBtn").hidden = true;
   }
 
-  window.__svPreview = { applySavedTickets, state, splitGroup, charges, feeRule, renderPay, renderReview, renderPass, showStep, showLoading, hideLoading, paxTemplate };
+  window.__svPreview = { applySavedTickets, state, splitGroup, charges, feeRule, renderPay, renderReview, renderPass, showStep, showLoading, hideLoading, paxTemplate, shareItineraryText, shareWhatsAppUrl, shareMailtoUrl, shareWaDigits, knownShareContact, shareState };
   boot();
 })();
