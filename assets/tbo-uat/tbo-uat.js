@@ -3641,7 +3641,7 @@
     const bar = splitBar();
     bar.hidden = !on;
     document.body.style.paddingBottom = on ? (window.matchMedia("(max-width: 1019px)").matches ? "72px" : "96px") : "";
-    if (!on) return;
+    if (!on) { paintSplitTop({}); return; }
     const sp = state.splitPick || {};
     const leg = (x) => { const sg = iterSegs(x.Segments); const a = sg[0] || {}, z = sg[sg.length - 1] || {}; return esc(flightNos(x)) + " " + esc(hhmm(depT(a))) + " " + esc(airportCode(a.Origin)) + "→" + esc(airportCode(z.Destination)); };
     const txt = document.getElementById("splitReturnText");
@@ -3656,9 +3656,57 @@
       const gi = (state.viewGroups || []).findIndex((g) => g.some((f) => String(f.ResultIndex || "") === ri));
       x.card = gi >= 0 ? document.querySelector('#resultList .fcard[data-card="' + gi + '"]') : null;
     });
-    document.querySelectorAll("#resultList .fcard.split-chosen").forEach((c) => c.classList.remove("split-chosen"));
-    [sp.ob, sp.ib].forEach((x) => { if (x && x.card) { x.card.classList.add("split-chosen"); x.card.style.outline = "3px solid #1d6b3c"; } });
+    document.querySelectorAll("#resultList .fcard.split-chosen").forEach((c) => {
+      c.classList.remove("split-chosen"); c.removeAttribute("data-chosen"); c.style.outline = "";
+      const pb = c.querySelector("[data-pick]"); if (pb && pb.dataset.label) { pb.textContent = pb.dataset.label; pb.classList.remove("is-chosen"); }
+    });
+    [["ob", "Onward"], ["ib", "Return"]].forEach(([k, name]) => {
+      const x = sp[k]; if (!x || !x.card) return;
+      x.card.classList.add("split-chosen"); x.card.setAttribute("data-chosen", name + " selected");
+      const pb = x.card.querySelector("[data-pick]");
+      if (pb) { if (!pb.dataset.label) pb.dataset.label = pb.textContent; pb.textContent = "✓ Selected"; pb.classList.add("is-chosen"); }
+    });
+    paintSplitTop(sp);
     try { if (typeof paintSharePanels === "function") paintSharePanels(); } catch (e) {}
+  }
+  /* Return trip: a "Your trip" panel at the top of the results shows what is chosen for each way,
+     with Change to pick again and Continue once both are chosen. */
+  function paintSplitTop(sp) {
+    const list = $("resultList");
+    let top = document.getElementById("splitTop");
+    const on = isSplitResults() && !$("step-results").hidden;
+    if (!on) { if (top) top.hidden = true; return; }
+    if (!top) {
+      top = document.createElement("section");
+      top.id = "splitTop"; top.className = "split-top";
+      top.setAttribute("aria-label", "Your return trip");
+      list.insertAdjacentElement("beforebegin", top);
+      top.addEventListener("click", (e) => {
+        const ch = e.target.closest("[data-splitgo]");
+        if (ch) {
+          const heads = document.querySelectorAll("#resultList .leg-head");
+          const h = heads[ch.dataset.splitgo === "ib" ? 1 : 0];
+          if (h) { const y = h.getBoundingClientRect().top + scrollY - (top.getBoundingClientRect().height + 90); scrollTo({ top: Math.max(0, y), behavior: "smooth" }); }
+          return;
+        }
+        if (e.target.closest("[data-splitcontinue]")) { const go = document.getElementById("splitReturnGo"); if (go) go.click(); }
+      });
+    }
+    top.hidden = false;
+    const slot = (k, name) => {
+      const x = sp[k];
+      if (!x) return `<div class="st-slot is-empty" data-leg="${k}"><span class="st-k">${name}</span><button type="button" class="st-pick" data-splitgo="${k}">Choose your ${name.toLowerCase()} flight ↓</button></div>`;
+      const sg = iterSegs(x.r.Segments), a = sg[0] || {}, z = sg[sg.length - 1] || {};
+      const code = (a.Airline && a.Airline.AirlineCode) || "";
+      return `<div class="st-slot is-set" data-leg="${k}"><span class="st-k">✓ ${name}</span>` +
+        `<div class="st-main">${alogo(code, "sm")}<div class="st-txt"><b>${esc(hhmm(depT(a)))} ${esc(airportCode(a.Origin))} → ${esc(hhmm(arrT(z)))} ${esc(airportCode(z.Destination))}</b><small>${esc(flightNos(x.r))} · ${esc(resFareName(x.r) || "Fare")} · ${inr(resTotal(x.r))}</small></div></div>` +
+        `<button type="button" class="st-change" data-splitgo="${k}">Change</button></div>`;
+    };
+    const both = !!(sp.ob && sp.ib);
+    const total = both ? inr(Number(resTotal(sp.ob.r) || 0) + Number(resTotal(sp.ib.r) || 0)) : "";
+    top.innerHTML = `<div class="st-head"><span>Your return trip</span><small>${both ? "Both flights chosen" : sp.ob || sp.ib ? "1 of 2 chosen" : "Choose one flight each way"}</small></div>` +
+      `<div class="st-slots">${slot("ob", "Onward")}${slot("ib", "Return")}</div>` +
+      (both ? `<div class="st-go"><span>Total <b>${total}</b></span><button type="button" class="cta" data-splitcontinue>Continue with both flights</button></div>` : "");
   }
   function chooseSplitLeg(r, g, card) {
     state.splitPick = state.splitPick || {};
