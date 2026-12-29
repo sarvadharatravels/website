@@ -297,6 +297,7 @@
     syncStepBack(name);
     markStep(name);
     try { if (typeof paintSharePanels === "function") paintSharePanels(); } catch (e) {}
+    try { if (typeof paintCustomerSendPanel === "function") paintCustomerSendPanel(); } catch (e) {}
   }
   function shiftDate(date, delta) {
     const t = new Date(date + "T12:00:00"); t.setDate(t.getDate() + delta); return isoLocal(t);
@@ -2660,6 +2661,7 @@
       (state.deskSend ? '<p class="lead">' + esc(state.deskSend) + '</p>' : '') +
       '';
     $("releaseBtn").hidden = true;
+    try { paintCustomerSendPanel(); } catch (e) {}
     if (window.__svNotices) window.__svNotices.render(); // LOCAL PREVIEW: shows messages, sends nothing
   }
   function ticketItinerary(booking) {
@@ -2973,6 +2975,7 @@
     }
     syncAdminPrintButtons(printable);
     $("releaseBtn").hidden = true;
+    try { paintCustomerSendPanel(); } catch (e) {}
   }
 
   function deskActive() { try { return !!(window.SVDesk && window.SVDesk.isActive && window.SVDesk.isActive()); } catch (e) { return false; } }
@@ -4313,6 +4316,7 @@
       if (res.dry_run) { $("payStatus").textContent = res.message || "Dry run completed."; return; }
       state.paidAmount = res.paid;
       state.paidOrderId = res.order_id || state.paidOrderId || "";
+      state.sendToken = res.sendToken || state.sendToken || "";
       state.payMethod = "wallet";
       if (res.group && !res.nothingBooked) {
         state.group = res;
@@ -4475,6 +4479,8 @@
     try {
       const res = await api("/ticket", payload);
       state.paidAmount = res.paid;
+      state.paidOrderId = res.order_id || state.paidOrderId || (state.payment && state.payment.orderId) || "";
+      state.sendToken = res.sendToken || state.sendToken || "";
       hideLoading();
       if (res.priceChanged) {
         $("reviewErr").textContent = res.error;
@@ -5271,12 +5277,12 @@
     if (phoneEl) shareState.phone = phoneEl.value;
     if (emailEl) shareState.email = emailEl.value;
   }
-  function shareWhatsAppUrl(text) {
-    const digits = shareWaDigits(shareState.phone);
+  function shareWhatsAppUrl(text, phone) {
+    const digits = shareWaDigits(phone != null ? phone : shareState.phone);
     return digits ? ("https://wa.me/" + digits + "?text=" + encodeURIComponent(text)) : ("https://wa.me/?text=" + encodeURIComponent(text));
   }
-  function shareMailtoUrl(text, withFare) {
-    const to = shareCustomerEmail(shareState.email);
+  function shareMailtoUrl(text, withFare, email) {
+    const to = shareCustomerEmail(email != null ? email : shareState.email);
     return "mailto:" + (to || "") + "?subject=" + encodeURIComponent(shareSubject(withFare)) + "&body=" + encodeURIComponent(sharePlain(text));
   }
   function shareSegs(o) {
@@ -5545,6 +5551,116 @@
   });
   window.addEventListener("sv-desk-ready", () => setTimeout(paintSharePanels, 0));
 
+  /* ---------- Customer confirmation: send this booking on WhatsApp or by email ---------- */
+  const customerSendState = { phone: "+91", email: "", phoneTouched: false, emailTouched: false, busy: false };
+  function customerSendReady() {
+    if (window.SV_TICKET_REPRINT_PAGE || document.body.classList.contains("sv-reprint-view")) return false;
+    if (deskActive()) return false;
+    const step = (document.querySelector(".step:not([hidden])") || {}).dataset?.step || "";
+    if (step !== "confirm") return false;
+    if (state.group) return !!(state.group.ok || (state.group.pnrs || []).length);
+    return !!(state.pnr || (state.booking && (state.booking.PNR || (state.booking.FlightItinerary && state.booking.FlightItinerary.PNR))));
+  }
+  function customerItineraryText() {
+    const shared = shareItineraryText(true);
+    if (shared) return shared;
+    const s = state.search || {};
+    const g = state.group || {};
+    const paid = Number(state.paidAmount);
+    const lines = ["*Flight Booking Itinerary – Sarvadhara Travels*"];
+    const route = [s.origin, s.dest].filter(Boolean).join(" → ");
+    if (route) lines.push(route);
+    (g.pnrs || []).forEach((p) => { if (p) lines.push("PNR: " + p); });
+    if (Number.isFinite(paid) && paid > 0) lines.push("*Total paid: " + inr(paid) + "*");
+    lines.push("");
+    lines.push("For booking or any help, please contact us:");
+    lines.push("Sarvadhara Travels");
+    lines.push("+91 99402 99543");
+    lines.push("info@sarvadharatravels.in");
+    return lines.join("\n");
+  }
+  function fillCustomerSendFields() {
+    const known = knownShareContact();
+    if (!customerSendState.phoneTouched) customerSendState.phone = known.phone || customerSendState.phone || "+91";
+    if (!customerSendState.emailTouched) customerSendState.email = known.email || customerSendState.email || "";
+    const phone = $("custSendPhone"), email = $("custSendEmail");
+    if (phone && document.activeElement !== phone) phone.value = customerSendState.phone || "+91";
+    if (email && document.activeElement !== email) email.value = customerSendState.email || "";
+  }
+  function customerSendHint(msg) {
+    const hint = $("custSendHint");
+    if (hint) hint.textContent = msg || "";
+  }
+  function ensureCustomerSendPanel() {
+    const host = $("boardPass");
+    if (!host || $("customerSendPanel")) return;
+    host.insertAdjacentHTML("afterend",
+      '<section class="sv-share sv-cust-send no-print" id="customerSendPanel" hidden aria-label="Send your e-ticket">' +
+      '<div class="sv-share-title"><b>Send your e-ticket</b><small>This booking</small></div>' +
+      '<div class="sv-share-to">' +
+      '<label>Mobile number <small>with country code</small><input type="tel" id="custSendPhone" inputmode="tel" autocomplete="tel" placeholder="+91 98765 43210" value="+91" /></label>' +
+      '<label>Email<input type="email" id="custSendEmail" autocomplete="email" placeholder="your email" /></label>' +
+      '</div>' +
+      '<div class="sv-share-actions">' +
+      '<button type="button" class="sv-share-wa" id="custSendWa">Send on WhatsApp</button>' +
+      '<button type="button" class="sv-share-mail" id="custSendMail">Send by email</button>' +
+      '</div>' +
+      '<p class="sv-share-hint" id="custSendHint" aria-live="polite"></p>' +
+      '</section>');
+    $("custSendPhone")?.addEventListener("input", () => { customerSendState.phone = $("custSendPhone").value; customerSendState.phoneTouched = true; });
+    $("custSendEmail")?.addEventListener("input", () => { customerSendState.email = $("custSendEmail").value; customerSendState.emailTouched = true; });
+    $("custSendWa")?.addEventListener("click", () => {
+      fillCustomerSendFields();
+      const phone = ($("custSendPhone") && $("custSendPhone").value) || customerSendState.phone;
+      if (!shareWaDigits(phone)) { customerSendHint("Please enter a valid mobile number with country code."); return; }
+      const text = customerItineraryText();
+      if (!text) { customerSendHint("The itinerary is not ready to send yet."); return; }
+      window.open(shareWhatsAppUrl(text, phone), "_blank", "noopener");
+      customerSendHint("WhatsApp will open with this booking itinerary.");
+    });
+    $("custSendMail")?.addEventListener("click", async () => {
+      if (customerSendState.busy) return;
+      fillCustomerSendFields();
+      const to = shareCustomerEmail(($("custSendEmail") && $("custSendEmail").value) || customerSendState.email);
+      if (!to) { customerSendHint("Please enter a valid email address."); return; }
+      const text = customerItineraryText();
+      const fallback = () => { window.location.href = shareMailtoUrl(text, true, to); };
+      const orderId = state.paidOrderId || (state.payment && state.payment.orderId) || "";
+      const sendToken = state.sendToken || "";
+      if (!orderId || !sendToken) {
+        customerSendHint("Direct email is available right after this booking is confirmed. You can still send it from your email app.");
+        fallback();
+        return;
+      }
+      customerSendState.busy = true;
+      customerSendHint("Sending your e-ticket…");
+      try {
+        const idem = (crypto.randomUUID && crypto.randomUUID()) || ("send-" + Date.now());
+        const res = await api("/ticket-send/email", { order_id: orderId, sendToken, to, idempotencyKey: idem });
+        if (res.ok) customerSendHint("E-ticket emailed to " + (res.to || to) + ".");
+        else {
+          customerSendHint((res.error || "The e-ticket could not be emailed just now.") + (res.fallback === "mailto" || res.notConfigured ? " Opening your email app instead." : ""));
+          if (res.fallback === "mailto" || res.notConfigured) fallback();
+        }
+      } catch (e) {
+        customerSendHint("The e-ticket could not be emailed just now. Opening your email app instead.");
+        fallback();
+      } finally {
+        customerSendState.busy = false;
+      }
+    });
+  }
+  function paintCustomerSendPanel() {
+    ensureCustomerSendPanel();
+    const panel = $("customerSendPanel");
+    if (!panel) return;
+    const on = customerSendReady();
+    panel.hidden = !on;
+    if (!on) return;
+    fillCustomerSendFields();
+    if (!$("custSendHint").dataset.keep) customerSendHint("WhatsApp opens on this phone. Email is sent from Sarvadhara Travels.");
+  }
+
 
   /* ---------- Saved e-ticket reprint (Manage booking, Admin Booking History, offline) ---------- */
   function quoteFromSavedLeg(leg, cabin) {
@@ -5738,6 +5854,6 @@
     $("releaseBtn").hidden = true;
   }
 
-  window.__svPreview = { applySavedTickets, state, splitGroup, charges, feeRule, renderPay, renderReview, renderPass, showStep, showLoading, hideLoading, paxTemplate, shareItineraryText, shareWhatsAppUrl, shareMailtoUrl, shareWaDigits, knownShareContact, shareState };
+  window.__svPreview = { applySavedTickets, state, splitGroup, charges, feeRule, renderPay, renderReview, renderPass, showStep, showLoading, hideLoading, paxTemplate, shareItineraryText, shareWhatsAppUrl, shareMailtoUrl, shareWaDigits, knownShareContact, shareState, customerItineraryText, customerSendState, paintCustomerSendPanel };
   boot();
 })();

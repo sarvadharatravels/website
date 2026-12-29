@@ -1036,7 +1036,8 @@ body.airport-lounge #step-results .fcard .fr-corp{grid-column:2/-1;justify-self:
   .sv-share-actions .sv-share-copy{grid-column:1 / -1}
   .sv-share-split{gap:6px}
 }
-@media print{.sv-share,.sv-share-split,.sv-sort{display:none!important}}
+.sv-cust-send{margin-top:16px}
+@media print{.sv-share,.sv-share-split,.sv-cust-send,.sv-sort{display:none!important}}
 
 .sv-share,.sv-sort{scroll-margin-top:150px;scroll-margin-bottom:200px}
 
