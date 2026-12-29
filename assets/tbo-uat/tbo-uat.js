@@ -1288,6 +1288,7 @@
     state.selIdx = groups.map(() => null);
     state.viewList = groups.map((g) => g[0]);
     $("resultList").innerHTML = groups.map((g, i) => renderCard(g[0], i, i, { fares: g, sel: null })).join("");
+    try { paintOneTop(); } catch (e) {}
   }
 
   // "More fares": side-by-side comparison of every fare type for one flight.
@@ -3304,7 +3305,7 @@
     state.searchStatus = "loading";
     state.results = []; state.lists = {combined: [], ob: [], ib: []}; state.viewList = []; state.viewGroups = [];
     state.chosen = null; state.quote = null; state.pax = []; state.group = null; state.payment = null; state.payRef = null;
-    state.splitPick = {}; state.returnChosen = null; state.returnQuote = null; state.returnFareRules = null;
+    state.splitPick = {}; state.onePick = null; state.returnChosen = null; state.returnQuote = null; state.returnFareRules = null;
     state.payQuote = null; state.paidAmount = null; state.booking = null; state.pnr = null; state.bookingId = null; state.ticketed = undefined; state.ssrLoaded = false; state.ssrSel = []; state.ssrModel = null; state.ssrPicks = { meals: [], bags: [], seats: [] }; state.extras = 0; state.hold = null; clearFareCaches();
     state.searchAt = null; state.returnNote = ""; state.calMap = {}; state.calError = false;
     $("resultsErr").textContent = "";
@@ -3641,7 +3642,7 @@
     const bar = splitBar();
     bar.hidden = !on;
     document.body.style.paddingBottom = on ? (window.matchMedia("(max-width: 1019px)").matches ? "72px" : "96px") : "";
-    if (!on) { paintSplitTop({}); return; }
+    if (!on) { paintSplitTop({}); paintOneTop(); return; }
     const sp = state.splitPick || {};
     const leg = (x) => { const sg = iterSegs(x.Segments); const a = sg[0] || {}, z = sg[sg.length - 1] || {}; return esc(flightNos(x)) + " " + esc(hhmm(depT(a))) + " " + esc(airportCode(a.Origin)) + "→" + esc(airportCode(z.Destination)); };
     const txt = document.getElementById("splitReturnText");
@@ -3666,8 +3667,70 @@
       const pb = x.card.querySelector("[data-pick]");
       if (pb) { if (!pb.dataset.label) pb.dataset.label = pb.textContent; pb.textContent = "✓ Selected"; pb.classList.add("is-chosen"); }
     });
+    [sp.ob, sp.ib].forEach((x) => { if (x && x.card) markFareRow(x.card, x.r); });
     paintSplitTop(sp);
     try { if (typeof paintSharePanels === "function") paintSharePanels(); } catch (e) {}
+  }
+  // Tick the fare row of result r on a card (used again after a re-sort makes new cards).
+  function markFareRow(card, r) {
+    const gi = Number(card.dataset.card), g = (state.viewGroups || [])[gi] || [];
+    const k = g.findIndex((f) => String(f.ResultIndex) === String(r.ResultIndex));
+    if (k < 0) return;
+    state.selIdx[gi] = k;
+    card.querySelectorAll(".frow").forEach((x, n) => { x.classList.toggle("on", n === k); const i = x.querySelector("input"); if (i) i.checked = n === k; });
+    const fr = card.querySelector(".frows"); if (fr) fr.classList.remove("need-choice", "nudge");
+    const pb = card.querySelector(".price-amt b"); if (pb) pb.textContent = inr(resTotal(g[k]));
+  }
+  /* One way (and one-ticket return): the fare tapped shows as "Your flight" at the top of the results,
+     with Change and Continue, and the card itself is marked as selected. */
+  function paintOneTop() {
+    const list = $("resultList");
+    let top = document.getElementById("oneTop");
+    const x = state.onePick;
+    document.querySelectorAll("#resultList .fcard.one-chosen").forEach((c) => {
+      c.classList.remove("one-chosen", "split-chosen"); c.removeAttribute("data-chosen");
+      const pb = c.querySelector("[data-pick]"); if (pb && pb.dataset.label) { pb.textContent = pb.dataset.label; pb.classList.remove("is-chosen"); }
+    });
+    const on = !!x && !isSplitResults() && !$("step-results").hidden;
+    let card = null;
+    if (on) {
+      const ri = String(x.r.ResultIndex || "");
+      const gi = (state.viewGroups || []).findIndex((g) => g.some((f) => String(f.ResultIndex || "") === ri));
+      card = gi >= 0 ? document.querySelector('#resultList .fcard[data-card="' + gi + '"]') : null;
+    }
+    if (!on || !card) { if (top) top.hidden = true; return; }
+    markFareRow(card, x.r);
+    card.classList.add("one-chosen", "split-chosen"); card.setAttribute("data-chosen", "Selected");
+    const pb = card.querySelector("[data-pick]");
+    if (pb) { if (!pb.dataset.label) pb.dataset.label = pb.textContent; pb.textContent = "✓ Selected · Continue"; pb.classList.add("is-chosen"); }
+    if (!top) {
+      top = document.createElement("section");
+      top.id = "oneTop"; top.className = "split-top one-top";
+      top.setAttribute("aria-label", "Your selected flight");
+      top.setAttribute("aria-live", "polite");
+      top.addEventListener("click", (e) => {
+        const y = state.onePick; if (!y) return;
+        if (e.target.closest("[data-onechange]")) {
+          const ri = String(y.r.ResultIndex || "");
+          const gi = (state.viewGroups || []).findIndex((g) => g.some((f) => String(f.ResultIndex || "") === ri));
+          const c = gi >= 0 ? document.querySelector('#resultList .fcard[data-card="' + gi + '"]') : null;
+          const first = document.querySelector("#resultList .fcard");
+          const h = c || first;
+          if (h) { const t = h.getBoundingClientRect().top + scrollY - (top.getBoundingClientRect().height + 90); scrollTo({ top: Math.max(0, t), behavior: "smooth" }); }
+          return;
+        }
+        if (e.target.closest("[data-onecontinue]")) pickFlight(y.r, y.g);
+      });
+    }
+    if (top.nextElementSibling !== list) list.insertAdjacentElement("beforebegin", top);
+    top.hidden = false;
+    const r = x.r, sg = iterSegs(r.Segments), a = sg[0] || {}, z = sg[sg.length - 1] || {};
+    const code = (a.Airline && a.Airline.AirlineCode) || airlineOf(r) || "";
+    top.innerHTML = `<div class="st-head"><span>Your flight</span><small>Fare selected</small></div>` +
+      `<div class="st-slots one"><div class="st-slot is-set"><span class="st-k">✓ Selected</span>` +
+      `<div class="st-main">${alogo(code, "sm")}<div class="st-txt"><b>${esc(hhmm(depT(a)))} ${esc(airportCode(a.Origin))} → ${esc(hhmm(arrT(z)))} ${esc(airportCode(z.Destination))}</b><small>${esc(flightNos(r))} · ${esc(resFareName(r) || "Fare")}</small></div></div>` +
+      `<button type="button" class="st-change" data-onechange>Change</button></div></div>` +
+      `<div class="st-go"><span>Total <b>${inr(resTotal(r))}</b></span><button type="button" class="cta" data-onecontinue>Continue with this fare</button></div>`;
   }
   /* Return trip: a "Your trip" panel at the top of the results shows what is chosen for each way,
      with Change to pick again and Continue once both are chosen. */
@@ -4850,6 +4913,9 @@
       if (fr) fr.classList.remove("need-choice", "nudge");
       const msg = card.querySelector(".fare-need-msg");
       if (msg) msg.hidden = true;
+      // Tapping a fare row selects it straight away: shown on the card and in the panel at the top.
+      if (isSplitResults()) chooseSplitLeg(f, state.viewGroups[gi], card);
+      else { state.onePick = { r: f, g: state.viewGroups[gi] }; paintOneTop(); }
     });
     $("fmClose").addEventListener("click", closeFareModal);
     $("fareModal").addEventListener("click", (e) => { if (e.target === $("fareModal")) closeFareModal(); });
