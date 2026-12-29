@@ -148,3 +148,11 @@ body.sf-open{overflow:hidden}
 /* with the top panel doing the job, the bottom bar keeps only the button on phones */
 @media(max-width:760px){#splitReturnText{display:none}#splitReturnBar .cta{width:100%}}
 @media(max-width:520px){.split-top{padding:10px 10px 8px}.st-head{margin-bottom:6px}.st-slots{gap:6px}.st-slot{padding:8px 10px;gap:4px 8px}.st-slot.is-empty{justify-content:space-between}.st-slot.is-empty .st-k{flex-basis:auto}.st-pick{padding:7px 11px}.st-go{margin-top:8px;padding-top:8px}}
+/* Fare tapped = selected: a clear tick on the row, and "Your flight" at the top (one way too) */
+.st-slots.one{grid-template-columns:1fr}
+.one-top .st-slot{flex-direction:row;align-items:center;flex-wrap:wrap;gap:6px 12px}
+.one-top .st-slot .st-k{flex-basis:100%}
+.one-top .st-main{flex:1;min-width:0}
+#resultList .fcard .frow.on{border-color:#1d6b4a!important;background:#eef8f2!important;box-shadow:inset 0 0 0 1.5px #1d6b4a}
+#resultList .fcard .frow input[type=radio]{accent-color:#1d6b4a}
+#resultList .fcard .frow.on .fr-tag::before{content:"✓ ";color:#1d6b4a;font-weight:800}
