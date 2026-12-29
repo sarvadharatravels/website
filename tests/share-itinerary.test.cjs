@@ -21,7 +21,7 @@ const ctx = {
   console, Intl, URL, Date,
   window: { matchMedia: () => ({ matches: false }), addEventListener() {} },
   document: {
-    querySelector: () => ({ dataset: { step: "results" } }),
+    querySelector: (sel) => (String(sel).includes("step") ? { dataset: { step: "results" } } : null),
     querySelectorAll: () => [],
     getElementById: node,
     addEventListener: (type, fn) => listeners.push([type, fn]),
@@ -74,11 +74,12 @@ test("Without fare itinerary contains no fare amounts; public contact stays the 
   L.shareState.oneWay = flight;
   const withFare = L.shareItineraryText(true);
   const noFare = L.shareItineraryText(false);
-  assert.match(withFare, /Fare:/);
   assert.match(withFare, /Total fare:/);
-  assert.doesNotMatch(noFare, /Fare:/);
+  assert.match(withFare, /₹/);
   assert.doesNotMatch(noFare, /Total fare/);
+  assert.doesNotMatch(noFare, /Fare:/);
   assert.doesNotMatch(noFare, /₹/);
+  assert.doesNotMatch(noFare, /Fare is subject to availability/);
   assert.match(noFare, /\+91 99402 99543/);
   assert.match(noFare, /info@sarvadharatravels\.in/);
   assert.doesNotMatch(noFare, /Grok/i);
