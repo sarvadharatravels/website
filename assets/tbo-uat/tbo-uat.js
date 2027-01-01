@@ -934,10 +934,11 @@
       const local = localAirlineLogo(c);
       return `<span class="alogo ${cls || ""}${local ? " has-local" : ""}"><b>${esc(c.slice(0, 2))}</b><img class="ticket-logo" loading="eager" width="36" height="36" src="${local || logo(c)}" alt="${alt}" onerror="this.remove()" /></span>`;
     }
-    // our own saved logo first (always loads), then the public logo, then the two letters
+    // On screen: the airline's square emblem (crisp at small sizes, same shape for every airline), then our saved
+    // wordmark if the emblem cannot load, then the two letters. Tickets keep the saved wordmark (above) for printing.
     const local = localAirlineLogo(c);
     const web = logo(c);
-    return `<span class="alogo ${cls || ""}${local ? " has-local" : ""}"><b>${esc(c.slice(0, 2))}</b><img loading="lazy" decoding="async" src="${local || web}" alt="" data-web="${local ? web : ""}" onerror="if(this.dataset.web){this.src=this.dataset.web;this.dataset.web='';}else{this.remove();}" /></span>`;
+    return `<span class="alogo ${cls || ""}"><b>${esc(c.slice(0, 2))}</b><img loading="lazy" decoding="async" src="${web}" alt="" data-web="${local}" onerror="if(this.dataset.web){this.src=this.dataset.web;this.dataset.web='';}else{this.remove();}" /></span>`;
   }
   function flightNos(r) { return iterSegs(r.Segments).map((s) => ((s.Airline && s.Airline.AirlineCode) || "") + " " + ((s.Airline && s.Airline.FlightNumber) || "")).join(" · "); }
   function flightKey(r) {

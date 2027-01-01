@@ -1492,3 +1492,6 @@ body:has(#cartBar:not([hidden])) main{padding-bottom:calc(96px + env(safe-area-i
 .et-airterms .et-al small{font-weight:600;color:#6b5a4d}
 .et-airterms .et-al p{margin:2px 0 0;font-size:12.5px;line-height:1.45}
 .et-airterms .et-info li{font-size:12.5px}
+/* E-ticket: the airline wordmark at a readable size */
+.issued-ticket.et .alogo.et-logo.has-local{max-width:132px;height:34px}
+.issued-ticket.et .alogo.et-logo.has-local img{height:30px;max-width:128px}
