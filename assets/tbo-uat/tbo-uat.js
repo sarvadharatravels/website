@@ -221,7 +221,7 @@
     Object.assign(state, d.st);
     const f = d.form || {};
     const set = (sel, v) => { const el = document.querySelector(sel); if (el && v != null && v !== "") { if (el.type === "checkbox") el.checked = v === "on"; else el.value = v; } };
-    if (f.journeyType) { const r = document.querySelector('[name="journeyType"][value="' + f.journeyType + '"]'); if (r) { r.checked = true; } }
+    if (f.journeyType) { const r = document.querySelector('[name="journeyType"][value="' + (String(f.journeyType) === "5" ? "2" : f.journeyType) + '"]'); if (r) { r.checked = true; } }
     syncTripType();
     set("#originInput", f.origin); set("#destInput", f.dest); const _t = todayIstIso(); set("#departInput", f.depart && f.depart >= _t ? f.depart : _t); set("#returnInput", f.returnDate && f.returnDate >= (f.depart && f.depart >= _t ? f.depart : _t) ? f.returnDate : f.returnDate); syncReturnMin();
     set("#fareTypeSel", f.fareType); set('[name="cabin"]', f.cabin); set('[name="direct"]', f.direct);
@@ -524,7 +524,19 @@
   }
 
   function tripType() {
-    return Number(document.querySelector('[name="journeyType"]:checked')?.value || 2);
+    const v = Number(document.querySelector('[name="journeyType"]:checked')?.value || 2);
+    // One "Return" choice: within India it is searched as a Special return (one ticket, one PNR, same airline both ways);
+    // abroad the return fare is already one ticket for both flights.
+    if (v === 2 || v === 5) return indiaRoute() ? 5 : 2;
+    return v;
+  }
+  function indiaRoute() {
+    try {
+      const o = codeOf($("originInput").value), d = codeOf($("destInput").value);
+      const ind = new Set(airportIndex().filter((a) => a.country === "India").map((a) => a.code));
+      if (!ind.size) AIRPORTS.slice(0, 32).forEach((a) => ind.add(a[0]));
+      return !!(o && d && ind.has(o) && ind.has(d));
+    } catch (e) { return false; }
   }
 
   /* ---------- multi-city: flight 1 uses the main From / To / Depart; flights 2 to 5 are extra rows ---------- */
@@ -1275,7 +1287,7 @@
       };
       const retWhen = s.ret || (state.lastSearchPayload && state.lastSearchPayload.returnDate) || "";
       $("resultList").innerHTML = block("Onward · " + (s.origin || "") + " → " + (s.dest || ""), obGroups)
-        + block("Return · " + (s.dest || "") + " → " + (s.origin || "") + (retWhen ? " · " + retWhen : "") + " · second ticket", ibGroups);
+        + block("Return · " + (s.dest || "") + " → " + (s.origin || "") + (retWhen ? " · " + retWhen : "") + (Number(s.journeyType) === 5 ? " · same ticket, same airline" : " · second ticket"), ibGroups);
       return;
     }
     let list = lists.combined && lists.combined.length ? lists.combined : state.results;
@@ -3076,7 +3088,7 @@
   /* ---------- Sarathi ---------- */
   const SX = {
     login: `${greeting()}. I am Sarathi. Welcome to Sarvadhara Travels.`,
-    search: `${greeting()}. Choose one way, return, or special return. The take-off mark is From and the landing mark is To. Pick both from the list, so you see the airport code, city and country, then set the dates. Open me if you want the next step.`,
+    search: `${greeting()}. Choose one way, return or multi-city. The take-off mark is From and the landing mark is To. Pick both from the list, so you see the airport code, city and country, then set the dates. Open me if you want the next step.`,
     results: "These are the fares for your search. Open More fares for the cabin bag, the check-in bag, every cancellation and date-change window TBO sent, and whether a meal or a seat is included. If your airline is missing, choose All airlines. Back to search keeps your cities and dates.",
     quote: "I have re-priced this fare with the airline. Read the baggage, the cancellation fee and the meal line before you continue. If the price changed, the note on this page says so.",
     ssr: "This step is only for extras the airline is selling on this fare. A meal or a seat appears here with its price when the airline offers it. Skip anything you do not need.",
@@ -3247,7 +3259,9 @@
     const next = state.lists;
     state.results = next.combined.length ? next.combined : [...next.ob, ...next.ib];
     state.returnNote = next.ob.length && next.ib.length
-      ? "Onward and return are two separate tickets. Choose one onward flight and one return flight, then press Continue. Both tickets are booked together."
+      ? (Number((state.search || {}).journeyType) === 5
+        ? "One ticket for both flights. Choose an onward and a return flight on the same airline, then press Continue."
+        : (state.srFallback ? "No one-ticket return fares on these dates, so onward and return are two separate tickets. " : "Onward and return are two separate tickets. ") + "Choose one onward flight and one return flight, then press Continue. Both tickets are booked together.")
       : "";
   }
 
@@ -3318,8 +3332,17 @@
       // Fetch the seven-day calendar first, then obtain the booking search/TraceId. Never use calendar rows as bookable flight results.
       await loadCalendarBase(payload);
       let res = await availabilityRequest("/search", payload, 45000);
-      const usedPayload = payload;
-      state.returnNote = "";
+      let usedPayload = payload;
+      state.returnNote = ""; state.srFallback = false;
+      // No special return fares on this route/date: show the regular return fares instead (two tickets).
+      if (Number(payload.journeyType) === 5 && !(res && res.ok && validSearchResults(res.results) && [].concat(...(res.results || []).map((x) => Array.isArray(x) ? x : [x])).length)) {
+        const p2 = Object.assign({}, payload, { journeyType: 2 });
+        const res2 = await availabilityRequest("/search", p2, 45000);
+        if (res2 && res2.ok && validSearchResults(res2.results)) {
+          res = res2; usedPayload = p2; Object.assign(payload, { journeyType: 2 });
+          state.srFallback = true;
+        }
+      }
       // Multi-city must come back as one ticket for all flights; if the airlines price each flight separately, say so.
       if (res && res.ok && Number(payload.journeyType) === 3 && Array.isArray(res.results) && res.results.length >= 2 && Array.isArray(res.results[0]) && Array.isArray(res.results[1])) {
         hideLoading();
@@ -3671,8 +3694,28 @@
       if (pb) { if (!pb.dataset.label) pb.dataset.label = pb.textContent; pb.textContent = "✓ Selected"; pb.classList.add("is-chosen"); }
     });
     [sp.ob, sp.ib].forEach((x) => { if (x && x.card) markFareRow(x.card, x.r); });
+    sameAirlineOnly(sp);
     paintSplitTop(sp);
     try { if (typeof paintSharePanels === "function") paintSharePanels(); } catch (e) {}
+  }
+  // Special return: one fare for both flights, so both must be on the same airline. Once a flight is chosen,
+  // the other list shows only that airline's flights.
+  function sameAirlineOnly(sp) {
+    const special = Number((state.search || {}).journeyType) === 5;
+    const code = (x) => String(x && (airlineOf(x.r) || "") || "").toUpperCase();
+    const want = { ob: special && sp.ib ? code(sp.ib) : "", ib: special && sp.ob ? code(sp.ob) : "" };
+    document.querySelectorAll("#resultList .fcard[data-card]").forEach((c) => {
+      const g = (state.viewGroups || [])[Number(c.dataset.card)]; if (!g) return;
+      const leg = legOfResult(g[0]); const w = want[leg];
+      c.hidden = !!(w && String(airlineOf(g[0]) || "").toUpperCase() !== w);
+    });
+    document.querySelectorAll("#resultList .leg-head").forEach((h, i) => {
+      let n = h.nextElementSibling && h.nextElementSibling.classList.contains("sa-note") ? h.nextElementSibling : null;
+      const w = want[i === 0 ? "ob" : "ib"];
+      if (!w) { if (n) n.remove(); return; }
+      if (!n) { n = document.createElement("p"); n.className = "sa-note"; h.insertAdjacentElement("afterend", n); }
+      n.textContent = "Showing " + w + " flights only: a one-ticket return needs the same airline both ways. Change the other flight to see other airlines.";
+    });
   }
   // Tick the fare row of result r on a card (used again after a re-sort makes new cards).
   function markFareRow(card, r) {
