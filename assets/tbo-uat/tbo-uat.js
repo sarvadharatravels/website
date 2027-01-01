@@ -1286,6 +1286,7 @@
         return html;
       };
       const retWhen = s.ret || (state.lastSearchPayload && state.lastSearchPayload.returnDate) || "";
+      setTimeout(() => { try { paintAltReturn(); } catch (e) {} }, 0);
       $("resultList").innerHTML = block("Onward · " + (s.origin || "") + " → " + (s.dest || ""), obGroups)
         + block("Return · " + (s.dest || "") + " → " + (s.origin || "") + (retWhen ? " · " + retWhen : "") + (Number(s.journeyType) === 5 ? " · same ticket, same airline" : " · second ticket"), ibGroups);
       return;
@@ -1302,6 +1303,7 @@
     state.viewList = groups.map((g) => g[0]);
     $("resultList").innerHTML = groups.map((g, i) => renderCard(g[0], i, i, { fares: g, sel: null })).join("");
     try { paintOneTop(); } catch (e) {}
+    try { paintAltReturn(); } catch (e) {}
   }
 
   // "More fares": side-by-side comparison of every fare type for one flight.
@@ -3287,6 +3289,8 @@
     };
     const airlinePick = String(fd.get("source") || "").toUpperCase();
     state.airlinePick = airlinePick;
+    if (altTwoSubmit && payload.journeyType === 5) payload.journeyType = 2;
+    const altAsked = altTwoSubmit; altTwoSubmit = false;
     if (payload.journeyType === 3) {
       payload.legs = readLegs();
       const le = legsError(payload.legs);
@@ -3331,6 +3335,13 @@
     try {
       // Fetch the seven-day calendar first, then obtain the booking search/TraceId. Never use calendar rows as bookable flight results.
       await loadCalendarBase(payload);
+      // Within India, price two separate tickets first (quietly), then search the one-ticket Special return.
+      // The last search is the one that can be booked, so the one-ticket search always runs second.
+      state.altTwo = null; state.altOne = null;
+      let twoRes = null;
+      if (Number(payload.journeyType) === 5) {
+        try { twoRes = await availabilityRequest("/search", Object.assign({}, payload, { journeyType: 2 }), 45000); } catch (e) { twoRes = null; }
+      }
       let res = await availabilityRequest("/search", payload, 45000);
       let usedPayload = payload;
       state.returnNote = ""; state.srFallback = false;
@@ -3362,6 +3373,13 @@
       state.pax = [];
       state.group = null; state.payRef = null;
       state.lists = combinedOrSeparate(res.results);
+      try {
+        if (twoRes && twoRes.ok && validSearchResults(twoRes.results) && Number(usedPayload.journeyType) === 5) {
+          const two = cheapestTwo(combinedOrSeparate(twoRes.results)), one = cheapestOne(state.lists);
+          if (two && one && two.total < one.total) state.altTwo = { total: two.total, one: one.total, save: one.total - two.total };
+        }
+        if (altAsked) state.altOne = true;
+      } catch (e) {}
       const rawList = state.lists.combined.length ? state.lists.combined : [...(state.lists.ob || []), ...(state.lists.ib || [])];
       const allCount = rawList.length;
       narrowLists();
@@ -3697,6 +3715,47 @@
     sameAirlineOnly(sp);
     paintSplitTop(sp);
     try { if (typeof paintSharePanels === "function") paintSharePanels(); } catch (e) {}
+  }
+  let altTwoSubmit = false;
+  // Cheapest onward + return as two separate tickets (any airline each way).
+  function cheapestTwo(L) {
+    if (!L || !(L.ob && L.ob.length && L.ib && L.ib.length)) return null;
+    const m = (a) => Math.min(...a.map((r) => resTotal(r)).filter((x) => x > 0));
+    const t = m(L.ob) + m(L.ib);
+    return Number.isFinite(t) ? { total: t } : null;
+  }
+  // Cheapest one-ticket (Special return) pair: same airline both ways.
+  function cheapestOne(L) {
+    if (!L) return null;
+    if (L.combined && L.combined.length) { const t = Math.min(...L.combined.map((r) => resTotal(r))); return Number.isFinite(t) ? { total: t } : null; }
+    const best = {};
+    const low = (list, k) => (list || []).forEach((r) => { const a = String(airlineOf(r) || "").toUpperCase(), v = resTotal(r); best[a] = best[a] || {}; if (!(best[a][k] <= v)) best[a][k] = v; });
+    low(L.ob, "ob"); low(L.ib, "ib");
+    const t = Math.min(...Object.values(best).filter((b) => b.ob && b.ib).map((b) => b.ob + b.ib));
+    return Number.isFinite(t) ? { total: t } : null;
+  }
+  // The choice between one ticket and two cheaper tickets, above the results.
+  function paintAltReturn() {
+    const list = $("resultList");
+    let box = document.getElementById("altReturn");
+    const s = state.search || {};
+    const showTwo = !!state.altTwo && Number(s.journeyType) === 5;
+    const showOne = !!state.altOne && Number(s.journeyType) === 2;
+    if (!showTwo && !showOne) { if (box) box.hidden = true; return; }
+    if (!box) {
+      box = document.createElement("section");
+      box.id = "altReturn"; box.className = "alt-return";
+      box.addEventListener("click", (e) => {
+        const b = e.target.closest("[data-altgo]"); if (!b) return;
+        altTwoSubmit = b.dataset.altgo === "two";
+        $("searchForm").requestSubmit();
+      });
+    }
+    if (box.nextElementSibling !== list) list.insertAdjacentElement("beforebegin", box);
+    box.hidden = false;
+    box.innerHTML = showTwo
+      ? `<div><b>Save ${inr(state.altTwo.save)} with two separate tickets</b><small>One ticket for both flights from ${inr(state.altTwo.one)} · two tickets (onward and return booked separately, any airline) from ${inr(state.altTwo.total)}</small></div><button type="button" class="cta" data-altgo="two">See two-ticket fares</button>`
+      : `<div><b>Showing two separate tickets</b><small>Onward and return get their own PNR. A change or cancellation on one does not change the other.</small></div><button type="button" class="st-change" data-altgo="one">Back to one-ticket fares</button>`;
   }
   // Special return: one fare for both flights, so both must be on the same airline. Once a flight is chosen,
   // the other list shows only that airline's flights.

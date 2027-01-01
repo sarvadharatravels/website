@@ -157,3 +157,8 @@ body.sf-open{overflow:hidden}
 #resultList .fcard .frow input[type=radio]{accent-color:#1d6b4a}
 #resultList .fcard .frow.on .fr-tag::before{content:"✓ ";color:#1d6b4a;font-weight:800}
 .sa-note{margin:4px 0 10px;padding:8px 12px;border-radius:10px;background:#eef8f2;color:#1d6b4a;font-size:13.5px;line-height:1.4}
+.alt-return{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 14px;padding:12px 14px;border:1.5px solid #c9a24d;border-radius:14px;background:#fffaf0}
+.alt-return b{display:block;color:#5a1422;font-size:15.5px}
+.alt-return small{display:block;color:#5b4a40;font-size:13px;line-height:1.4;margin-top:2px}
+.alt-return .cta,.alt-return .st-change{flex:0 0 auto}
+@media (max-width:560px){.alt-return .cta,.alt-return .st-change{width:100%}}
