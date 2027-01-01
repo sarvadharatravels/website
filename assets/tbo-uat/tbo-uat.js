@@ -934,10 +934,11 @@
       const local = localAirlineLogo(c);
       return `<span class="alogo ${cls || ""}${local ? " has-local" : ""}"><b>${esc(c.slice(0, 2))}</b><img class="ticket-logo" loading="eager" width="36" height="36" src="${local || logo(c)}" alt="${alt}" onerror="this.remove()" /></span>`;
     }
-    // our own saved logo first (always loads), then the public logo, then the two letters
+    // On screen: the airline's square emblem (crisp at small sizes, same shape for every airline), then our saved
+    // wordmark if the emblem cannot load, then the two letters. Tickets keep the saved wordmark (above) for printing.
     const local = localAirlineLogo(c);
     const web = logo(c);
-    return `<span class="alogo ${cls || ""}${local ? " has-local" : ""}"><b>${esc(c.slice(0, 2))}</b><img loading="lazy" decoding="async" src="${local || web}" alt="" data-web="${local ? web : ""}" onerror="if(this.dataset.web){this.src=this.dataset.web;this.dataset.web='';}else{this.remove();}" /></span>`;
+    return `<span class="alogo ${cls || ""}"><b>${esc(c.slice(0, 2))}</b><img loading="lazy" decoding="async" src="${web}" alt="" data-web="${local}" onerror="if(this.dataset.web){this.src=this.dataset.web;this.dataset.web='';}else{this.remove();}" /></span>`;
   }
   function flightNos(r) { return iterSegs(r.Segments).map((s) => ((s.Airline && s.Airline.AirlineCode) || "") + " " + ((s.Airline && s.Airline.FlightNumber) || "")).join(" · "); }
   function flightKey(r) {
@@ -2808,11 +2809,11 @@
   // Airline conditions printed on the e-ticket, like the supplier's ticket: check-in and gate closing times
   // published by each airline, plus the conditions every airline applies.
   const AIRLINE_TERMS = {
-    "6E": { name: "IndiGo", site: "goindigo.in", times: "Check-in counters close 60 minutes before departure. Boarding gates close 25 minutes before departure at all airports." },
-    "AI": { name: "Air India", site: "airindia.com", times: "Domestic: check-in counters close 60 minutes before departure. International: counters close 60 minutes before departure (75 minutes at Delhi). Boarding gates close 20 minutes before departure." },
-    "SG": { name: "SpiceJet", site: "spicejet.com", times: "Check-in counters open 3 hours and close 60 minutes before departure. Boarding gates close 25 minutes before departure." },
-    "QP": { name: "Akasa Air", site: "akasaair.com" },
-    "IX": { name: "Air India Express", site: "airindiaexpress.com" },
+    "6E": { name: "IndiGo", site: "goindigo.in", coc: "https://www.goindigo.in/information/conditions-of-carriage.html", times: "Check-in counters close 60 minutes before departure. Boarding gates close 25 minutes before departure at all airports." },
+    "AI": { name: "Air India", site: "airindia.com", coc: "https://www.airindia.com/content/dam/air-india/pdfs/air-india-coc.pdf", times: "Domestic: check-in counters close 60 minutes before departure. International: counters close 60 minutes before departure (75 minutes at Delhi). Boarding gates close 20 minutes before departure." },
+    "SG": { name: "SpiceJet", site: "spicejet.com", coc: "https://corporate.spicejet.com/Tnc.aspx", times: "Check-in counters open 3 hours and close 60 minutes before departure. Boarding gates close 25 minutes before departure." },
+    "QP": { name: "Akasa Air", site: "akasaair.com", coc: "https://www.akasaair.com/quick-links/conditions-of-carriage", cocIntl: "https://www.akasaair.com/quick-links/international-conditions-of-carriage" },
+    "IX": { name: "Air India Express", site: "airindiaexpress.com", coc: "https://www.airindiaexpress.com" },
   };
   function airlineTermsHtml(codes, intl) {
     const names = {};
@@ -2823,7 +2824,10 @@
       const t = AIRLINE_TERMS[c] || {};
       const name = t.name || names[c] || c;
       const times = t.times || "Check-in counters usually close 60 minutes before departure" + (intl ? " (earlier at some international airports)" : "") + ". Be at the boarding gate by the time printed on your boarding pass.";
-      return '<div class="et-al" data-al="' + esc(c) + '"><b>' + esc(name) + (t.site ? ' <small>· web check-in at ' + esc(t.site) + '</small>' : "") + '</b><p>' + esc(times) + '</p></div>';
+      const coc = (intl && t.cocIntl) || t.coc || "";
+      const shown = coc.replace(/^https?:\/\/(www\.)?/, "");
+      return '<div class="et-al" data-al="' + esc(c) + '"><b>' + esc(name) + (t.site ? ' <small>· web check-in at ' + esc(t.site) + '</small>' : "") + '</b><p>' + esc(times) + '</p>' +
+        (coc ? '<p class="et-coc">' + esc(name) + ' conditions of carriage: <a href="' + esc(coc) + '" target="_blank" rel="noopener">' + esc(shown) + '</a></p>' : "") + '</div>';
     }).join("");
     return '<section class="et-sec et-airterms"><h4>Airline terms and conditions</h4>' + blocks +
       '<ul class="et-info">' +
@@ -2833,6 +2837,7 @@
       '<li>Checked and cabin baggage are as shown on this ticket. Extra baggage is charged by the airline at the airport.</li>' +
       '<li>Flight times are local airport times and may be changed by the airline. Cancellation, date change and refund follow the fare rules above and the airline\'s conditions of carriage.</li>' +
       (intl ? '<li>A valid passport, visa and any transit visa are the passenger\'s responsibility.</li>' : "") +
+      '<li>This booking is also governed by the Sarvadhara Travels terms and conditions: <a href="https://sarvadharatravels.in/terms.html" target="_blank" rel="noopener">sarvadharatravels.in/terms.html</a></li>' +
       '</ul></section>';
   }
   function dgrTicketHtml() {
@@ -2991,7 +2996,7 @@
       ${state.returnMissing ? '<p class="form-err"><strong>The return flight was NOT booked.</strong> Only the flight shown above is ticketed. Please contact us before travelling.</p>' : ""}
       ${(() => { try { return airlineTermsHtml(segs.map((g) => ({ c: g.Airline && g.Airline.AirlineCode, n: g.Airline && g.Airline.AirlineName })), !isDomestic({ Segments: [segs] })); } catch (e) { return ""; } })()}
       ${dgrTicketHtml()}<footer class="et-foot"><p><b class="et-contact">Booking support: <span>+</span>91 99402 99543 | info<span>@</span>sarvadharatravels.in</b></p>
-        <p>Sarvadhara Travels acts as a booking agent. Terms: sarvadharatravels.in/terms.html</p>
+        <p>Sarvadhara Travels acts as a booking agent. Terms: <a href="https://sarvadharatravels.in/terms.html" target="_blank" rel="noopener">sarvadharatravels.in/terms.html</a></p>
         <p>sarvadharatravels.in · Website designed by SarvadharaSai, a group of SarvadharaSai Enterprises.</p></footer></article>`;
     if (state.returnBooking) {
       const keep = { booking: state.booking, pnr: state.pnr, bookingId: state.bookingId, quote: state.quote, chosen: state.chosen, rules: state.bookedRules, rb: state.returnBooking, miss: state.returnMissing };
@@ -3128,6 +3133,8 @@
         const r = el.getBoundingClientRect();
         return { top: Math.round((r.top - top0) * scale), bottom: Math.round((r.bottom - top0) * scale) };
       });
+      const left0 = clone.getBoundingClientRect().left;
+      const links = Array.from(clone.querySelectorAll("a[href^='http']")).map((a) => { const r = a.getBoundingClientRect(); return { url: a.href, x: (r.left - left0) * scale, top: Math.round((r.top - top0) * scale), w: r.width * scale, h: r.height * scale }; }).filter((l) => l.w > 0 && l.h > 0);
       let y = 0, page = 0;
       while (y < canvas.height - 2) {
         let end = Math.min(canvas.height, y + pageH);
@@ -3143,6 +3150,8 @@
         part.getContext("2d").drawImage(canvas, 0, y, canvas.width, end - y, 0, 0, canvas.width, end - y);
         if (page) pdf.addPage();
         pdf.addImage(part.toDataURL("image/jpeg", 0.92), "JPEG", margin, margin, usable, (end - y) * k);
+        // Links stay clickable in the PDF (airline conditions of carriage, our terms)
+        links.filter((l) => l.top >= y && l.top < end).forEach((l) => { try { pdf.link(margin + l.x * k, margin + (l.top - y) * k, l.w * k, l.h * k, { url: l.url }); } catch (e) {} });
         y = end; page++;
       }
       const n = pdf.getNumberOfPages();
