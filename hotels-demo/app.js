@@ -1252,7 +1252,7 @@
       $("prebookSection").classList.add("hidden");
       $("bookingResultSection").classList.add("hidden");
       $("searchBtn").disabled = true;
-      $("searchStatus").textContent = "Searching TBO Hotel Staging in parallel (100 codes/batch)...";
+      $("searchStatus").textContent = "Searching all hotels in the city on TBO Hotel Staging in parallel (100 codes/batch)...";
 
       try {
         const mode = $("searchMode").value;
@@ -1265,7 +1265,6 @@
           checkOut: $("checkOut").value,
           guestNationality: $("nationalitySelect").value,
           paxRooms: state.rooms,
-          maxBatches: Number($("parallelBatches").value || 3),
           filters: {
             refundable: $("apiRefundable").value === "true",
             mealType: $("apiMealFilter").value,
@@ -1288,7 +1287,7 @@
         const m = r.data.searchMeta;
         const rtList = (m.batchLogs || []).map((b) => `B${b.batch}:${b.codesCount}codes/${b.responseTimePassed}s, sent +${b.dispatchedOffsetMs ?? 0}ms, took ${(Number(b.durationMs || 0) / 1000).toFixed(1)}s`).join("; ");
         $("searchMetaBanner").innerHTML =
-          `<strong>Search Complete:</strong> ${m.totalHotelsReturned} hotel(s) returned across <strong>${m.batchesSent}</strong> ${m.parallel ? "parallel (dispatched together)" : ""} batch(es) (${m.totalCodesRequested} codes checked in ${(m.totalDurationMs / 1000).toFixed(1)}s). Batches: ${esc(rtList)}`;
+          `<strong>Search Complete:</strong> ${m.totalHotelsReturned} hotel(s) returned across <strong>${m.batchesSent}</strong> ${m.parallel ? "parallel (dispatched together)" : ""} batch(es) (${m.searchMode === "city" && m.totalCodesInCity != null ? `${m.totalCodesRequested} of ${m.totalCodesInCity} hotel codes in city searched` : `${m.totalCodesRequested} codes checked`} in ${(m.totalDurationMs / 1000).toFixed(1)}s). Batches: ${esc(rtList)}`;
         $("searchMetaBanner").classList.remove("hidden");
         $("resultsSection").classList.remove("hidden");
         renderFilteredHotels();
