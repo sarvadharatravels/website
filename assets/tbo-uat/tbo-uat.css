@@ -1485,3 +1485,10 @@ body:has(#cartBar:not([hidden])) main{padding-bottom:calc(96px + env(safe-area-i
 @keyframes tpPrint{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
 @media print{.tp-wrap{display:none!important}}
 @media(max-width:520px){.tp-code{font-size:clamp(2.4rem,11.5vw,3.4rem)}.tp-arc{width:68px}.tp-arc span{white-space:normal;text-align:center;font-size:.68rem;line-height:1.25}}
+/* One e-ticket for both tickets of a return trip; airline terms */
+.et-ref .et-pnr2{display:block;font-size:12px;font-weight:700;letter-spacing:.03em;opacity:.92;margin-top:2px}
+.et-airterms .et-al{border-left:3px solid #c9a24d;padding:4px 0 4px 10px;margin:0 0 8px}
+.et-airterms .et-al b{font-size:13.5px;color:#5a1422}
+.et-airterms .et-al small{font-weight:600;color:#6b5a4d}
+.et-airterms .et-al p{margin:2px 0 0;font-size:12.5px;line-height:1.45}
+.et-airterms .et-info li{font-size:12.5px}

@@ -221,7 +221,7 @@
     Object.assign(state, d.st);
     const f = d.form || {};
     const set = (sel, v) => { const el = document.querySelector(sel); if (el && v != null && v !== "") { if (el.type === "checkbox") el.checked = v === "on"; else el.value = v; } };
-    if (f.journeyType) { const r = document.querySelector('[name="journeyType"][value="' + f.journeyType + '"]'); if (r) { r.checked = true; } }
+    if (f.journeyType) { const r = document.querySelector('[name="journeyType"][value="' + (String(f.journeyType) === "5" ? "2" : f.journeyType) + '"]'); if (r) { r.checked = true; } }
     syncTripType();
     set("#originInput", f.origin); set("#destInput", f.dest); const _t = todayIstIso(); set("#departInput", f.depart && f.depart >= _t ? f.depart : _t); set("#returnInput", f.returnDate && f.returnDate >= (f.depart && f.depart >= _t ? f.depart : _t) ? f.returnDate : f.returnDate); syncReturnMin();
     set("#fareTypeSel", f.fareType); set('[name="cabin"]', f.cabin); set('[name="direct"]', f.direct);
@@ -524,7 +524,19 @@
   }
 
   function tripType() {
-    return Number(document.querySelector('[name="journeyType"]:checked')?.value || 2);
+    const v = Number(document.querySelector('[name="journeyType"]:checked')?.value || 2);
+    // One "Return" choice: within India it is searched as a Special return (one ticket, one PNR, same airline both ways);
+    // abroad the return fare is already one ticket for both flights.
+    if (v === 2 || v === 5) return indiaRoute() ? 5 : 2;
+    return v;
+  }
+  function indiaRoute() {
+    try {
+      const o = codeOf($("originInput").value), d = codeOf($("destInput").value);
+      const ind = new Set(airportIndex().filter((a) => a.country === "India").map((a) => a.code));
+      if (!ind.size) AIRPORTS.slice(0, 32).forEach((a) => ind.add(a[0]));
+      return !!(o && d && ind.has(o) && ind.has(d));
+    } catch (e) { return false; }
   }
 
   /* ---------- multi-city: flight 1 uses the main From / To / Depart; flights 2 to 5 are extra rows ---------- */
@@ -1274,8 +1286,9 @@
         return html;
       };
       const retWhen = s.ret || (state.lastSearchPayload && state.lastSearchPayload.returnDate) || "";
+      setTimeout(() => { try { paintAltReturn(); } catch (e) {} }, 0);
       $("resultList").innerHTML = block("Onward · " + (s.origin || "") + " → " + (s.dest || ""), obGroups)
-        + block("Return · " + (s.dest || "") + " → " + (s.origin || "") + (retWhen ? " · " + retWhen : "") + " · second ticket", ibGroups);
+        + block("Return · " + (s.dest || "") + " → " + (s.origin || "") + (retWhen ? " · " + retWhen : "") + (Number(s.journeyType) === 5 ? " · same ticket, same airline" : " · second ticket"), ibGroups);
       return;
     }
     let list = lists.combined && lists.combined.length ? lists.combined : state.results;
@@ -1290,6 +1303,7 @@
     state.viewList = groups.map((g) => g[0]);
     $("resultList").innerHTML = groups.map((g, i) => renderCard(g[0], i, i, { fares: g, sel: null })).join("");
     try { paintOneTop(); } catch (e) {}
+    try { paintAltReturn(); } catch (e) {}
   }
 
   // "More fares": side-by-side comparison of every fare type for one flight.
@@ -2791,6 +2805,36 @@
     fam = prettyFareFamily(fam);
     return fam ? cabin + " / " + fam : cabin;
   }
+  // Airline conditions printed on the e-ticket, like the supplier's ticket: check-in and gate closing times
+  // published by each airline, plus the conditions every airline applies.
+  const AIRLINE_TERMS = {
+    "6E": { name: "IndiGo", site: "goindigo.in", times: "Check-in counters close 60 minutes before departure. Boarding gates close 25 minutes before departure at all airports." },
+    "AI": { name: "Air India", site: "airindia.com", times: "Domestic: check-in counters close 60 minutes before departure. International: counters close 60 minutes before departure (75 minutes at Delhi). Boarding gates close 20 minutes before departure." },
+    "SG": { name: "SpiceJet", site: "spicejet.com", times: "Check-in counters open 3 hours and close 60 minutes before departure. Boarding gates close 25 minutes before departure." },
+    "QP": { name: "Akasa Air", site: "akasaair.com" },
+    "IX": { name: "Air India Express", site: "airindiaexpress.com" },
+  };
+  function airlineTermsHtml(codes, intl) {
+    const names = {};
+    (codes || []).forEach((x) => { const c = String((x && x.c) || "").toUpperCase(); if (c && !names[c]) names[c] = (x && x.n) || ""; });
+    const list = Object.keys(names);
+    if (!list.length) return "";
+    const blocks = list.map((c) => {
+      const t = AIRLINE_TERMS[c] || {};
+      const name = t.name || names[c] || c;
+      const times = t.times || "Check-in counters usually close 60 minutes before departure" + (intl ? " (earlier at some international airports)" : "") + ". Be at the boarding gate by the time printed on your boarding pass.";
+      return '<div class="et-al" data-al="' + esc(c) + '"><b>' + esc(name) + (t.site ? ' <small>· web check-in at ' + esc(t.site) + '</small>' : "") + '</b><p>' + esc(times) + '</p></div>';
+    }).join("");
+    return '<section class="et-sec et-airterms"><h4>Airline terms and conditions</h4>' + blocks +
+      '<ul class="et-info">' +
+      '<li>The passenger name must match the government photo ID' + (intl ? " or passport" : "") + ' carried at the airport. Names cannot be changed after booking.</li>' +
+      '<li>Reach the airport at least ' + (intl ? "3 hours" : "2 hours") + ' before departure. Passengers who miss the check-in or boarding gate cut-off may be refused boarding and treated as a no-show under the fare rules.</li>' +
+      '<li>Web check-in opens on the airline website or app before departure. A boarding pass is required to board; this e-ticket is not a boarding pass.</li>' +
+      '<li>Checked and cabin baggage are as shown on this ticket. Extra baggage is charged by the airline at the airport.</li>' +
+      '<li>Flight times are local airport times and may be changed by the airline. Cancellation, date change and refund follow the fare rules above and the airline\'s conditions of carriage.</li>' +
+      (intl ? '<li>A valid passport, visa and any transit visa are the passenger\'s responsibility.</li>' : "") +
+      '</ul></section>';
+  }
   function dgrTicketHtml() {
     return `<section class="et-sec et-dgr-page et-dgr">
       <div class="et-dgr-banner">
@@ -2945,6 +2989,7 @@
       ${(() => { const g = state.gst || (state.pax && state.pax[0]) || {}; return g.GSTNumber || g.GSTCompanyName ? '<section class="et-sec et-gst"><h4>GST details</h4><p>' + [g.GSTCompanyName, g.GSTNumber ? "GSTIN " + g.GSTNumber : "", g.GSTCompanyAddress].filter(Boolean).map(esc).join(" · ") + '</p></section>' : ""; })()}
       ${ticketFareRulesHtml("", state.bookedRules)}
       ${state.returnMissing ? '<p class="form-err"><strong>The return flight was NOT booked.</strong> Only the flight shown above is ticketed. Please contact us before travelling.</p>' : ""}
+      ${(() => { try { return airlineTermsHtml(segs.map((g) => ({ c: g.Airline && g.Airline.AirlineCode, n: g.Airline && g.Airline.AirlineName })), !isDomestic({ Segments: [segs] })); } catch (e) { return ""; } })()}
       ${dgrTicketHtml()}<footer class="et-foot"><p><b class="et-contact">Booking support: <span>+</span>91 99402 99543 | info<span>@</span>sarvadharatravels.in</b></p>
         <p>Sarvadhara Travels acts as a booking agent. Terms: sarvadharatravels.in/terms.html</p>
         <p>sarvadharatravels.in · Website designed by SarvadharaSai, a group of SarvadharaSai Enterprises.</p></footer></article>`;
@@ -2957,7 +3002,8 @@
         state.quote = state.returnQuote || state.quote; state.chosen = state.returnChosen || state.chosen; state.bookedRules = (state.savedReturnRules && state.savedReturnRules.length) ? state.savedReturnRules : null; state.returnBooking = null; state.returnMissing = false; state.renderingReturnLeg = true;
         renderPass();
         const retHtml = $("boardPass").innerHTML;
-        $("boardPass").innerHTML = '<p class="eyebrow" style="margin:0 0 6px">Onward ticket</p>' + onwardHtml + '<p class="eyebrow" style="margin:18px 0 6px">Return ticket (second ticket)</p>' + retHtml;
+        const merged = mergeReturnTicket(onwardHtml, retHtml, keep.pnr, rt.pnr || "");
+        $("boardPass").innerHTML = merged || ('<p class="eyebrow" style="margin:0 0 6px">Onward ticket</p>' + onwardHtml + '<p class="eyebrow" style="margin:18px 0 6px">Return ticket (second ticket)</p>' + retHtml);
       } finally {
         state.renderingReturnLeg = false;
         state.booking = keep.booking; state.pnr = keep.pnr; state.bookingId = keep.bookingId; state.quote = keep.quote; state.chosen = keep.chosen; state.bookedRules = keep.rules; state.returnBooking = keep.rb; state.returnMissing = keep.miss;
@@ -2978,6 +3024,43 @@
     try { paintCustomerSendPanel(); } catch (e) {}
   }
 
+  // Onward and return booked as two tickets: show them as ONE e-ticket (both PNRs, both flights,
+  // each flight's passengers, baggage and fare rules), with one header, one airline-terms page and one footer.
+  function mergeReturnTicket(onwardHtml, retHtml, pnrOut, pnrBack) {
+    try {
+      const A = document.createElement("div"); A.innerHTML = onwardHtml;
+      const B = document.createElement("div"); B.innerHTML = retHtml;
+      const a = A.querySelector("article.et"), b = B.querySelector("article.et");
+      if (!a || !b) return "";
+      const secBy = (root, re) => [...root.querySelectorAll(":scope > section.et-sec, :scope > .et-cols > section.et-sec")].find((x) => re.test((x.querySelector("h4") || {}).textContent || ""));
+      const retitle = (sec, t) => { const h = sec && sec.querySelector("h4"); if (h) h.textContent = t; return sec; };
+      const same = pnrOut && pnrBack && pnrOut === pnrBack;
+      const tagOut = same ? "" : (pnrOut ? " · PNR " + pnrOut : ""), tagBack = same ? "" : (pnrBack ? " · PNR " + pnrBack : "");
+      // Header: both PNRs
+      const ref = a.querySelector(".et-ref b");
+      if (ref && pnrBack && !same) ref.innerHTML = esc(pnrOut || ref.textContent) + '<small class="et-pnr2">Return PNR ' + esc(pnrBack) + "</small>";
+      // Route banners: return direction after the onward one
+      const lastRoute = [...a.querySelectorAll(":scope > .et-route")].pop();
+      const bRoutes = [...b.querySelectorAll(":scope > .et-route")];
+      if (lastRoute) bRoutes.reverse().forEach((r) => lastRoute.insertAdjacentElement("afterend", r));
+      // Sections: passengers, itinerary, baggage, fare rules: onward then return
+      [[/^Passenger details/, "Passenger details · onward", "Passenger details · return"],
+       [/^Flight itinerary/, "Onward flight" + tagOut, "Return flight" + tagBack],
+       [/^Baggage/, "Baggage and services · onward", "Baggage and services · return"]].forEach(([re, tA, tB]) => {
+        const sa = secBy(a, re), sb = secBy(b, re);
+        if (sa) retitle(sa, tA);
+        if (sa && sb) sa.insertAdjacentElement("afterend", retitle(sb, tB));
+      });
+      const ra = a.querySelector(":scope > .et-rules"), rb = b.querySelector(":scope > .et-rules");
+      if (ra) retitle(ra, "Fare rules · onward flight" + tagOut);
+      if (rb) { retitle(rb, "Fare rules · return flight" + tagBack); (ra || a.querySelector(":scope > .et-airterms") || a.querySelector(".et-foot")).insertAdjacentElement(ra ? "afterend" : "beforebegin", rb); }
+      // Airline terms: add any airline that only flies the return
+      const ta = a.querySelector(".et-airterms"), tb = b.querySelector(".et-airterms");
+      if (ta && tb) tb.querySelectorAll(".et-al").forEach((x) => { if (!ta.querySelector('.et-al[data-al="' + x.dataset.al + '"]')) { const last = [...ta.querySelectorAll(".et-al")].pop(); (last || ta.querySelector("h4")).insertAdjacentElement("afterend", x); } });
+      else if (!ta && tb) { const d = a.querySelector(".et-dgr-page") || a.querySelector(".et-foot"); if (d) d.insertAdjacentElement("beforebegin", tb); }
+      return A.innerHTML;
+    } catch (e) { return ""; }
+  }
   function deskActive() { try { return !!(window.SVDesk && window.SVDesk.isActive && window.SVDesk.isActive()); } catch (e) { return false; } }
   function syncAdminPrintButtons(printable) {
     const on = deskActive() && printable && !!document.querySelector("#boardPass .et");
@@ -3076,7 +3159,7 @@
   /* ---------- Sarathi ---------- */
   const SX = {
     login: `${greeting()}. I am Sarathi. Welcome to Sarvadhara Travels.`,
-    search: `${greeting()}. Choose one way, return, or special return. The take-off mark is From and the landing mark is To. Pick both from the list, so you see the airport code, city and country, then set the dates. Open me if you want the next step.`,
+    search: `${greeting()}. Choose one way, return or multi-city. The take-off mark is From and the landing mark is To. Pick both from the list, so you see the airport code, city and country, then set the dates. Open me if you want the next step.`,
     results: "These are the fares for your search. Open More fares for the cabin bag, the check-in bag, every cancellation and date-change window TBO sent, and whether a meal or a seat is included. If your airline is missing, choose All airlines. Back to search keeps your cities and dates.",
     quote: "I have re-priced this fare with the airline. Read the baggage, the cancellation fee and the meal line before you continue. If the price changed, the note on this page says so.",
     ssr: "This step is only for extras the airline is selling on this fare. A meal or a seat appears here with its price when the airline offers it. Skip anything you do not need.",
@@ -3247,7 +3330,9 @@
     const next = state.lists;
     state.results = next.combined.length ? next.combined : [...next.ob, ...next.ib];
     state.returnNote = next.ob.length && next.ib.length
-      ? "Onward and return are two separate tickets. Choose one onward flight and one return flight, then press Continue. Both tickets are booked together."
+      ? (Number((state.search || {}).journeyType) === 5
+        ? "One ticket for both flights. Choose an onward and a return flight on the same airline, then press Continue."
+        : (state.srFallback ? "No one-ticket return fares on these dates, so onward and return are two separate tickets. " : "Onward and return are two separate tickets. ") + "Choose one onward flight and one return flight, then press Continue. Both tickets are booked together.")
       : "";
   }
 
@@ -3273,6 +3358,8 @@
     };
     const airlinePick = String(fd.get("source") || "").toUpperCase();
     state.airlinePick = airlinePick;
+    if (altTwoSubmit && payload.journeyType === 5) payload.journeyType = 2;
+    const altAsked = altTwoSubmit; altTwoSubmit = false;
     if (payload.journeyType === 3) {
       payload.legs = readLegs();
       const le = legsError(payload.legs);
@@ -3317,9 +3404,25 @@
     try {
       // Fetch the seven-day calendar first, then obtain the booking search/TraceId. Never use calendar rows as bookable flight results.
       await loadCalendarBase(payload);
+      // Within India, price two separate tickets first (quietly), then search the one-ticket Special return.
+      // The last search is the one that can be booked, so the one-ticket search always runs second.
+      state.altTwo = null; state.altOne = null;
+      let twoRes = null;
+      if (Number(payload.journeyType) === 5) {
+        try { twoRes = await availabilityRequest("/search", Object.assign({}, payload, { journeyType: 2 }), 45000); } catch (e) { twoRes = null; }
+      }
       let res = await availabilityRequest("/search", payload, 45000);
-      const usedPayload = payload;
-      state.returnNote = "";
+      let usedPayload = payload;
+      state.returnNote = ""; state.srFallback = false;
+      // No special return fares on this route/date: show the regular return fares instead (two tickets).
+      if (Number(payload.journeyType) === 5 && !(res && res.ok && validSearchResults(res.results) && [].concat(...(res.results || []).map((x) => Array.isArray(x) ? x : [x])).length)) {
+        const p2 = Object.assign({}, payload, { journeyType: 2 });
+        const res2 = await availabilityRequest("/search", p2, 45000);
+        if (res2 && res2.ok && validSearchResults(res2.results)) {
+          res = res2; usedPayload = p2; Object.assign(payload, { journeyType: 2 });
+          state.srFallback = true;
+        }
+      }
       // Multi-city must come back as one ticket for all flights; if the airlines price each flight separately, say so.
       if (res && res.ok && Number(payload.journeyType) === 3 && Array.isArray(res.results) && res.results.length >= 2 && Array.isArray(res.results[0]) && Array.isArray(res.results[1])) {
         hideLoading();
@@ -3339,6 +3442,13 @@
       state.pax = [];
       state.group = null; state.payRef = null;
       state.lists = combinedOrSeparate(res.results);
+      try {
+        if (twoRes && twoRes.ok && validSearchResults(twoRes.results) && Number(usedPayload.journeyType) === 5) {
+          const two = cheapestTwo(combinedOrSeparate(twoRes.results)), one = cheapestOne(state.lists);
+          if (two && one && two.total < one.total) state.altTwo = { total: two.total, one: one.total, save: one.total - two.total };
+        }
+        if (altAsked) state.altOne = true;
+      } catch (e) {}
       const rawList = state.lists.combined.length ? state.lists.combined : [...(state.lists.ob || []), ...(state.lists.ib || [])];
       const allCount = rawList.length;
       narrowLists();
@@ -3671,8 +3781,69 @@
       if (pb) { if (!pb.dataset.label) pb.dataset.label = pb.textContent; pb.textContent = "✓ Selected"; pb.classList.add("is-chosen"); }
     });
     [sp.ob, sp.ib].forEach((x) => { if (x && x.card) markFareRow(x.card, x.r); });
+    sameAirlineOnly(sp);
     paintSplitTop(sp);
     try { if (typeof paintSharePanels === "function") paintSharePanels(); } catch (e) {}
+  }
+  let altTwoSubmit = false;
+  // Cheapest onward + return as two separate tickets (any airline each way).
+  function cheapestTwo(L) {
+    if (!L || !(L.ob && L.ob.length && L.ib && L.ib.length)) return null;
+    const m = (a) => Math.min(...a.map((r) => resTotal(r)).filter((x) => x > 0));
+    const t = m(L.ob) + m(L.ib);
+    return Number.isFinite(t) ? { total: t } : null;
+  }
+  // Cheapest one-ticket (Special return) pair: same airline both ways.
+  function cheapestOne(L) {
+    if (!L) return null;
+    if (L.combined && L.combined.length) { const t = Math.min(...L.combined.map((r) => resTotal(r))); return Number.isFinite(t) ? { total: t } : null; }
+    const best = {};
+    const low = (list, k) => (list || []).forEach((r) => { const a = String(airlineOf(r) || "").toUpperCase(), v = resTotal(r); best[a] = best[a] || {}; if (!(best[a][k] <= v)) best[a][k] = v; });
+    low(L.ob, "ob"); low(L.ib, "ib");
+    const t = Math.min(...Object.values(best).filter((b) => b.ob && b.ib).map((b) => b.ob + b.ib));
+    return Number.isFinite(t) ? { total: t } : null;
+  }
+  // The choice between one ticket and two cheaper tickets, above the results.
+  function paintAltReturn() {
+    const list = $("resultList");
+    let box = document.getElementById("altReturn");
+    const s = state.search || {};
+    const showTwo = !!state.altTwo && Number(s.journeyType) === 5;
+    const showOne = !!state.altOne && Number(s.journeyType) === 2;
+    if (!showTwo && !showOne) { if (box) box.hidden = true; return; }
+    if (!box) {
+      box = document.createElement("section");
+      box.id = "altReturn"; box.className = "alt-return";
+      box.addEventListener("click", (e) => {
+        const b = e.target.closest("[data-altgo]"); if (!b) return;
+        altTwoSubmit = b.dataset.altgo === "two";
+        $("searchForm").requestSubmit();
+      });
+    }
+    if (box.nextElementSibling !== list) list.insertAdjacentElement("beforebegin", box);
+    box.hidden = false;
+    box.innerHTML = showTwo
+      ? `<div><b>Save ${inr(state.altTwo.save)} with two separate tickets</b><small>One ticket for both flights from ${inr(state.altTwo.one)} · two tickets (onward and return booked separately, any airline) from ${inr(state.altTwo.total)}</small></div><button type="button" class="cta" data-altgo="two">See two-ticket fares</button>`
+      : `<div><b>Showing two separate tickets</b><small>Onward and return get their own PNR. A change or cancellation on one does not change the other.</small></div><button type="button" class="st-change" data-altgo="one">Back to one-ticket fares</button>`;
+  }
+  // Special return: one fare for both flights, so both must be on the same airline. Once a flight is chosen,
+  // the other list shows only that airline's flights.
+  function sameAirlineOnly(sp) {
+    const special = Number((state.search || {}).journeyType) === 5;
+    const code = (x) => String(x && (airlineOf(x.r) || "") || "").toUpperCase();
+    const want = { ob: special && sp.ib ? code(sp.ib) : "", ib: special && sp.ob ? code(sp.ob) : "" };
+    document.querySelectorAll("#resultList .fcard[data-card]").forEach((c) => {
+      const g = (state.viewGroups || [])[Number(c.dataset.card)]; if (!g) return;
+      const leg = legOfResult(g[0]); const w = want[leg];
+      c.hidden = !!(w && String(airlineOf(g[0]) || "").toUpperCase() !== w);
+    });
+    document.querySelectorAll("#resultList .leg-head").forEach((h, i) => {
+      let n = h.nextElementSibling && h.nextElementSibling.classList.contains("sa-note") ? h.nextElementSibling : null;
+      const w = want[i === 0 ? "ob" : "ib"];
+      if (!w) { if (n) n.remove(); return; }
+      if (!n) { n = document.createElement("p"); n.className = "sa-note"; h.insertAdjacentElement("afterend", n); }
+      n.textContent = "Showing " + w + " flights only: a one-ticket return needs the same airline both ways. Change the other flight to see other airlines.";
+    });
   }
   // Tick the fare row of result r on a card (used again after a re-sort makes new cards).
   function markFareRow(card, r) {
